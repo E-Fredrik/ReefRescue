@@ -1,0 +1,54 @@
+# Reef Rescue
+
+**Clean the ocean, bring the reef back to life.** Reef Rescue is a first-person 3D game made in Unity and Blender for SDG 14 (Life Below Water). Dive to collect ocean trash, bring it to the beach to sort and recycle it, earn money for better gear, plant coral, and watch each reef zone bloom from bleached grey back to full colour.
+
+Computer Graphics ALP. Every 3D model, texture and animation in the game is made by the team in Blender.
+
+## How to play
+
+Dive, collect trash, surface, sort it into the right bin on the beach, earn money, buy upgrades, dive deeper, plant coral, heal the zone. Watch your oxygen and keep away from jellyfish and pufferfish. If you black out, a lifeguard brings you back, for a fee.
+
+## Features
+
+Status is updated with every feature pull request: Not started, In progress, Done.
+
+| Feature | What it does | Status |
+|---|---|---|
+| Swimming and diving | First-person swimming with diver arms, dive and surface. | Not started |
+| Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | Not started |
+| Rescue | Out of oxygen or health, a lifeguard tows you to the beach and medics treat you, for a fee; your trash spills where you blacked out and can be collected again. | Not started |
+| Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | Not started |
+| Money and shop | Money for every item, correct sort, healed zone and first discovery; a shop with bigger tanks, bigger bags, faster fins, a torch, a net cutter, armor and danger goggles. | Not started |
+| Trash Log | Every trash type as a grey silhouette until you find it. | Not started |
+| Reef zones | 3 zones (shallow lagoon, coral garden, deep drop-off), each with a health score raised by removing trash and planting coral. | Not started |
+| Zone healing | At 100% the camera pans over the zone as a colour wave turns bleached coral healthy, fish swarm in and light shafts brighten. | Not started |
+| Sea creatures | Reef fish, stinging jellyfish that thin out as a zone heals, pufferfish that puff up when you get close, and a sea turtle caught in a ghost net. | Not started |
+| Maps | A corner minimap and a full-screen map with zone health and your spilled trash. | Not started |
+| Reef restored ending | When all 3 zones are healed, a final ending with the SDG 14 message. | Not started |
+
+## Progress so far
+
+- Project set up: a Unity 6.3 LTS project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
+
+## Getting started
+
+1. Install **Unity Hub** and the editor version **6000.3.29f1** (Unity 6.3 LTS). Other versions will reimport and change project files.
+2. Install **Git** and **Git LFS**, then run `git lfs install` once.
+3. Clone the repository and open the folder from Unity Hub (Add > select the folder). The first open takes a few minutes while Unity imports everything.
+4. Install **Blender** (4.x or newer) for the models.
+5. Optional, for smoother scene merges, tell Git where Unity's merge tool is:
+   ```bash
+   git config merge.unityyamlmerge.name "Unity SmartMerge"
+   git config merge.unityyamlmerge.driver "'<path to UnityYAMLMerge>' merge -p %O %B %A %A"
+   ```
+   UnityYAMLMerge ships with the editor (`Editor/Data/Tools/UnityYAMLMerge.exe` on Windows).
+
+## Built with
+
+Unity 6.3 LTS (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and font credits are in [CREDITS.md](CREDITS.md).
+
+## Contributors
+
+| Contributor | What they built |
+|---|---|
+| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media. |
