@@ -28,12 +28,12 @@ Status is updated with every feature pull request: Not started, In progress, Don
 
 ## Progress so far
 
-- Project set up: a Unity 6.3 LTS project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
+- Project set up: a Unity 6 project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
 - Art direction set: a stylized, soft and colourful look where a bleached grey reef blooms back into colour, with a shared colour palette and two rounded, friendly fonts (Fredoka for titles and numbers, Nunito for labels).
 
 ## Getting started
 
-1. Install **Unity Hub** and the editor version **6000.3.29f1** (Unity 6.3 LTS). Other versions will reimport and change project files.
+1. Install **Unity Hub** and the editor version **6000.6.10f1** (Unity 6.6). Other versions will reimport and change project files.
 2. Install **Git** and **Git LFS**, then run `git lfs install` once.
 3. Clone the repository and open the folder from Unity Hub (Add > select the folder). The first open takes a few minutes while Unity imports everything.
 4. Install **Blender** (4.x or newer) for the models.
@@ -46,7 +46,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 
 ## Built with
 
-Unity 6.3 LTS (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and font credits are in [CREDITS.md](CREDITS.md).
+Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and font credits are in [CREDITS.md](CREDITS.md).
 
 ## Contributors
 
