@@ -30,6 +30,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 
 - Project set up: a Unity 6 project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
 - Art direction set: a stylized, soft and colourful look where a bleached grey reef blooms back into colour, with a shared colour palette and two rounded, friendly fonts (Fredoka for titles and numbers, Nunito for labels).
+- Shared game events ready: the parts of the game (trash, reef zones, creatures, player) tell each other when trash is removed, a zone's health changes or heals, all zones are healed, or the player blacks out and is rescued, without depending on each other's code. Covered by automated tests.
 
 ## Getting started
 
@@ -52,4 +53,4 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 
 | Contributor | What they built |
 |---|---|
-| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts. |
+| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other. |
