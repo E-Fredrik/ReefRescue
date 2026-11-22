@@ -22,7 +22,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 | Trash Log | Every trash type as a grey silhouette until you find it. | Not started |
 | Reef zones | 3 zones (shallow lagoon, coral garden, deep drop-off), each with a health score raised by removing trash and planting coral. | Not started |
 | Zone healing | At 100% the camera pans over the zone as a colour wave turns bleached coral healthy, fish swarm in and light shafts brighten. | Not started |
-| Sea creatures | Reef fish, stinging jellyfish that thin out as a zone heals, pufferfish that puff up when you get close, and a sea turtle caught in a ghost net. | Not started |
+| Sea creatures | Reef fish, stinging jellyfish that thin out as a zone heals, pufferfish that puff up when you get close, and a sea turtle caught in a ghost net. | In progress |
 | Maps | A corner minimap and a full-screen map with zone health and your spilled trash. | Not started |
 | Reef restored ending | When all 3 zones are healed, a final ending with the SDG 14 message. | Not started |
 
@@ -31,6 +31,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 - Project set up: a Unity 6 project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
 - Art direction set: a stylized, soft and colourful look where a bleached grey reef blooms back into colour, with a shared colour palette and two rounded, friendly fonts (Fredoka for titles and numbers, Nunito for labels).
 - Shared game events ready: the parts of the game (trash, reef zones, creatures, player) tell each other when trash is removed, a zone's health changes or heals, all zones are healed, or the player blacks out and is rescued, without depending on each other's code. Covered by automated tests.
+- Reef fish ready: a clownfish, a blue tang and a butterflyfish in bright reef colours, each made in Blender with its own looping swim animation and ready to place in the reef.
 
 ## Getting started
 
@@ -54,3 +55,4 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 | Contributor | What they built |
 |---|---|
 | **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other. |
+| **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. |
