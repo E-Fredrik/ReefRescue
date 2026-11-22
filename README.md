@@ -14,7 +14,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 
 | Feature | What it does | Status |
 |---|---|---|
-| Swimming and diving | First-person swimming with diver arms, dive and surface. | Not started |
+| Swimming and diving | First-person swimming with diver arms, dive and surface. | In progress |
 | Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | Not started |
 | Rescue | Out of oxygen or health, a lifeguard tows you to the beach and medics treat you, for a fee; your trash spills where you blacked out and can be collected again. | Not started |
 | Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | Not started |
@@ -54,5 +54,5 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 
 | Contributor | What they built |
 |---|---|
-| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other. |
+| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; first-person controls to walk on the beach and swim, dive and surface with the mouse and keyboard. |
 | **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. |
