@@ -31,6 +31,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 - Project set up: a Unity 6 project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
 - Art direction set: a stylized, soft and colourful look where a bleached grey reef blooms back into colour, with a shared colour palette and two rounded, friendly fonts (Fredoka for titles and numbers, Nunito for labels).
 - Shared game events ready: the parts of the game (trash, reef zones, creatures, player) tell each other when trash is removed, a zone's health changes or heals, all zones are healed, or the player blacks out and is rescued, without depending on each other's code. Covered by automated tests.
+- Grey-box world ready: a rough beach with spots for the shop hut and the 4 bins, a dock over the water, the water surface, and a slope down to the shallow lagoon, built from simple blocks so the team can test in the real layout before the Blender models arrive.
 - Reef fish ready: a clownfish, a blue tang and a butterflyfish in bright reef colours, each made in Blender with its own looping swim animation and ready to place in the reef.
 
 ## Getting started
@@ -54,5 +55,5 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 
 | Contributor | What they built |
 |---|---|
-| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other. |
+| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; the grey-box beach, dock and shallow lagoon layout. |
 | **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. |
