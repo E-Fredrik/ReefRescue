@@ -14,7 +14,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 
 | Feature | What it does | Status |
 |---|---|---|
-| Swimming and diving | First-person swimming with diver arms, dive and surface. | In progress |
+| Swimming and diving | First-person swimming with diver arms, dive and surface. | Done |
 | Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | Not started |
 | Rescue | Out of oxygen or health, a lifeguard tows you to the beach and medics treat you, for a fee; your trash spills where you blacked out and can be collected again. | Not started |
 | Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | Not started |
@@ -31,6 +31,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 - Project set up: a Unity 6 project with the Universal Render Pipeline, one folder per part of the world, text-based scenes and Git LFS for Blender files, textures and audio, and the team's branch and pull request workflow.
 - Art direction set: a stylized, soft and colourful look where a bleached grey reef blooms back into colour, with a shared colour palette and two rounded, friendly fonts (Fredoka for titles and numbers, Nunito for labels).
 - Shared game events ready: the parts of the game (trash, reef zones, creatures, player) tell each other when trash is removed, a zone's health changes or heals, all zones are healed, or the player blacks out and is rescued, without depending on each other's code. Covered by automated tests.
+- Swimming and diving: walk on the beach, then swim, dive and surface in first person, with the diver's wetsuit arms and gloves on screen doing a breaststroke while you swim and reaching out to grab. Covered by automated tests.
 - Reef fish ready: a clownfish, a blue tang and a butterflyfish in bright reef colours, each made in Blender with its own looping swim animation and ready to place in the reef.
 
 ## Getting started
@@ -54,5 +55,5 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 
 | Contributor | What they built |
 |---|---|
-| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; first-person controls to walk on the beach and swim, dive and surface with the mouse and keyboard. |
+| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; first-person controls to walk on the beach and swim, dive and surface with the mouse and keyboard; the diver arms and gloves, modelled, rigged and animated in Blender (idle, swim stroke and grab). |
 | **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. |

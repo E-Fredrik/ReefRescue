@@ -22,6 +22,7 @@ namespace ReefRescue.Player
         public bool IsSwimming { get; private set; }
         public bool IsUnderwater { get; private set; }
         public float SpeedMultiplier { get; private set; } = 1f;
+        public Vector2 MoveInput { get; private set; }
 
         CharacterController body;
         InputAction move;
@@ -63,7 +64,7 @@ namespace ReefRescue.Player
             IsSwimming = IsBelowSurface(transform.position.y + body.center.y, waterSurfaceY);
             UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
 
-            var input = move.ReadValue<Vector2>();
+            var input = MoveInput = move.ReadValue<Vector2>();
             var vertical = (up.IsPressed() ? 1f : 0f) - (down.IsPressed() ? 1f : 0f);
             body.Move((IsSwimming ? SwimVelocity(input, vertical) : WalkVelocity(input)) * Time.deltaTime);
         }

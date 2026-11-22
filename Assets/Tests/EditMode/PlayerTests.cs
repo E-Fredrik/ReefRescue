@@ -67,5 +67,14 @@ namespace ReefRescue.Tests
         {
             Assert.AreEqual(Vector3.zero, SwimController.PlanarVelocity(Quaternion.identity, Vector2.zero, 3f));
         }
+
+        [TestCase(true, 0f, 1f, true)]
+        [TestCase(true, 0f, 0f, false)]
+        [TestCase(false, 0f, 1f, false)]
+        [TestCase(true, 0.05f, 0.05f, false)]
+        public void ArmsStrokeOnlyWhenSwimmingAndMoving(bool swimming, float x, float y, bool expected)
+        {
+            Assert.AreEqual(expected, DiverArms.IsStroking(swimming, new Vector2(x, y)));
+        }
     }
 }
