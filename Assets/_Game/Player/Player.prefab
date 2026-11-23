@@ -31,7 +31,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4274565284977299150}
+  - {fileID: 792067000222459315}
   m_Father: {fileID: 4693634982086707151}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &7571372560306004254
@@ -104,7 +104,7 @@ GameObject:
   - component: {fileID: 4693634982086707151}
   - component: {fileID: 866906687988047507}
   - component: {fileID: 9091101217702078993}
-  - component: {fileID: 3860605479093150763}
+  - component: {fileID: 8384400431956485159}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -174,7 +174,7 @@ MonoBehaviour:
   lookSensitivity: 0.1
   gravity: -9.81
   maxPitch: 85
---- !u!114 &3860605479093150763
+--- !u!114 &8384400431956485159
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -187,9 +187,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.DiverArms
   swim: {fileID: 9091101217702078993}
-  animator: {fileID: 3712625158162607553}
+  animator: {fileID: 7337644199222465008}
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
---- !u!1001 &4384525850355476773
+--- !u!1001 &970320935727710808
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -203,19 +203,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.03
+      value: -0.09
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.98768836
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0.15643448
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
       propertyPath: m_LocalRotation.y
@@ -251,21 +251,21 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 3712625158162607553}
+      addedObject: {fileID: 7337644199222465008}
   m_SourcePrefab: {fileID: 100100000, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
---- !u!1 &3465976031255041140 stripped
+--- !u!1 &123334495085657865 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
-  m_PrefabInstance: {fileID: 4384525850355476773}
+  m_PrefabInstance: {fileID: 970320935727710808}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &3712625158162607553
+--- !u!95 &7337644199222465008
 Animator:
   serializedVersion: 7
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3465976031255041140}
+  m_GameObject: {fileID: 123334495085657865}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: 326b4805030062aed9b3824025abbdf3, type: 2}
@@ -280,8 +280,8 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!4 &4274565284977299150 stripped
+--- !u!4 &792067000222459315 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 7a7a69de916249636b24722eb56725bc, type: 3}
-  m_PrefabInstance: {fileID: 4384525850355476773}
+  m_PrefabInstance: {fileID: 970320935727710808}
   m_PrefabAsset: {fileID: 0}

@@ -7,18 +7,13 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: M_Glove
-    second: {fileID: 2100000, guid: 9ba2310e7c4b4dcee9c8c37754625cc8, type: 2}
+      name: M_DiverArms_Glove
+    second: {fileID: 2100000, guid: a681532204ea7cdc1b868df2b0f31914, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: M_Wetsuit
-    second: {fileID: 2100000, guid: e50fe48b52f8c17509b1db5f76bfcd99, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: M_WetsuitTrim
-    second: {fileID: 2100000, guid: 4676047d3f07cbb5d942cca3d4b7c410, type: 2}
+      name: M_DiverArms_Suit
+    second: {fileID: 2100000, guid: b1a07b9329ca8601e9c0838f98d523de, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
