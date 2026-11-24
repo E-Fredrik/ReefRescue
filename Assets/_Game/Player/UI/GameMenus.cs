@@ -10,11 +10,15 @@ namespace ReefRescue.Player
         [SerializeField] SwimController swim;
         [SerializeField] AudioSource sfx;
         [SerializeField] bool showMainMenuOnStart = true;
+        [SerializeField] UIDocument[] hiddenWhileMenuOpen;
+        [SerializeField] long closeAnimationMs = 450;
 
         public bool IsFrozen { get; private set; }
+        public bool IsMenuOpen => openMenu != null;
 
         VisualElement mainMenu;
         VisualElement pauseMenu;
+        VisualElement openMenu;
         InputAction pause;
 
         void Awake()
@@ -53,14 +57,16 @@ namespace ReefRescue.Player
 
         void OnPausePressed(InputAction.CallbackContext context)
         {
-            if (!mainMenu.ClassListContains("hidden")) return;
-            if (pauseMenu.ClassListContains("hidden")) Open(pauseMenu);
-            else Resume();
+            if (openMenu == null) Open(pauseMenu);
+            else if (openMenu == pauseMenu) Resume();
         }
 
         void Open(VisualElement menu)
         {
+            openMenu = menu;
             menu.RemoveFromClassList("hidden");
+            menu.schedule.Execute(() => menu.EnableInClassList("open", openMenu == menu)).StartingIn(16);
+            SetGameUiVisible(false);
             sfx.PlayOneShot(UiSounds.Open);
             if (!IsFrozen) Freeze();
         }
@@ -71,9 +77,25 @@ namespace ReefRescue.Player
 
         void Close(VisualElement menu)
         {
-            menu.AddToClassList("hidden");
+            if (openMenu != menu) return;
+            openMenu = null;
+            menu.RemoveFromClassList("open");
+            menu.schedule.Execute(() => FinishClosing(menu)).StartingIn(closeAnimationMs);
             sfx.PlayOneShot(UiSounds.Click);
             Unfreeze();
+        }
+
+        void FinishClosing(VisualElement menu)
+        {
+            if (openMenu == menu) return;
+            menu.AddToClassList("hidden");
+            if (openMenu == null) SetGameUiVisible(true);
+        }
+
+        void SetGameUiVisible(bool visible)
+        {
+            foreach (var document in hiddenWhileMenuOpen)
+                if (document) document.rootVisualElement.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         void Freeze()

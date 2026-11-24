@@ -1,19 +1,37 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
     <ui:VisualElement name="menus" class="root" picking-mode="Ignore">
-        <ui:VisualElement name="main-menu" class="hidden" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(11, 60, 93, 0.75);">
-            <ui:Label text="Reef Rescue" class="display" style="font-size: 64px; color: rgb(255, 255, 255); margin-bottom: 8px;" />
-            <ui:Label text="Clean the ocean, bring the reef back to life." style="color: rgb(191, 241, 238); margin-bottom: 32px;" />
-            <ui:VisualElement class="panel" style="align-items: center; padding: 24px 40px;">
-                <ui:Button name="play" text="Play" class="pill primary" />
-                <ui:Button name="main-quit" text="Quit" class="pill" />
+        <ui:VisualElement name="main-menu" class="menu-screen hidden">
+            <ui:VisualElement class="menu-shade" />
+            <ui:VisualElement class="menu-side">
+                <ui:Label text="REEF RESCUE" class="display menu-title" />
+                <ui:Label text="Clean the ocean, bring the reef back to life." class="menu-tagline" />
+                <ui:VisualElement class="menu-rule" />
+                <ui:Button name="play" class="menu-item primary delay-1">
+                    <ui:Label text="PLAY" class="menu-item-title" picking-mode="Ignore" />
+                    <ui:Label text="Start your dive" class="menu-item-sub" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="main-quit" class="menu-item delay-2">
+                    <ui:Label text="QUIT" class="menu-item-title" picking-mode="Ignore" />
+                    <ui:Label text="See you next tide" class="menu-item-sub" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement name="pause-menu" class="hidden" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(11, 60, 93, 0.55);">
-            <ui:VisualElement class="panel" style="align-items: center; padding: 24px 40px;">
-                <ui:Label text="Paused" class="display" style="font-size: 40px; margin-bottom: 12px;" />
-                <ui:Button name="resume" text="Resume" class="pill primary" />
-                <ui:Button name="pause-quit" text="Quit" class="pill" />
+        <ui:VisualElement name="pause-menu" class="menu-screen hidden">
+            <ui:VisualElement class="menu-shade" />
+            <ui:VisualElement class="menu-side">
+                <ui:Label text="PAUSED" class="display menu-title" />
+                <ui:Label text="The reef will wait for you." class="menu-tagline" />
+                <ui:VisualElement class="menu-rule" />
+                <ui:Button name="resume" class="menu-item primary delay-1">
+                    <ui:Label text="RESUME" class="menu-item-title" picking-mode="Ignore" />
+                    <ui:Label text="Back to the water" class="menu-item-sub" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="pause-quit" class="menu-item delay-2">
+                    <ui:Label text="QUIT" class="menu-item-title" picking-mode="Ignore" />
+                    <ui:Label text="Leave the game" class="menu-item-sub" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Label text="Esc to resume" class="small menu-hint" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
