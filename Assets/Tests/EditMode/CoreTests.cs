@@ -110,5 +110,72 @@ namespace ReefRescue.Tests
             GameEvents.RaisePlayerRescued();
             Assert.AreEqual(0, calls);
         }
+
+        [TestCase(BinType.Glass, true)]
+        [TestCase(BinType.Hazardous, false)]
+        public void TrashSortedReachesListenerWithBinAndResult(BinType bin, bool correct)
+        {
+            (BinType, bool)? received = null;
+            GameEvents.TrashSorted += (b, c) => received = (b, c);
+            GameEvents.RaiseTrashSorted(bin, correct);
+            Assert.AreEqual((bin, correct), received);
+        }
+
+        [TestCase(7, 7)]
+        [TestCase(-3, 0)]
+        public void TrashDumpedCountIsNeverNegative(int raised, int expected)
+        {
+            int received = -1;
+            GameEvents.TrashDumped += count => received = count;
+            GameEvents.RaiseTrashDumped(raised);
+            Assert.AreEqual(expected, received);
+        }
+
+        [Test]
+        public void TurtleFreedReachesListener()
+        {
+            var calls = 0;
+            GameEvents.TurtleFreed += () => calls++;
+            GameEvents.RaiseTurtleFreed();
+            Assert.AreEqual(1, calls);
+        }
+
+        [Test]
+        public void ChapterStartedReachesListenerWithChapter()
+        {
+            int received = -1;
+            GameEvents.ChapterStarted += chapter => received = chapter;
+            GameEvents.RaiseChapterStarted(2);
+            Assert.AreEqual(2, received);
+        }
+
+        [TestCase(-10f, 0f)]
+        [TestCase(55f, 55f)]
+        [TestCase(140f, 100f)]
+        public void BeachRatingIsClampedBetweenZeroAndHundred(float raised, float expected)
+        {
+            float received = -1f;
+            GameEvents.BeachRatingChanged += rating => received = rating;
+            GameEvents.RaiseBeachRatingChanged(raised);
+            Assert.AreEqual(expected, received, 0.0001f);
+        }
+
+        [Test]
+        public void ClearListenersAlsoClearsStoryEvents()
+        {
+            var calls = 0;
+            GameEvents.TrashSorted += (b, c) => calls++;
+            GameEvents.TrashDumped += n => calls++;
+            GameEvents.TurtleFreed += () => calls++;
+            GameEvents.ChapterStarted += c => calls++;
+            GameEvents.BeachRatingChanged += r => calls++;
+            GameEvents.ClearListeners();
+            GameEvents.RaiseTrashSorted(BinType.Metal, true);
+            GameEvents.RaiseTrashDumped(1);
+            GameEvents.RaiseTurtleFreed();
+            GameEvents.RaiseChapterStarted(1);
+            GameEvents.RaiseBeachRatingChanged(50f);
+            Assert.AreEqual(0, calls);
+        }
     }
 }
