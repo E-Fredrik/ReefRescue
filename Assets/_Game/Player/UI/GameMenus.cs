@@ -80,14 +80,14 @@ namespace ReefRescue.Player
         {
             IsFrozen = true;
             Time.timeScale = 0f;
-            swim.SetLocked(this, true);
+            if (swim) swim.SetLocked(this, true);
         }
 
         void Unfreeze()
         {
             IsFrozen = false;
             Time.timeScale = 1f;
-            swim.SetLocked(this, false);
+            if (swim) swim.SetLocked(this, false);
         }
 
         void Quit()
