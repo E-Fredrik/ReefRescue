@@ -1,5 +1,7 @@
 using NUnit.Framework;
+using ReefRescue.Core;
 using ReefRescue.Creatures;
+using ReefRescue.Player;
 using UnityEngine;
 
 namespace ReefRescue.Tests
@@ -239,6 +241,171 @@ namespace ReefRescue.Tests
             float netRise = settings.PulseLift * JellyfishPulse.AverageLift - settings.SinkSpeed;
             Object.DestroyImmediate(settings);
             Assert.AreEqual(0f, netRise, 0.002f);
+        }
+
+        [Test]
+        public void StingIsReadyBeforeTheFirstStrike()
+        {
+            Assert.IsTrue(new StingCooldown(1.5f).IsReady(0f));
+        }
+
+        [Test]
+        public void StingWaitsForTheCooldownBetweenStrikes()
+        {
+            var cooldown = new StingCooldown(1.5f);
+            Assert.IsTrue(cooldown.TryStrike(10f));
+            Assert.IsFalse(cooldown.TryStrike(10.5f));
+            Assert.IsFalse(cooldown.TryStrike(11.49f));
+            Assert.IsTrue(cooldown.TryStrike(11.5f));
+        }
+
+        [Test]
+        public void StingCooldownReportsTimeRemaining()
+        {
+            var cooldown = new StingCooldown(1.5f);
+            cooldown.TryStrike(2f);
+            Assert.AreEqual(1f, cooldown.RemainingAt(2.5f), Tolerance);
+            Assert.AreEqual(0f, cooldown.RemainingAt(5f), Tolerance);
+        }
+
+        [Test]
+        public void StingReachesOnlyWithinItsRadius()
+        {
+            var centre = new Vector3(0f, 1f, 0f);
+            Assert.IsTrue(StingCooldown.InReach(centre, 0.35f, new Vector3(0.3f, 1f, 0f)));
+            Assert.IsTrue(StingCooldown.InReach(centre, 0.35f, new Vector3(0f, 1.34f, 0f)));
+            Assert.IsFalse(StingCooldown.InReach(centre, 0.35f, new Vector3(0.36f, 1f, 0f)));
+        }
+
+        [Test]
+        public void ClosestPointOnCapsuleFindsTheSideOfTheBody()
+        {
+            var closest = StingCooldown.ClosestPointOnCapsule(new Vector3(2f, 1f, 0f), Vector3.zero, new Vector3(0f, 2f, 0f), 0.5f);
+            Assert.AreEqual(0.5f, closest.x, Tolerance);
+            Assert.AreEqual(1f, closest.y, Tolerance);
+        }
+
+        [Test]
+        public void ClosestPointOnCapsuleFindsTheRoundedEnds()
+        {
+            var above = StingCooldown.ClosestPointOnCapsule(new Vector3(0f, 5f, 0f), Vector3.zero, new Vector3(0f, 2f, 0f), 0.5f);
+            Assert.AreEqual(2.5f, above.y, Tolerance);
+            var inside = new Vector3(0.1f, 1f, 0f);
+            Assert.AreEqual(inside, StingCooldown.ClosestPointOnCapsule(inside, Vector3.zero, new Vector3(0f, 2f, 0f), 0.5f));
+        }
+
+        [Test]
+        public void JellyfishStingsThroughTheCharacterControllerCapsule()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var player = new GameObject("Player", typeof(CharacterController), typeof(PlayerHealth));
+            var capsule = player.GetComponent<CharacterController>();
+            capsule.height = 1.8f;
+            capsule.radius = 0.3f;
+            capsule.center = new Vector3(0f, 0.9f, 0f);
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var jelly = new GameObject("Jellyfish");
+            var sting = jelly.AddComponent<JellyfishSting>();
+            sting.Init(stats);
+            sting.SetTarget(health);
+
+            try
+            {
+                jelly.transform.position = new Vector3(0.6f, 1.4f, 0f);
+                sting.Tick(0f, 0.02f);
+                Assert.AreEqual(100f - stats.JellyfishStingDamage, health.Current, Tolerance, "Tentacles 0.3 m from the side of the body");
+
+                jelly.transform.position = new Vector3(1.5f, 1.4f, 0f);
+                sting.Tick(10f, 0.02f);
+                Assert.AreEqual(100f - stats.JellyfishStingDamage, health.Current, Tolerance, "Tentacles 1.2 m away");
+            }
+            finally
+            {
+                Object.DestroyImmediate(jelly);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void JellyfishStingDamagesThePlayerOncePerCooldown()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var player = new GameObject("Player", typeof(PlayerHealth));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var jelly = new GameObject("Jellyfish");
+            jelly.transform.position = new Vector3(0f, 0.2f, 0f);
+            var sting = jelly.AddComponent<JellyfishSting>();
+            sting.Init(stats);
+            sting.SetTarget(health);
+            int stings = 0;
+            sting.Stung += _ => stings++;
+
+            try
+            {
+                player.transform.position = new Vector3(0.2f, 0f, 0f);
+                sting.Tick(0f, 0.02f);
+                sting.Tick(0.5f, 0.02f);
+                Assert.AreEqual(100f - stats.JellyfishStingDamage, health.Current, Tolerance);
+                Assert.AreEqual(1, stings);
+
+                sting.Tick(stats.JellyfishStingCooldownSeconds, 0.02f);
+                Assert.AreEqual(100f - 2f * stats.JellyfishStingDamage, health.Current, Tolerance);
+
+                player.transform.position = new Vector3(5f, 0f, 0f);
+                sting.Tick(10f, 0.02f);
+                Assert.AreEqual(2, stings);
+            }
+            finally
+            {
+                Object.DestroyImmediate(jelly);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void JellyfishDoesNotStingAPlayerWhoIsAlreadyDown()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 5f;
+            var player = new GameObject("Player", typeof(PlayerHealth));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var jelly = new GameObject("Jellyfish");
+            jelly.transform.position = new Vector3(0f, 0.2f, 0f);
+            var sting = jelly.AddComponent<JellyfishSting>();
+            sting.Init(stats);
+            sting.SetTarget(health);
+            int stings = 0;
+            sting.Stung += _ => stings++;
+
+            try
+            {
+                sting.Tick(0f, 0.02f);
+                Assert.IsTrue(health.IsDown);
+                sting.Tick(10f, 0.02f);
+                Assert.AreEqual(1, stings);
+            }
+            finally
+            {
+                Object.DestroyImmediate(jelly);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
         }
     }
 }
