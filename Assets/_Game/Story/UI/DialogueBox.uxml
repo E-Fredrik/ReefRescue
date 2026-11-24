@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:VisualElement name="dialogue" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="box" class="panel hidden" picking-mode="Ignore" style="position: absolute; left: 50%; bottom: 40px; width: 1000px; translate: -50% 0; flex-direction: row; align-items: flex-start; padding: 18px 24px;">
+            <ui:VisualElement name="portrait" picking-mode="Ignore" style="width: 128px; height: 128px; border-radius: 16px; margin-right: 20px; flex-shrink: 0; background-color: rgb(191, 241, 238); -unity-background-scale-mode: scale-and-crop;" />
+            <ui:VisualElement picking-mode="Ignore" style="flex-grow: 1; flex-shrink: 1; min-height: 128px;">
+                <ui:Label name="speaker" class="display" picking-mode="Ignore" style="font-size: 32px; color: rgb(255, 138, 61); margin-bottom: 6px;" />
+                <ui:Label name="text" picking-mode="Ignore" style="white-space: normal; flex-grow: 1;" />
+                <ui:Label text="Click or E to continue" class="small" picking-mode="Ignore" style="-unity-text-align: lower-right;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

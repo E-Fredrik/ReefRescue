@@ -16,6 +16,9 @@ namespace ReefRescue.Core
         public static event Action TurtleFreed;
         public static event Action<int> ChapterStarted;
         public static event Action<float> BeachRatingChanged;
+        public static event Action<int> MoneyChanged;
+        public static event Action<int, int> BagChanged;
+        public static event Action<string> PromptChanged;
 
         public const float MaxBeachRating = 100f;
 
@@ -41,6 +44,12 @@ namespace ReefRescue.Core
 
         public static void RaiseBeachRatingChanged(float rating) => BeachRatingChanged?.Invoke(Mathf.Clamp(rating, 0f, MaxBeachRating));
 
+        public static void RaiseMoneyChanged(int money) => MoneyChanged?.Invoke(Mathf.Max(0, money));
+
+        public static void RaiseBagChanged(int count, int capacity) => BagChanged?.Invoke(Mathf.Max(0, count), Mathf.Max(0, capacity));
+
+        public static void RaisePromptChanged(string prompt) => PromptChanged?.Invoke(prompt ?? string.Empty);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearListeners()
         {
@@ -55,6 +64,9 @@ namespace ReefRescue.Core
             TurtleFreed = null;
             ChapterStarted = null;
             BeachRatingChanged = null;
+            MoneyChanged = null;
+            BagChanged = null;
+            PromptChanged = null;
         }
     }
 }

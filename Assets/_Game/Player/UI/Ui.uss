@@ -1,0 +1,90 @@
+.root {
+    flex-grow: 1;
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Nunito-Bold.ttf");
+    font-size: 24px;
+    color: rgb(18, 50, 63);
+}
+
+.panel {
+    background-color: rgba(255, 255, 255, 0.85);
+    border-radius: 16px;
+    border-bottom-width: 4px;
+    border-bottom-color: rgba(18, 50, 63, 0.18);
+    padding: 12px 18px;
+}
+
+.display {
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+}
+
+.small {
+    font-size: 18px;
+    color: rgb(78, 107, 120);
+}
+
+.hidden {
+    display: none;
+}
+
+.meter {
+    flex-direction: row;
+    align-items: center;
+    margin: 4px 0;
+}
+
+.meter-label {
+    width: 96px;
+    font-size: 18px;
+    color: rgb(78, 107, 120);
+}
+
+.meter-track {
+    width: 260px;
+    height: 18px;
+    border-radius: 9px;
+    background-color: rgba(18, 50, 63, 0.12);
+    overflow: hidden;
+}
+
+.meter-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 9px;
+}
+
+.oxygen-fill {
+    background-color: rgb(79, 195, 247);
+}
+
+.health-fill {
+    background-color: rgb(255, 90, 110);
+}
+
+.rating-fill {
+    background-color: rgb(90, 209, 165);
+}
+
+.pill {
+    border-radius: 999px;
+    border-width: 0;
+    padding: 10px 36px;
+    margin: 8px 0;
+    min-width: 260px;
+    font-size: 24px;
+    background-color: rgb(255, 255, 255);
+    color: rgb(18, 50, 63);
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Nunito-Bold.ttf");
+}
+
+.pill:hover {
+    background-color: rgb(191, 241, 238);
+}
+
+.pill.primary {
+    background-color: rgb(255, 138, 61);
+    color: rgb(255, 255, 255);
+}
+
+.pill.primary:hover {
+    background-color: rgb(255, 179, 71);
+}

@@ -177,5 +177,48 @@ namespace ReefRescue.Tests
             GameEvents.RaiseBeachRatingChanged(50f);
             Assert.AreEqual(0, calls);
         }
+
+        [Test]
+        public void MoneyChangedNeverReportsNegativeMoney()
+        {
+            var received = -1;
+            GameEvents.MoneyChanged += money => received = money;
+            GameEvents.RaiseMoneyChanged(-5);
+            Assert.AreEqual(0, received);
+            GameEvents.RaiseMoneyChanged(1250);
+            Assert.AreEqual(1250, received);
+        }
+
+        [Test]
+        public void BagChangedReachesListenerWithCountAndCapacity()
+        {
+            var received = (count: -1, capacity: -1);
+            GameEvents.BagChanged += (count, capacity) => received = (count, capacity);
+            GameEvents.RaiseBagChanged(7, 10);
+            Assert.AreEqual((7, 10), received);
+        }
+
+        [Test]
+        public void PromptChangedTurnsNullIntoEmpty()
+        {
+            string received = null;
+            GameEvents.PromptChanged += prompt => received = prompt;
+            GameEvents.RaisePromptChanged(null);
+            Assert.AreEqual(string.Empty, received);
+        }
+
+        [Test]
+        public void ClearListenersAlsoClearsHudEvents()
+        {
+            var calls = 0;
+            GameEvents.MoneyChanged += m => calls++;
+            GameEvents.BagChanged += (c, k) => calls++;
+            GameEvents.PromptChanged += p => calls++;
+            GameEvents.ClearListeners();
+            GameEvents.RaiseMoneyChanged(1);
+            GameEvents.RaiseBagChanged(1, 2);
+            GameEvents.RaisePromptChanged("[E] Pick up");
+            Assert.AreEqual(0, calls);
+        }
     }
 }

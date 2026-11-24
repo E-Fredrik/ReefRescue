@@ -1,0 +1,20 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:VisualElement name="menus" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="main-menu" class="hidden" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(11, 60, 93, 0.75);">
+            <ui:Label text="Reef Rescue" class="display" style="font-size: 64px; color: rgb(255, 255, 255); margin-bottom: 8px;" />
+            <ui:Label text="Clean the ocean, bring the reef back to life." style="color: rgb(191, 241, 238); margin-bottom: 32px;" />
+            <ui:VisualElement class="panel" style="align-items: center; padding: 24px 40px;">
+                <ui:Button name="play" text="Play" class="pill primary" />
+                <ui:Button name="main-quit" text="Quit" class="pill" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="pause-menu" class="hidden" style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(11, 60, 93, 0.55);">
+            <ui:VisualElement class="panel" style="align-items: center; padding: 24px 40px;">
+                <ui:Label text="Paused" class="display" style="font-size: 40px; margin-bottom: 12px;" />
+                <ui:Button name="resume" text="Resume" class="pill primary" />
+                <ui:Button name="pause-quit" text="Quit" class="pill" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

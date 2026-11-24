@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aee528bd22a914f5a84b7a95653ff74b, type: 3}
+  m_Name: SO_DialogueLine_Prologue_02
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueLine
+  speaker: Ivan
+  portrait: {fileID: 2800000, guid: bcb62f6a76e944ecdac001bebfe3dc98, type: 3}
+  text: The council gave us until the end of the season. If the reef stays grey, the beach closes, and this tower with it.
