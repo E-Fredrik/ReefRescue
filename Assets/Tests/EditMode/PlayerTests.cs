@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 
@@ -8,10 +9,33 @@ namespace ReefRescue.Tests
     {
         GameObject player;
 
+        PlayerStats stats;
+
+        [SetUp]
+        public void SetUp()
+        {
+            stats = ScriptableObject.CreateInstance<PlayerStats>();
+            stats.oxygenCapacity = 10f;
+            stats.oxygenDrainPerSecond = 1f;
+            stats.oxygenRefillPerSecond = 5f;
+            stats.maxHealth = 100f;
+        }
+
         [TearDown]
         public void TearDown()
         {
             if (player) Object.DestroyImmediate(player);
+            Object.DestroyImmediate(stats);
+            GameEvents.ClearListeners();
+        }
+
+        OxygenTank NewTank()
+        {
+            player = new GameObject("Player", typeof(OxygenTank), typeof(PlayerHealth));
+            var tank = player.GetComponent<OxygenTank>();
+            tank.Init(stats);
+            player.GetComponent<PlayerHealth>().Init(stats);
+            return tank;
         }
 
         [Test]
@@ -75,6 +99,127 @@ namespace ReefRescue.Tests
         public void ArmsStrokeOnlyWhenSwimmingAndMoving(bool swimming, float x, float y, bool expected)
         {
             Assert.AreEqual(expected, DiverArms.IsStroking(swimming, new Vector2(x, y)));
+        }
+
+        [Test]
+        public void OxygenDrainsUnderwater()
+        {
+            var tank = NewTank();
+            tank.Tick(3f, true);
+            Assert.AreEqual(7f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void OxygenRefillsAtTheSurfaceUpToCapacity()
+        {
+            var tank = NewTank();
+            tank.Tick(6f, true);
+            tank.Tick(0.5f, false);
+            Assert.AreEqual(6.5f, tank.Current, 1e-4f);
+            tank.Tick(10f, false);
+            Assert.AreEqual(10f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void OxygenReportsEmptyOnlyOnTheTickItRunsOut()
+        {
+            var tank = NewTank();
+            Assert.IsFalse(tank.Tick(9f, true));
+            Assert.IsTrue(tank.Tick(5f, true));
+            Assert.AreEqual(0f, tank.Current);
+            Assert.IsFalse(tank.Tick(1f, true));
+        }
+
+        [Test]
+        public void BiggerTankAddsTheExtraOxygen()
+        {
+            var tank = NewTank();
+            tank.Tick(4f, true);
+            tank.SetCapacity(20f);
+            Assert.AreEqual(20f, tank.Capacity);
+            Assert.AreEqual(16f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void SmallerTankClampsCurrent()
+        {
+            var tank = NewTank();
+            tank.SetCapacity(4f);
+            Assert.AreEqual(4f, tank.Current, 1e-4f);
+            tank.SetCapacity(-5f);
+            Assert.AreEqual(1f, tank.Capacity);
+        }
+
+        [Test]
+        public void RescueRefillsOxygenAndHealth()
+        {
+            var tank = NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            tank.Tick(10f, true);
+            health.TakeDamage(100f);
+            tank.Refill();
+            health.RestoreFull();
+            Assert.AreEqual(10f, tank.Current);
+            Assert.AreEqual(100f, health.Current);
+        }
+
+        [Test]
+        public void DamageLowersHealthAndRaisesDamaged()
+        {
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            float received = 0f;
+            health.Damaged += amount => received = amount;
+            health.TakeDamage(30f);
+            Assert.AreEqual(70f, health.Current);
+            Assert.AreEqual(30f, received);
+        }
+
+        [TestCase(0f)]
+        [TestCase(-10f)]
+        public void ZeroOrNegativeDamageIsIgnored(float amount)
+        {
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            health.TakeDamage(amount);
+            Assert.AreEqual(100f, health.Current);
+        }
+
+        [Test]
+        public void HealthAtZeroRaisesBlackoutOnceWithHealthCause()
+        {
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            var causes = new System.Collections.Generic.List<BlackoutCause>();
+            GameEvents.PlayerBlackedOut += (position, cause) => causes.Add(cause);
+            health.TakeDamage(80f);
+            health.TakeDamage(80f);
+            health.TakeDamage(80f);
+            Assert.AreEqual(0f, health.Current);
+            CollectionAssert.AreEqual(new[] { BlackoutCause.Health }, causes);
+        }
+
+        [Test]
+        public void HealIsCappedAndDoesNothingWhenDown()
+        {
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            health.TakeDamage(50f);
+            health.Heal(500f);
+            Assert.AreEqual(100f, health.Current);
+            health.TakeDamage(100f);
+            health.Heal(20f);
+            Assert.AreEqual(0f, health.Current);
+        }
+
+        [TestCase(1f, 0.25f, 0f)]
+        [TestCase(0.25f, 0.25f, 0f)]
+        [TestCase(0.125f, 0.25f, 0.5f)]
+        [TestCase(0f, 0.25f, 1f)]
+        [TestCase(0f, 0f, 0f)]
+        public void LowOxygenEffectGrowsBelowTheThreshold(float oxygen, float threshold, float expected)
+        {
+            Assert.AreEqual(expected, PlayerFeedback.LowOxygenAmount(oxygen, threshold), 1e-4f);
         }
     }
 }

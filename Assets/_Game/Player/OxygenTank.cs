@@ -1,0 +1,59 @@
+using ReefRescue.Core;
+using UnityEngine;
+
+namespace ReefRescue.Player
+{
+    [RequireComponent(typeof(SwimController))]
+    public class OxygenTank : MonoBehaviour
+    {
+        [SerializeField] PlayerStats stats;
+
+        public float Capacity { get; private set; }
+        public float Current { get; private set; }
+        public float Normalized => Capacity > 0f ? Current / Capacity : 0f;
+        public bool IsEmpty => Current <= 0f;
+
+        SwimController swim;
+
+        void Awake()
+        {
+            swim = GetComponent<SwimController>();
+            Init(stats);
+        }
+
+        void OnEnable() => GameEvents.PlayerRescued += Refill;
+
+        void OnDisable() => GameEvents.PlayerRescued -= Refill;
+
+        void Update()
+        {
+            if (Tick(Time.deltaTime, swim.IsUnderwater))
+                GameEvents.RaisePlayerBlackedOut(transform.position, BlackoutCause.Oxygen);
+        }
+
+        public void Init(PlayerStats playerStats)
+        {
+            stats = playerStats;
+            Capacity = stats.oxygenCapacity;
+            Current = Capacity;
+        }
+
+        public bool Tick(float deltaTime, bool underwater)
+        {
+            if (IsEmpty && underwater) return false;
+            var before = Current;
+            var rate = underwater ? -stats.oxygenDrainPerSecond : stats.oxygenRefillPerSecond;
+            Current = Mathf.Clamp(Current + rate * deltaTime, 0f, Capacity);
+            return before > 0f && Current <= 0f;
+        }
+
+        public void SetCapacity(float capacity)
+        {
+            var added = Mathf.Max(0f, capacity - Capacity);
+            Capacity = Mathf.Max(1f, capacity);
+            Current = Mathf.Clamp(Current + added, 0f, Capacity);
+        }
+
+        public void Refill() => Current = Capacity;
+    }
+}

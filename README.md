@@ -15,16 +15,16 @@ Status is updated with every feature pull request: Not started, In progress, Don
 | Feature | What it does | Status |
 |---|---|---|
 | Swimming and diving | First-person swimming with diver arms, dive and surface. | Done |
-| Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | Not started |
-| Rescue | Out of oxygen or health, a lifeguard tows you to the beach and medics treat you, for a fee; your trash spills where you blacked out and can be collected again. | Not started |
+| Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | In progress |
+| Rescue | Out of oxygen or health, Ivan, the head lifeguard, tows you to the beach and patches you up, for a fee; your trash spills where you blacked out and can be collected again. | Not started |
 | Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | In progress |
 | Money and shop | Money for every item, correct sort, healed zone and first discovery; a shop with bigger tanks, bigger bags, faster fins, a torch, a net cutter, armor and danger goggles. | Not started |
 | Trash Log | Every trash type as a grey silhouette until you find it. | Not started |
 | Reef zones | 3 zones (shallow lagoon, coral garden, deep drop-off), each with a health score raised by removing trash and planting coral. | Not started |
 | Zone healing | At 100% the camera pans over the zone as a colour wave turns bleached coral healthy, fish swarm in and light shafts brighten. | Not started |
 | Sea creatures | Reef fish, stinging jellyfish that thin out as a zone heals, pufferfish that puff up when you get close, and a sea turtle caught in a ghost net. | In progress |
-| Maps | A corner minimap and a full-screen map with zone health and your spilled trash. | Not started |
-| Reef restored ending | When all 3 zones are healed, a final ending with the SDG 14 message. | Not started |
+| Story | You are a lifeguard in training at a beach town that will close if its reef dies, with Ivan as your mentor; the story unfolds as you heal each zone and find out where the trash comes from. | Not started |
+| Choices and endings | Sort your trash or dump it for quick cash, free a trapped sea turtle, and decide at the town meeting whether to fix the source of the pollution; a Beach Rating and two endings show what your choices changed, closing with the SDG 14 message. | Not started |
 
 ## Progress so far
 
@@ -32,9 +32,12 @@ Status is updated with every feature pull request: Not started, In progress, Don
 - Art direction set: a stylized, soft and colourful look where a bleached grey reef blooms back into colour, with a shared colour palette and two rounded, friendly fonts (Fredoka for titles and numbers, Nunito for labels).
 - Shared game events ready: the parts of the game (trash, reef zones, creatures, player) tell each other when trash is removed, a zone's health changes or heals, all zones are healed, or the player blacks out and is rescued, without depending on each other's code. Covered by automated tests.
 - Grey-box world ready: a rough beach with spots for the shop hut and the 4 bins, a dock over the water, the water surface, and a slope down to the shallow lagoon, built from simple blocks so the team can test in the real layout before the Blender models arrive.
+- Oxygen and health: oxygen drains underwater and refills at the surface, health drops when you are hurt; low oxygen darkens the edges of the screen with a heartbeat that speeds up, and every hit flashes red. Running out of either is reported to the rest of the game for the rescue. Covered by automated tests.
+- Story events ready: the game can now report correct and wrong sorting, quick dumps, the freed turtle, story chapters and the Beach Rating, so each part of the game can react to the player's choices.
 - Swimming and diving: walk on the beach, then swim, dive and surface in first person, with the diver's wetsuit arms, five-finger gloves and wrist dive computer on screen doing a breaststroke while you swim and reaching out to grab. Covered by automated tests.
 - Reef fish ready: a clownfish, a blue tang and a butterflyfish in bright reef colours, each made in Blender with its own looping swim animation and ready to place in the reef.
 - Six common trash models ready to place in the reef: a plastic bottle, plastic bag, soda can, straw, cup and wrapper, with original label artwork.
+- Jellyfish ready: a see-through, softly glowing jellyfish whose bell pulses while its tentacles and frilly arms trail behind, made in Blender and ready to place in the reef.
 
 ## Getting started
 
@@ -57,6 +60,6 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 
 | Contributor | What they built |
 |---|---|
-| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; the grey-box beach, dock and shallow lagoon layout; first-person controls to walk on the beach and swim, dive and surface with the mouse and keyboard; the diver arms, modelled, textured, rigged and animated in Blender: a two-tone wetsuit with piping, five-finger neoprene gloves with strapped cuffs and a dive computer on the wrist, with idle, swim stroke and grab animations. |
-| **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. |
+| **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; the grey-box beach, dock and shallow lagoon layout; first-person controls to walk on the beach and swim, dive and surface with the mouse and keyboard; oxygen and health with the low-oxygen vignette, heartbeat and damage flash; the story events; the diver arms, modelled, textured, rigged and animated in Blender: a two-tone wetsuit with piping, five-finger neoprene gloves with strapped cuffs and a dive computer on the wrist, with idle, swim stroke and grab animations. |
+| **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. Jellyfish: a see-through bell, trailing tentacles and frilly arms modelled, painted and rigged in Blender with a looping pulse, given a transparent glowing material in Unity. |
 | **Kenneth Jonathan Halim** ([@Kiyono-kouji](https://github.com/Kiyono-kouji)) | Common trash: a plastic bottle, plastic bag, soda can, straw, cup and wrapper modelled and textured in Blender and set up as ready-to-place Unity prefabs. |

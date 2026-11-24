@@ -11,6 +11,13 @@ namespace ReefRescue.Core
         public static event Action AllZonesHealed;
         public static event Action<Vector3, BlackoutCause> PlayerBlackedOut;
         public static event Action PlayerRescued;
+        public static event Action<BinType, bool> TrashSorted;
+        public static event Action<int> TrashDumped;
+        public static event Action TurtleFreed;
+        public static event Action<int> ChapterStarted;
+        public static event Action<float> BeachRatingChanged;
+
+        public const float MaxBeachRating = 100f;
 
         public static void RaiseTrashRemoved(ZoneId zone) => TrashRemoved?.Invoke(zone);
 
@@ -24,6 +31,16 @@ namespace ReefRescue.Core
 
         public static void RaisePlayerRescued() => PlayerRescued?.Invoke();
 
+        public static void RaiseTrashSorted(BinType bin, bool correct) => TrashSorted?.Invoke(bin, correct);
+
+        public static void RaiseTrashDumped(int count) => TrashDumped?.Invoke(Mathf.Max(0, count));
+
+        public static void RaiseTurtleFreed() => TurtleFreed?.Invoke();
+
+        public static void RaiseChapterStarted(int chapter) => ChapterStarted?.Invoke(chapter);
+
+        public static void RaiseBeachRatingChanged(float rating) => BeachRatingChanged?.Invoke(Mathf.Clamp(rating, 0f, MaxBeachRating));
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearListeners()
         {
@@ -33,6 +50,11 @@ namespace ReefRescue.Core
             AllZonesHealed = null;
             PlayerBlackedOut = null;
             PlayerRescued = null;
+            TrashSorted = null;
+            TrashDumped = null;
+            TurtleFreed = null;
+            ChapterStarted = null;
+            BeachRatingChanged = null;
         }
     }
 }
