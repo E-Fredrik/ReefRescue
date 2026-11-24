@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1604fc1c6cb6e194eba20a30a06fafa4, type: 3}
+  m_Name: SO_FishMovement
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.FishMovementSettings
+  minSpeed: 0.4
+  maxSpeed: 1.1
+  maxAcceleration: 1.5
+  neighbourRadius: 2
+  separationRadius: 0.45
+  separationWeight: 1.6
+  alignmentWeight: 0.8
+  cohesionWeight: 0.5
+  wanderWeight: 0.7
+  wanderFrequency: 0.2
+  boundaryWeight: 3
+  maxPitchDegrees: 25
+  turnSmoothing: 4
+  animationSpeedAtMinSpeed: 0.8
+  animationSpeedAtMaxSpeed: 1.6
