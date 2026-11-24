@@ -144,12 +144,12 @@
 }
 
 .menu-item.primary {
-    background-color: rgba(255, 138, 61, 0.18);
-    border-left-color: rgb(255, 138, 61);
+    background-color: rgba(79, 195, 201, 0.3);
+    border-left-color: rgb(191, 241, 238);
 }
 
 .menu-item.primary:hover {
-    background-color: rgba(255, 138, 61, 0.32);
+    background-color: rgba(79, 195, 201, 0.5);
 }
 
 .menu-item-title {
