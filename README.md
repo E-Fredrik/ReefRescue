@@ -17,7 +17,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 | Swimming and diving | First-person swimming with diver arms, dive and surface. | Done |
 | Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | Not started |
 | Rescue | Out of oxygen or health, a lifeguard tows you to the beach and medics treat you, for a fee; your trash spills where you blacked out and can be collected again. | Not started |
-| Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | Not started |
+| Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | In progress |
 | Money and shop | Money for every item, correct sort, healed zone and first discovery; a shop with bigger tanks, bigger bags, faster fins, a torch, a net cutter, armor and danger goggles. | Not started |
 | Trash Log | Every trash type as a grey silhouette until you find it. | Not started |
 | Reef zones | 3 zones (shallow lagoon, coral garden, deep drop-off), each with a health score raised by removing trash and planting coral. | Not started |
@@ -34,6 +34,7 @@ Status is updated with every feature pull request: Not started, In progress, Don
 - Grey-box world ready: a rough beach with spots for the shop hut and the 4 bins, a dock over the water, the water surface, and a slope down to the shallow lagoon, built from simple blocks so the team can test in the real layout before the Blender models arrive.
 - Swimming and diving: walk on the beach, then swim, dive and surface in first person, with the diver's wetsuit arms, five-finger gloves and wrist dive computer on screen doing a breaststroke while you swim and reaching out to grab. Covered by automated tests.
 - Reef fish ready: a clownfish, a blue tang and a butterflyfish in bright reef colours, each made in Blender with its own looping swim animation and ready to place in the reef.
+- Six common trash models ready to place in the reef: a plastic bottle, plastic bag, soda can, straw, cup and wrapper, with original label artwork.
 
 ## Getting started
 
@@ -58,3 +59,4 @@ Unity 6.6 (URP, Input System, Shader Graph, Timeline), Blender, C#. Sound and fo
 |---|---|
 | **Elifele Fredrik Imanuel Jelifta** ([@E-Fredrik](https://github.com/E-Fredrik)), maintainer | Project setup and team workflow: the Unity project with the Universal Render Pipeline, the folder layout, and Git LFS for Blender files and media; the art direction, colour palette and game fonts; the shared game events every part of the game uses to talk to each other; the grey-box beach, dock and shallow lagoon layout; first-person controls to walk on the beach and swim, dive and surface with the mouse and keyboard; the diver arms, modelled, textured, rigged and animated in Blender: a two-tone wetsuit with piping, five-finger neoprene gloves with strapped cuffs and a dive computer on the wrist, with idle, swim stroke and grab animations. |
 | **Rei Soemanto** ([@rei-soemanto](https://github.com/rei-soemanto)) | Reef fish: a clownfish, a blue tang and a butterflyfish modelled, painted, rigged and given a looping swim cycle in Blender, set up in Unity as ready-to-place fish. |
+| **Kenneth Jonathan Halim** ([@Kiyono-kouji](https://github.com/Kiyono-kouji)) | Common trash: a plastic bottle, plastic bag, soda can, straw, cup and wrapper modelled and textured in Blender and set up as ready-to-place Unity prefabs. |
