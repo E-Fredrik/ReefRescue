@@ -17,3 +17,6 @@ MonoBehaviour:
   jellyfishStingRadius: 0.35
   jellyfishZapSeconds: 0.4
   jellyfishZapGlow: 4
+  pufferfishInflateSeconds: 0.3
+  pufferfishDeflateSeconds: 2.5
+  pufferfishSwimSpeedWhenInflated: 0.35

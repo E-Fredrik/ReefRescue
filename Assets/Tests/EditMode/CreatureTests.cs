@@ -407,5 +407,154 @@ namespace ReefRescue.Tests
                 GameEvents.ClearListeners();
             }
         }
+
+        [Test]
+        public void InflateStateStartsDeflated()
+        {
+            var state = new InflateState();
+            Assert.AreEqual(0f, state.Value, Tolerance);
+            Assert.IsTrue(state.IsDeflated);
+        }
+
+        [Test]
+        public void PufferfishPuffsUpQuickly()
+        {
+            var state = new InflateState();
+            state.SetTarget(1f);
+            state.Step(0.15f, 0.3f, 2.5f);
+            Assert.AreEqual(0.5f, state.Value, Tolerance);
+            state.Step(0.15f, 0.3f, 2.5f);
+            Assert.IsTrue(state.IsFullyInflated);
+        }
+
+        [Test]
+        public void PufferfishDeflatesSlowly()
+        {
+            var state = new InflateState();
+            state.Snap(1f);
+            state.SetTarget(0f);
+            state.Step(1.25f, 0.3f, 2.5f);
+            Assert.AreEqual(0.5f, state.Value, Tolerance);
+            state.Step(1.25f, 0.3f, 2.5f);
+            Assert.IsTrue(state.IsDeflated);
+        }
+
+        [Test]
+        public void InflateStateNeverOvershoots()
+        {
+            var state = new InflateState();
+            state.SetTarget(1f);
+            state.Step(10f, 0.3f, 2.5f);
+            Assert.AreEqual(1f, state.Value, Tolerance);
+            state.SetTarget(5f);
+            Assert.AreEqual(1f, state.Target, Tolerance);
+            state.SetTarget(-3f);
+            Assert.AreEqual(0f, state.Target, Tolerance);
+        }
+
+        [Test]
+        public void InflateStateCanTurnAroundHalfway()
+        {
+            var state = new InflateState();
+            state.SetTarget(1f);
+            state.Step(0.15f, 0.3f, 2.5f);
+            state.SetTarget(0f);
+            state.Step(0.25f, 0.3f, 2.5f);
+            Assert.AreEqual(0.4f, state.Value, Tolerance);
+        }
+
+        [Test]
+        public void EasedInflationIsSmoothAtBothEnds()
+        {
+            var state = new InflateState();
+            state.Snap(0.05f);
+            Assert.Less(state.Eased, 0.05f);
+            state.Snap(0.5f);
+            Assert.AreEqual(0.5f, state.Eased, Tolerance);
+            state.Snap(0.95f);
+            Assert.Greater(state.Eased, 0.95f);
+        }
+
+        [Test]
+        public void PufferfishInflateDrivesTheInflateShapeKey()
+        {
+            var mesh = new Mesh();
+            mesh.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2 };
+            mesh.AddBlendShapeFrame("Inflate", 100f, new[] { Vector3.one, Vector3.one, Vector3.one }, null, null);
+            var fish = new GameObject("Pufferfish");
+            var skin = fish.AddComponent<SkinnedMeshRenderer>();
+            skin.sharedMesh = mesh;
+            var puffer = fish.AddComponent<PufferfishInflate>();
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+
+            try
+            {
+                puffer.Init(stats);
+                Assert.IsTrue(puffer.HasBlendShape);
+                Assert.AreEqual(0f, skin.GetBlendShapeWeight(0), Tolerance);
+
+                puffer.SetInflated(true);
+                puffer.Tick(stats.PufferfishInflateSeconds);
+                Assert.AreEqual(100f, skin.GetBlendShapeWeight(0), 1e-3f);
+
+                puffer.SetInflated(false);
+                puffer.Tick(stats.PufferfishDeflateSeconds * 0.5f);
+                Assert.AreEqual(50f, skin.GetBlendShapeWeight(0), 1e-3f);
+
+                puffer.Tick(stats.PufferfishDeflateSeconds);
+                Assert.AreEqual(0f, skin.GetBlendShapeWeight(0), 1e-3f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fish);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(stats);
+            }
+        }
+
+        [Test]
+        public void PufferfishOverridesAShapeKeyWrittenByTheSwimClip()
+        {
+            var mesh = new Mesh();
+            mesh.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2 };
+            mesh.AddBlendShapeFrame("Inflate", 100f, new[] { Vector3.one, Vector3.one, Vector3.one }, null, null);
+            var fish = new GameObject("Pufferfish");
+            var skin = fish.AddComponent<SkinnedMeshRenderer>();
+            skin.sharedMesh = mesh;
+            var puffer = fish.AddComponent<PufferfishInflate>();
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+
+            try
+            {
+                puffer.Init(stats);
+                skin.SetBlendShapeWeight(0, 100f);
+                puffer.Tick(0f);
+                Assert.AreEqual(0f, skin.GetBlendShapeWeight(0), 1e-3f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fish);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(stats);
+            }
+        }
+
+        [Test]
+        public void DefaultPufferfishPuffsFasterThanItDeflates()
+        {
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            try
+            {
+                Assert.Less(stats.PufferfishInflateSeconds, stats.PufferfishDeflateSeconds);
+                Assert.Greater(stats.PufferfishSwimSpeedWhenInflated, 0f);
+                Assert.LessOrEqual(stats.PufferfishSwimSpeedWhenInflated, 1f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(stats);
+            }
+        }
     }
 }
