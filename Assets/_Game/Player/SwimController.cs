@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -24,6 +25,7 @@ namespace ReefRescue.Player
         public float SpeedMultiplier { get; private set; } = 1f;
         public Vector2 MoveInput { get; private set; }
 
+        readonly HashSet<object> locks = new HashSet<object>();
         CharacterController body;
         InputAction move;
         InputAction look;
@@ -54,6 +56,15 @@ namespace ReefRescue.Player
             actions.FindActionMap("Player", true).Disable();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+        }
+
+        public bool IsLocked => locks.Count > 0;
+
+        public void SetLocked(object source, bool locked)
+        {
+            if (locked) locks.Add(source);
+            else locks.Remove(source);
+            enabled = !IsLocked;
         }
 
         public void SetSpeedMultiplier(float multiplier) => SpeedMultiplier = Mathf.Max(0f, multiplier);

@@ -221,5 +221,61 @@ namespace ReefRescue.Tests
         {
             Assert.AreEqual(expected, PlayerFeedback.LowOxygenAmount(oxygen, threshold), 1e-4f);
         }
+
+        [Test]
+        public void SwimStaysLockedUntilEveryLockIsReleased()
+        {
+            player = new GameObject("Player", typeof(CharacterController), typeof(SwimController));
+            var swim = player.GetComponent<SwimController>();
+            var menu = new object();
+            var dialogue = new object();
+            swim.SetLocked(menu, true);
+            swim.SetLocked(dialogue, true);
+            swim.SetLocked(menu, false);
+            Assert.IsFalse(swim.enabled);
+            swim.SetLocked(dialogue, false);
+            Assert.IsTrue(swim.enabled);
+        }
+
+        [Test]
+        public void ReleasingAnUnknownLockKeepsSwimEnabled()
+        {
+            player = new GameObject("Player", typeof(CharacterController), typeof(SwimController));
+            var swim = player.GetComponent<SwimController>();
+            swim.SetLocked(new object(), false);
+            Assert.IsTrue(swim.enabled);
+            Assert.IsFalse(swim.IsLocked);
+        }
+
+        [TestCase(0.5f, 50f)]
+        [TestCase(-1f, 0f)]
+        [TestCase(2f, 100f)]
+        public void HudFillIsAClampedPercent(float normalized, float expected)
+        {
+            Assert.AreEqual(expected, GameHud.FillPercent(normalized), 1e-4f);
+        }
+
+        [TestCase(0, "0")]
+        [TestCase(1250, "1,250")]
+        [TestCase(-3, "0")]
+        public void HudMoneyUsesThousandsSeparators(int amount, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.MoneyText(amount));
+        }
+
+        [Test]
+        public void HudBagShowsCountOverCapacity()
+        {
+            Assert.AreEqual("Bag 7/10", GameHud.BagText(7, 10));
+        }
+
+        [Test]
+        public void UiToneIsQuietAndFadesOut()
+        {
+            var samples = UiSounds.ToneSamples(0.1f, 660f, 740f, 0.03f);
+            Assert.AreEqual(2205, samples.Length);
+            foreach (var sample in samples) Assert.LessOrEqual(Mathf.Abs(sample), 0.35f);
+            Assert.Less(Mathf.Abs(samples[samples.Length - 1]), 0.02f);
+        }
     }
 }

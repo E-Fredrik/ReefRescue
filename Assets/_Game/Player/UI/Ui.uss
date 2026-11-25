@@ -1,0 +1,186 @@
+.root {
+    flex-grow: 1;
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Nunito-Bold.ttf");
+    font-size: 24px;
+    color: rgb(255, 255, 255);
+}
+
+.panel {
+    background-color: rgba(11, 60, 93, 0.55);
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.45);
+    padding: 12px 18px;
+}
+
+.display {
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+}
+
+.small {
+    font-size: 18px;
+    color: rgb(191, 241, 238);
+}
+
+.hidden {
+    display: none;
+}
+
+.meter {
+    flex-direction: row;
+    align-items: center;
+    margin: 4px 0;
+}
+
+.meter-label {
+    width: 96px;
+    font-size: 18px;
+    color: rgb(191, 241, 238);
+}
+
+.meter-track {
+    width: 260px;
+    height: 18px;
+    border-radius: 9px;
+    background-color: rgba(191, 241, 238, 0.2);
+    overflow: hidden;
+}
+
+.meter-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 9px;
+}
+
+.oxygen-fill {
+    background-color: rgb(79, 195, 247);
+}
+
+.health-fill {
+    background-color: rgb(255, 90, 110);
+}
+
+.rating-fill {
+    background-color: rgb(90, 209, 165);
+}
+
+.menu-screen {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.menu-shade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(11, 60, 93, 0.4);
+    opacity: 0;
+    transition: opacity 0.4s ease-out;
+}
+
+.menu-side {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 640px;
+    padding: 0 80px;
+    justify-content: center;
+    background-color: rgba(11, 60, 93, 0.85);
+    border-right-width: 1px;
+    border-right-color: rgba(79, 195, 201, 0.45);
+    translate: -100% 0;
+    opacity: 0;
+    transition: translate 0.45s ease-out-cubic, opacity 0.45s ease-out;
+}
+
+.menu-title {
+    font-size: 72px;
+    color: rgb(255, 255, 255);
+}
+
+.menu-tagline {
+    color: rgb(191, 241, 238);
+    white-space: normal;
+}
+
+.menu-rule {
+    height: 2px;
+    margin: 28px 0 32px 0;
+    background-color: rgba(191, 241, 238, 0.35);
+}
+
+.menu-item {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0 0 14px 0;
+    padding: 16px 24px;
+    border-radius: 4px;
+    border-width: 0;
+    border-left-width: 4px;
+    border-left-color: rgba(0, 0, 0, 0);
+    background-color: rgba(255, 255, 255, 0.06);
+    translate: -60px 0;
+    opacity: 0;
+    transition: translate 0.4s ease-out-cubic, opacity 0.4s ease-out, background-color 0.15s, border-left-color 0.15s;
+}
+
+.menu-item.delay-1 {
+    transition-delay: 0.15s, 0.15s, 0s, 0s;
+}
+
+.menu-item.delay-2 {
+    transition-delay: 0.25s, 0.25s, 0s, 0s;
+}
+
+.menu-item:hover {
+    background-color: rgba(79, 195, 201, 0.2);
+    border-left-color: rgb(255, 138, 61);
+}
+
+.menu-item.primary {
+    background-color: rgba(79, 195, 201, 0.3);
+    border-left-color: rgb(191, 241, 238);
+}
+
+.menu-item.primary:hover {
+    background-color: rgba(79, 195, 201, 0.5);
+}
+
+.menu-item-title {
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+    font-size: 40px;
+    letter-spacing: 2px;
+    color: rgb(255, 255, 255);
+    padding: 0;
+    margin: 0;
+}
+
+.menu-item:hover .menu-item-title {
+    color: rgb(255, 179, 71);
+}
+
+.menu-item-sub {
+    font-size: 18px;
+    color: rgb(191, 241, 238);
+    padding: 0;
+    margin: 0;
+}
+
+.menu-hint {
+    position: absolute;
+    left: 80px;
+    bottom: 48px;
+}
+
+.menu-screen.open .menu-shade,
+.menu-screen.open .menu-side,
+.menu-screen.open .menu-item {
+    translate: 0 0;
+    opacity: 1;
+}

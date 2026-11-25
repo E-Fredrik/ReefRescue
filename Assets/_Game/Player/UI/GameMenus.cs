@@ -1,0 +1,125 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace ReefRescue.Player
+{
+    [RequireComponent(typeof(UIDocument))]
+    public class GameMenus : MonoBehaviour
+    {
+        [SerializeField] SwimController swim;
+        [SerializeField] AudioSource sfx;
+        [SerializeField] bool showMainMenuOnStart = true;
+        [SerializeField] UIDocument[] hiddenWhileMenuOpen;
+        [SerializeField] long closeAnimationMs = 450;
+
+        public bool IsFrozen { get; private set; }
+        public bool IsMenuOpen => openMenu != null;
+
+        VisualElement mainMenu;
+        VisualElement pauseMenu;
+        VisualElement openMenu;
+        InputAction pause;
+
+        void Awake()
+        {
+            pause = new InputAction("Pause", InputActionType.Button);
+            pause.AddBinding("<Keyboard>/escape");
+            pause.AddBinding("<Gamepad>/start");
+        }
+
+        void OnEnable()
+        {
+            var root = GetComponent<UIDocument>().rootVisualElement;
+            mainMenu = root.Q("main-menu");
+            pauseMenu = root.Q("pause-menu");
+            root.Q<Button>("play").clicked += Play;
+            root.Q<Button>("resume").clicked += Resume;
+            root.Q<Button>("main-quit").clicked += Quit;
+            root.Q<Button>("pause-quit").clicked += Quit;
+            pause.performed += OnPausePressed;
+            pause.Enable();
+        }
+
+        void OnDisable()
+        {
+            pause.performed -= OnPausePressed;
+            pause.Disable();
+            if (IsFrozen) Unfreeze();
+        }
+
+        void OnDestroy() => pause.Dispose();
+
+        void Start()
+        {
+            if (showMainMenuOnStart) Open(mainMenu);
+        }
+
+        void OnPausePressed(InputAction.CallbackContext context)
+        {
+            if (openMenu == null) Open(pauseMenu);
+            else if (openMenu == pauseMenu) Resume();
+        }
+
+        void Open(VisualElement menu)
+        {
+            openMenu = menu;
+            menu.RemoveFromClassList("hidden");
+            menu.schedule.Execute(() => menu.EnableInClassList("open", openMenu == menu)).StartingIn(16);
+            SetGameUiVisible(false);
+            sfx.PlayOneShot(UiSounds.Open);
+            if (!IsFrozen) Freeze();
+        }
+
+        void Play() => Close(mainMenu);
+
+        void Resume() => Close(pauseMenu);
+
+        void Close(VisualElement menu)
+        {
+            if (openMenu != menu) return;
+            openMenu = null;
+            menu.RemoveFromClassList("open");
+            menu.schedule.Execute(() => FinishClosing(menu)).StartingIn(closeAnimationMs);
+            sfx.PlayOneShot(UiSounds.Click);
+            Unfreeze();
+        }
+
+        void FinishClosing(VisualElement menu)
+        {
+            if (openMenu == menu) return;
+            menu.AddToClassList("hidden");
+            if (openMenu == null) SetGameUiVisible(true);
+        }
+
+        void SetGameUiVisible(bool visible)
+        {
+            foreach (var document in hiddenWhileMenuOpen)
+                if (document) document.rootVisualElement.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        void Freeze()
+        {
+            IsFrozen = true;
+            Time.timeScale = 0f;
+            if (swim) swim.SetLocked(this, true);
+        }
+
+        void Unfreeze()
+        {
+            IsFrozen = false;
+            Time.timeScale = 1f;
+            if (swim) swim.SetLocked(this, false);
+        }
+
+        void Quit()
+        {
+            sfx.PlayOneShot(UiSounds.Click);
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

@@ -280,6 +280,55 @@ Transform:
   - {fileID: 2082495177}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &687582834
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 687582836}
+  - component: {fileID: 687582835}
+  m_Layer: 0
+  m_Name: PrologueDialogueTest
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &687582835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 687582834}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 635bd618420e84637bcbfb7359ba8e99, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueOnStart
+  box: {fileID: 1808364184}
+  lines:
+  - {fileID: 11400000, guid: 22731812bb9ab4bbb9d4cd98177b39b3, type: 2}
+  - {fileID: 11400000, guid: f328c7db88f0841149ff0ea8dd12a5b4, type: 2}
+  - {fileID: 11400000, guid: 8b7fb5bc8126a47a7a82774fbfe25ab1, type: 2}
+--- !u!4 &687582836
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 687582834}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &761057166
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -337,6 +386,39 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7f28de31da2917863a74c08ae1fc31d5, type: 3}
+--- !u!114 &761057167 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9091101217702078993, guid: 7f28de31da2917863a74c08ae1fc31d5, type: 3}
+  m_PrefabInstance: {fileID: 761057166}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 055c14d1e6756a890a9812bcbaedfea6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.SwimController
+--- !u!114 &761057168 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3965056059654278424, guid: 7f28de31da2917863a74c08ae1fc31d5, type: 3}
+  m_PrefabInstance: {fileID: 761057166}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37c1bf907b581304e9c7ea70e165cbbc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.PlayerHealth
+--- !u!114 &761057169 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 587353691837939170, guid: 7f28de31da2917863a74c08ae1fc31d5, type: 3}
+  m_PrefabInstance: {fileID: 761057166}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 573f5bab15ed3b598b5fd810e6b7d27b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.OxygenTank
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -498,6 +580,90 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 848758542}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1808364183
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2362267874790676392, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: swim
+      value: 
+      objectReference: {fileID: 761057167}
+    - target: {fileID: 3584708710311657765, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_Name
+      value: P_GameUI
+      objectReference: {fileID: 0}
+    - target: {fileID: 4301771615041892746, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: health
+      value: 
+      objectReference: {fileID: 761057168}
+    - target: {fileID: 4301771615041892746, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: oxygen
+      value: 
+      objectReference: {fileID: 761057169}
+    - target: {fileID: 5784817407209372428, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: swim
+      value: 
+      objectReference: {fileID: 761057167}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8461820425246336356, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+--- !u!114 &1808364184 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5784817407209372428, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+  m_PrefabInstance: {fileID: 1808364183}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1523f2736c2a435f8dc093979e9ef42, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueBox
 --- !u!1 &2046594669
 GameObject:
   m_ObjectHideFlags: 0
@@ -708,3 +874,5 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 486774836}
   - {fileID: 761057166}
+  - {fileID: 1808364183}
+  - {fileID: 687582836}

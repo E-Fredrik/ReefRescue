@@ -1,0 +1,36 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:VisualElement name="hud" class="root" picking-mode="Ignore">
+        <ui:VisualElement class="panel" picking-mode="Ignore" style="position: absolute; left: 32px; top: 32px;">
+            <ui:VisualElement class="meter" picking-mode="Ignore">
+                <ui:Label text="Oxygen" class="meter-label" picking-mode="Ignore" />
+                <ui:VisualElement class="meter-track" picking-mode="Ignore">
+                    <ui:VisualElement name="oxygen-fill" class="meter-fill oxygen-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="meter" picking-mode="Ignore">
+                <ui:Label text="Health" class="meter-label" picking-mode="Ignore" />
+                <ui:VisualElement class="meter-track" picking-mode="Ignore">
+                    <ui:VisualElement name="health-fill" class="meter-fill health-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="panel" picking-mode="Ignore" style="position: absolute; right: 32px; top: 32px; align-items: flex-end;">
+            <ui:VisualElement picking-mode="Ignore" style="flex-direction: row; align-items: center;">
+                <ui:VisualElement picking-mode="Ignore" style="width: 24px; height: 24px; border-radius: 12px; margin-right: 10px; background-color: rgb(255, 201, 60); border-width: 2px; border-color: rgb(217, 183, 126);" />
+                <ui:Label name="money" text="0" class="display" picking-mode="Ignore" style="font-size: 32px;" />
+            </ui:VisualElement>
+            <ui:Label name="bag" text="Bag 0/0" picking-mode="Ignore" />
+            <ui:VisualElement class="meter" picking-mode="Ignore">
+                <ui:Label text="Beach" class="meter-label" picking-mode="Ignore" style="width: 64px;" />
+                <ui:VisualElement class="meter-track" picking-mode="Ignore" style="width: 160px;">
+                    <ui:VisualElement name="rating-fill" class="meter-fill rating-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement picking-mode="Ignore" style="position: absolute; left: 0; right: 0; top: 50%; align-items: center; translate: 0 -5px;">
+            <ui:VisualElement picking-mode="Ignore" style="width: 10px; height: 10px; border-radius: 5px; background-color: rgb(255, 255, 255); border-width: 2px; border-color: rgba(18, 50, 63, 0.6);" />
+            <ui:Label name="prompt" class="panel hidden" picking-mode="Ignore" style="margin-top: 24px; padding: 6px 16px;" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
