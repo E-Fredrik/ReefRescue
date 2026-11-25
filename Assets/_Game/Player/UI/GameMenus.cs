@@ -12,6 +12,7 @@ namespace ReefRescue.Player
         [SerializeField] bool showMainMenuOnStart = true;
         [SerializeField] UIDocument[] hiddenWhileMenuOpen;
         [SerializeField] long closeAnimationMs = 450;
+        [SerializeField] float hoverVolume = 0.35f;
 
         public bool IsFrozen { get; private set; }
         public bool IsMenuOpen => openMenu != null;
@@ -37,6 +38,7 @@ namespace ReefRescue.Player
             root.Q<Button>("resume").clicked += Resume;
             root.Q<Button>("main-quit").clicked += Quit;
             root.Q<Button>("pause-quit").clicked += Quit;
+            root.Query<Button>(className: "menu-item").ForEach(WireHover);
             pause.performed += OnPausePressed;
             pause.Enable();
         }
@@ -65,10 +67,23 @@ namespace ReefRescue.Player
         {
             openMenu = menu;
             menu.RemoveFromClassList("hidden");
-            menu.schedule.Execute(() => menu.EnableInClassList("open", openMenu == menu)).StartingIn(16);
+            menu.schedule.Execute(() =>
+            {
+                menu.EnableInClassList("open", openMenu == menu);
+                if (openMenu == menu) menu.Q<Button>(className: "menu-item").Focus();
+            }).StartingIn(16);
             SetGameUiVisible(false);
             sfx.PlayOneShot(UiSounds.Open);
             if (!IsFrozen) Freeze();
+        }
+
+        void WireHover(Button button)
+        {
+            button.RegisterCallback<PointerEnterEvent>(_ => button.Focus());
+            button.RegisterCallback<FocusInEvent>(_ =>
+            {
+                if (openMenu != null) sfx.PlayOneShot(UiSounds.Click, hoverVolume);
+            });
         }
 
         void Play() => Close(mainMenu);
@@ -79,6 +94,7 @@ namespace ReefRescue.Player
         {
             if (openMenu != menu) return;
             openMenu = null;
+            menu.focusController?.focusedElement?.Blur();
             menu.RemoveFromClassList("open");
             menu.schedule.Execute(() => FinishClosing(menu)).StartingIn(closeAnimationMs);
             sfx.PlayOneShot(UiSounds.Click);

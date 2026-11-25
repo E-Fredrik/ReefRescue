@@ -12,6 +12,7 @@ namespace ReefRescue.Player
         public float Current { get; private set; }
         public float Normalized => Capacity > 0f ? Current / Capacity : 0f;
         public bool IsEmpty => Current <= 0f;
+        public float LowAmount => PlayerFeedback.LowOxygenAmount(Normalized, stats.lowOxygenFraction);
 
         SwimController swim;
 
