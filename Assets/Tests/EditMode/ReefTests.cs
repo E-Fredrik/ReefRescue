@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using ReefRescue.Core;
 using ReefRescue.Reef;
 using UnityEditor;
 using UnityEngine;
@@ -65,6 +66,72 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0f, AppliedHealth(renderer));
             Object.DestroyImmediate(instance);
         }
+
+        [TearDown]
+        public void TearDown() => GameEvents.ClearListeners();
+
+        static ZoneHealthMeter Meter() => new ZoneHealthMeter(0.03f, 0.08f, 5);
+
+        [Test]
+        public void TrashAloneCannotHealTheZone()
+        {
+            var meter = Meter();
+            for (var i = 0; i < 100; i++) meter.RemoveTrash();
+            Assert.AreEqual(0.6f, meter.Value, 0.0001f);
+            Assert.IsFalse(meter.IsHealed);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TrashAndPlantingHealTheZoneInAnyOrder(bool trashFirst)
+        {
+            var meter = Meter();
+            if (!trashFirst) for (var i = 0; i < 5; i++) meter.PlantCoral();
+            for (var i = 0; i < 20; i++) meter.RemoveTrash();
+            if (trashFirst) for (var i = 0; i < 5; i++) meter.PlantCoral();
+            Assert.AreEqual(1f, meter.Value);
+            Assert.IsTrue(meter.IsHealed);
+            meter.RemoveTrash();
+            Assert.AreEqual(1f, meter.Value);
+        }
+
+        [Test]
+        public void ZoneHealthReportsChangesAndHealsOnce()
+        {
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            var zone = instance.GetComponent<ZoneHealth>();
+            zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+            var reported = -1f;
+            var healed = 0;
+            GameEvents.ZoneHealthChanged += (id, health) => reported = health;
+            GameEvents.ZoneHealed += id => healed++;
+
+            zone.OnTrashRemoved(ZoneId.DropOff);
+            Assert.AreEqual(-1f, reported);
+            for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+            Assert.AreEqual(zone.Value, reported);
+            Assert.AreEqual(0, healed);
+            foreach (var coral in instance.GetComponentsInChildren<CoralHealth>()) Assert.AreEqual(zone.Value, coral.Health);
+
+            foreach (var spot in zone.Spots)
+            {
+                zone.Plant(spot);
+                zone.Plant(spot);
+                Assert.IsTrue(spot.IsPlanted);
+            }
+            Assert.AreEqual(1f, reported);
+            Assert.AreEqual(1, healed);
+            zone.OnTrashRemoved(ZoneId.Lagoon);
+            Assert.AreEqual(1, healed);
+            Object.DestroyImmediate(instance);
+        }
+
+        [TestCase(0f, 0f, 2f, true)]
+        [TestCase(0f, 0f, 5f, false)]
+        [TestCase(0f, 0f, -2f, false)]
+        [TestCase(2f, 0f, 0.5f, false)]
+        public void PlantingNeedsTheSpotCloseAndInView(float x, float y, float z, bool expected) =>
+            Assert.AreEqual(expected, CoralPlanter.CanReach(Vector3.zero, Vector3.forward, new Vector3(x, y, z), 3f, 35f));
 
         static float AppliedHealth(Renderer renderer)
         {
