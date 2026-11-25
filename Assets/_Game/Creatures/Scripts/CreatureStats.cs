@@ -10,11 +10,17 @@ namespace ReefRescue.Creatures
         [SerializeField] private float jellyfishStingRadius = 0.35f;
         [SerializeField] private float jellyfishZapSeconds = 0.4f;
         [SerializeField] private float jellyfishZapGlow = 4f;
+        [SerializeField] private float pufferfishInflateSeconds = 0.3f;
+        [SerializeField] private float pufferfishDeflateSeconds = 2.5f;
+        [SerializeField] private float pufferfishSwimSpeedWhenInflated = 0.35f;
 
         public float JellyfishStingDamage => jellyfishStingDamage;
         public float JellyfishStingCooldownSeconds => jellyfishStingCooldownSeconds;
         public float JellyfishStingRadius => jellyfishStingRadius;
         public float JellyfishZapSeconds => jellyfishZapSeconds;
         public float JellyfishZapGlow => jellyfishZapGlow;
+        public float PufferfishInflateSeconds => pufferfishInflateSeconds;
+        public float PufferfishDeflateSeconds => pufferfishDeflateSeconds;
+        public float PufferfishSwimSpeedWhenInflated => pufferfishSwimSpeedWhenInflated;
     }
 }
