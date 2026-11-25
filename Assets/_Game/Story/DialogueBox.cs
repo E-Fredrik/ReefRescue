@@ -13,11 +13,14 @@ namespace ReefRescue.Story
         [SerializeField] SwimController swim;
         [SerializeField] AudioSource sfx;
         [SerializeField] float charactersPerSecond = 40f;
+        [SerializeField] long closeAnimationMs = 300;
+        [SerializeField] float continueBobSeconds = 0.9f;
 
         public bool IsOpen { get; private set; }
 
         VisualElement box;
         VisualElement portrait;
+        VisualElement continueHint;
         Label speaker;
         Label text;
         InputAction advance;
@@ -40,6 +43,7 @@ namespace ReefRescue.Story
             var root = GetComponent<UIDocument>().rootVisualElement;
             box = root.Q("box");
             portrait = root.Q("portrait");
+            continueHint = root.Q("continue");
             speaker = root.Q<Label>("speaker");
             text = root.Q<Label>("text");
             advance.performed += OnAdvance;
@@ -65,6 +69,7 @@ namespace ReefRescue.Story
             index = 0;
             IsOpen = true;
             box.RemoveFromClassList("hidden");
+            box.schedule.Execute(() => box.EnableInClassList("open", IsOpen)).StartingIn(16);
             sfx.PlayOneShot(UiSounds.Open);
             if (swim) swim.SetLocked(this, true);
             advance.Enable();
@@ -73,7 +78,10 @@ namespace ReefRescue.Story
 
         void Update()
         {
-            if (!IsOpen || typer.IsComplete) return;
+            if (!IsOpen) return;
+            continueHint.EnableInClassList("show", typer.IsComplete);
+            continueHint.EnableInClassList("bob", Mathf.Repeat(Time.unscaledTime, continueBobSeconds) < continueBobSeconds * 0.5f);
+            if (typer.IsComplete) return;
             typer.Tick(Time.deltaTime);
             text.text = typer.VisibleText;
         }
@@ -99,6 +107,9 @@ namespace ReefRescue.Story
             portrait.style.backgroundImage = line.portrait ? new StyleBackground(line.portrait) : StyleKeyword.None;
             typer.Begin(line.text);
             text.text = string.Empty;
+            continueHint.RemoveFromClassList("show");
+            portrait.RemoveFromClassList("pop");
+            portrait.schedule.Execute(() => portrait.AddToClassList("pop")).StartingIn(16);
             sfx.PlayOneShot(UiSounds.Blip);
         }
 
@@ -106,7 +117,11 @@ namespace ReefRescue.Story
         {
             IsOpen = false;
             advance.Disable();
-            box.AddToClassList("hidden");
+            box.RemoveFromClassList("open");
+            box.schedule.Execute(() =>
+            {
+                if (!IsOpen) box.AddToClassList("hidden");
+            }).StartingIn(closeAnimationMs);
             if (swim) swim.SetLocked(this, false);
             var callback = finished;
             finished = null;

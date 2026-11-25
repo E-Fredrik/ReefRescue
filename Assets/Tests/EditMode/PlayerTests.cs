@@ -269,6 +269,19 @@ namespace ReefRescue.Tests
             Assert.AreEqual("Bag 7/10", GameHud.BagText(7, 10));
         }
 
+        [TestCase("[E] Pick up", "E", "Pick up")]
+        [TestCase("  [Esc]  Close ", "Esc", "Close")]
+        [TestCase("Swim up", "", "Swim up")]
+        [TestCase("[] Odd", "", "[] Odd")]
+        [TestCase("", "", "")]
+        [TestCase(null, "", "")]
+        public void HudPromptSplitsKeyFromText(string prompt, string key, string text)
+        {
+            var split = GameHud.SplitPrompt(prompt);
+            Assert.AreEqual(key, split.key);
+            Assert.AreEqual(text, split.text);
+        }
+
         [Test]
         public void UiToneIsQuietAndFadesOut()
         {
