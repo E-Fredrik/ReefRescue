@@ -1,0 +1,80 @@
+using ReefRescue.Core;
+using ReefRescue.Player;
+using UnityEngine;
+using UnityEngine.Playables;
+
+namespace ReefRescue.Reef
+{
+    [RequireComponent(typeof(PlayableDirector))]
+    public class ZoneHealedSequence : MonoBehaviour
+    {
+        [SerializeField] private ZoneHealth zone;
+        [SerializeField] private Transform cameraRig;
+        [SerializeField] private Transform waveOrigin;
+        [SerializeField] private float waveMaxRadius = 16f;
+        [SerializeField, Range(0f, 1f)] private float wave;
+        [SerializeField, Range(0f, 1f)] private float healedLook;
+
+        PlayableDirector director;
+        CoralHealth[] corals;
+        ZoneAtmosphere atmosphere;
+        SwimController swim;
+
+        public float WaveRadius => wave * waveMaxRadius;
+
+        void Awake() => Init();
+
+        public void Init()
+        {
+            director = GetComponent<PlayableDirector>();
+            corals = zone.GetComponentsInChildren<CoralHealth>();
+        }
+
+        void Start()
+        {
+            foreach (var candidate in FindObjectsByType<ZoneAtmosphere>(FindObjectsSortMode.None))
+                if (candidate.Zone == zone.Zone) atmosphere = candidate;
+            swim = FindFirstObjectByType<SwimController>();
+        }
+
+        void OnEnable()
+        {
+            GameEvents.ZoneHealed += OnZoneHealed;
+            director.stopped += OnFinished;
+        }
+
+        void OnDisable()
+        {
+            GameEvents.ZoneHealed -= OnZoneHealed;
+            director.stopped -= OnFinished;
+        }
+
+        void OnZoneHealed(ZoneId healed)
+        {
+            if (healed != zone.Zone || director.state == PlayState.Playing) return;
+            if (swim) swim.SetLocked(this, true);
+            director.Play();
+        }
+
+        void OnFinished(PlayableDirector finished)
+        {
+            wave = 1f;
+            healedLook = 1f;
+            Apply();
+            if (swim) swim.SetLocked(this, false);
+        }
+
+        void LateUpdate()
+        {
+            if (director.state != PlayState.Playing) return;
+            Apply();
+            cameraRig.LookAt(waveOrigin);
+        }
+
+        public void Apply()
+        {
+            foreach (var coral in corals) coral.SetWave(waveOrigin.position, WaveRadius);
+            if (atmosphere) atmosphere.SetHealed(healedLook);
+        }
+    }
+}

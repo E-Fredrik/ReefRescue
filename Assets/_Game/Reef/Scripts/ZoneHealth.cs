@@ -13,6 +13,7 @@ namespace ReefRescue.Reef
         CoralHealth[] corals;
         PlantingSpot[] spots;
 
+        public ZoneId Zone => zone;
         public float Value => meter.Value;
         public ZoneSettings Settings => settings;
         public IReadOnlyList<PlantingSpot> Spots => spots;
@@ -61,7 +62,7 @@ namespace ReefRescue.Reef
 
         void ShowOnCorals()
         {
-            foreach (var coral in corals) coral.SetHealth(Value);
+            foreach (var coral in corals) coral.SetHealth(Value * settings.ColourBeforeHealed);
         }
     }
 }

@@ -111,7 +111,7 @@ namespace ReefRescue.Tests
             for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
             Assert.AreEqual(zone.Value, reported);
             Assert.AreEqual(0, healed);
-            foreach (var coral in instance.GetComponentsInChildren<CoralHealth>()) Assert.AreEqual(zone.Value, coral.Health);
+            foreach (var coral in instance.GetComponentsInChildren<CoralHealth>()) Assert.AreEqual(zone.Value * zone.Settings.ColourBeforeHealed, coral.Health, 0.0001f);
 
             foreach (var spot in zone.Spots)
             {
@@ -123,6 +123,28 @@ namespace ReefRescue.Tests
             Assert.AreEqual(1, healed);
             zone.OnTrashRemoved(ZoneId.Lagoon);
             Assert.AreEqual(1, healed);
+            Object.DestroyImmediate(instance);
+        }
+
+        [Test]
+        public void HealedSequenceSpreadsTheWaveOverTheZoneCorals()
+        {
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            var sequence = instance.GetComponentInChildren<ZoneHealedSequence>(true);
+            sequence.Init();
+            var settings = new SerializedObject(sequence);
+            settings.FindProperty("wave").floatValue = 0.5f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            sequence.Apply();
+
+            Assert.Greater(sequence.WaveRadius, 0f);
+            var block = new MaterialPropertyBlock();
+            foreach (var coral in instance.GetComponentsInChildren<CoralHealth>())
+            {
+                coral.GetComponentInChildren<Renderer>().GetPropertyBlock(block);
+                Assert.AreEqual(sequence.WaveRadius, block.GetFloat("_WaveRadius"), 0.0001f);
+            }
             Object.DestroyImmediate(instance);
         }
 
