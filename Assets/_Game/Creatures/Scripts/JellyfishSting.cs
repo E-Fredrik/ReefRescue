@@ -13,8 +13,7 @@ namespace ReefRescue.Creatures
         [SerializeField] private PlayerHealth target;
 
         StingCooldown cooldown;
-        CharacterController targetCapsule;
-        Collider targetBody;
+        PlayerTarget player;
         Renderer[] glowRenderers;
         Color[] baseEmission;
         MaterialPropertyBlock block;
@@ -55,24 +54,10 @@ namespace ReefRescue.Creatures
             Tick(Time.time, Time.deltaTime);
         }
 
-        public void SetTarget(PlayerHealth player)
+        public void SetTarget(PlayerHealth health)
         {
-            target = player;
-            targetCapsule = player != null ? player.GetComponent<CharacterController>() : null;
-            targetBody = player != null && targetCapsule == null ? player.GetComponent<Collider>() : null;
-        }
-
-        Vector3 ClosestPointOnTarget(Vector3 point)
-        {
-            if (targetCapsule != null && targetCapsule.enabled)
-            {
-                return StingCooldown.ClosestPointOn(targetCapsule, point);
-            }
-            if (targetBody != null && targetBody.enabled)
-            {
-                return targetBody.ClosestPoint(point);
-            }
-            return target.transform.position;
+            target = health;
+            player = health != null ? new PlayerTarget(health) : null;
         }
 
         public void Tick(float now, float deltaTime)
@@ -81,13 +66,13 @@ namespace ReefRescue.Creatures
             {
                 return;
             }
-            if (target != null && !target.IsDown && cooldown.IsReady(now))
+            if (player != null && player.IsAvailable && cooldown.IsReady(now))
             {
                 var centre = StingCentre;
-                var closest = ClosestPointOnTarget(centre);
+                var closest = player.ClosestPoint(centre);
                 if (StingCooldown.InReach(centre, stats.JellyfishStingRadius, closest) && cooldown.TryStrike(now))
                 {
-                    target.TakeDamage(stats.JellyfishStingDamage);
+                    player.Hurt(stats.JellyfishStingDamage);
                     zap = 1f;
                     Stung?.Invoke(closest);
                 }

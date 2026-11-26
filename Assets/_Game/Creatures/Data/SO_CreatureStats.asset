@@ -20,3 +20,10 @@ MonoBehaviour:
   pufferfishInflateSeconds: 0.3
   pufferfishDeflateSeconds: 2.5
   pufferfishSwimSpeedWhenInflated: 0.35
+  pufferfishPuffRadius: 1.6
+  pufferfishStayPuffedSeconds: 1.5
+  pufferfishSpikeDamage: 15
+  pufferfishSpikeRadius: 0.3
+  pufferfishSpikeCooldownSeconds: 1.5
+  pufferfishSpikeMinInflation: 0.7
+  armorMaxDurability: 60
