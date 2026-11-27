@@ -77,5 +77,38 @@ namespace ReefRescue.Tests
             Assert.IsFalse(TrashCollector.CanReach(Vector3.zero, Vector3.forward, new Vector3(0f, 0f, 3f), 2.5f, 30f));
             Assert.IsFalse(TrashCollector.CanReach(Vector3.zero, Vector3.forward, new Vector3(2f, 0f, 0.5f), 2.5f, 30f));
         }
+
+        [Test]
+        public void SpilledTrashScattersWithinTheRadius()
+        {
+            const int count = 6;
+            for (var i = 0; i < count; i++)
+            {
+                var offset = SpillSettings.ScatterOffset(i, count, 1.2f);
+                Assert.LessOrEqual(offset.magnitude, 1.2f + 0.0001f);
+                Assert.AreEqual(0f, offset.y);
+                for (var j = 0; j < i; j++)
+                    Assert.Greater(Vector3.Distance(offset, SpillSettings.ScatterOffset(j, count, 1.2f)), 0.1f);
+            }
+        }
+
+        [Test]
+        public void ASingleSpilledItemLandsWhereYouBlackedOut() => Assert.AreEqual(Vector3.zero, SpillSettings.ScatterOffset(0, 1, 1.2f));
+
+        [Test]
+        public void EveryCommonTrashTypeCanSpill()
+        {
+            var spill = UnityEditor.AssetDatabase.LoadAssetAtPath<SpillSettings>("Assets/_Game/TrashBeach/Data/SO_Spill.asset");
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:TrashType", new[] { "Assets/_Game/TrashBeach/Data" }))
+            {
+                var type = UnityEditor.AssetDatabase.LoadAssetAtPath<TrashType>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                var prefab = spill.PrefabFor(type);
+                Assert.IsNotNull(prefab, type.name);
+                Assert.AreSame(type, prefab.Type);
+            }
+        }
+
+        [Test]
+        public void NothingSpillsForAMissingType() => Assert.IsNull(ScriptableObject.CreateInstance<SpillSettings>().PrefabFor(null));
     }
 }
