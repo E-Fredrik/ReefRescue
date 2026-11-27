@@ -1,4 +1,5 @@
 using ReefRescue.Core;
+using ReefRescue.Creatures;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,22 +11,40 @@ namespace ReefRescue.Player
         [SerializeField] OxygenTank oxygen;
         [SerializeField] PlayerHealth health;
         [SerializeField] float lowOxygenPulseSeconds = 0.9f;
+        [SerializeField] float lowHealthFraction = 0.3f;
+        [SerializeField] float countUpSeconds = 0.5f;
+        [SerializeField] long objectiveSwapMs = 220;
 
         VisualElement vitals;
         VisualElement oxygenFill;
         VisualElement healthFill;
+        VisualElement healthIcon;
         VisualElement ratingFill;
         VisualElement lowOxygen;
         VisualElement crosshair;
         VisualElement prompt;
+        VisualElement objective;
+        VisualElement bagItem;
+        VisualElement gear;
+        VisualElement armorFill;
         Label oxygenValue;
         Label healthValue;
         Label money;
         Label bag;
+        Label ratingValue;
+        Label objectiveText;
+        Label armorStatus;
         Label promptKey;
         Label promptText;
+        Armor armor;
         int shownOxygen = -1;
         int shownHealth = -1;
+        int targetMoney;
+        float countedMoney;
+        int targetRating;
+        float countedRating;
+        bool bagWasFull;
+        string currentObjective = string.Empty;
 
         void OnEnable()
         {
@@ -33,23 +52,41 @@ namespace ReefRescue.Player
             vitals = root.Q("vitals");
             oxygenFill = root.Q("oxygen-fill");
             healthFill = root.Q("health-fill");
+            healthIcon = root.Q("health-icon");
             ratingFill = root.Q("rating-fill");
             lowOxygen = root.Q("low-oxygen");
             crosshair = root.Q("crosshair");
             prompt = root.Q("prompt");
+            objective = root.Q("objective");
+            bagItem = root.Q("bag-item");
+            gear = root.Q("gear");
+            armorFill = root.Q("armor-fill");
             oxygenValue = root.Q<Label>("oxygen-value");
             healthValue = root.Q<Label>("health-value");
             money = root.Q<Label>("money");
             bag = root.Q<Label>("bag");
+            ratingValue = root.Q<Label>("rating-value");
+            objectiveText = root.Q<Label>("objective-text");
+            armorStatus = root.Q<Label>("armor-status");
             promptKey = root.Q<Label>("prompt-key");
             promptText = root.Q<Label>("prompt-text");
             SetFill(ratingFill, 0f);
+            ShowObjective(currentObjective);
 
             GameEvents.MoneyChanged += ShowMoney;
             GameEvents.BagChanged += ShowBag;
             GameEvents.PromptChanged += ShowPrompt;
             GameEvents.BeachRatingChanged += ShowBeachRating;
+            GameEvents.ObjectiveChanged += ShowObjective;
             health.Damaged += ShowDamage;
+
+            armor = health.GetComponent<Armor>();
+            if (armor)
+            {
+                armor.Changed += ShowArmor;
+                armor.Blocked += ShowArmorBlock;
+                ShowArmor();
+            }
         }
 
         void OnDisable()
@@ -58,7 +95,13 @@ namespace ReefRescue.Player
             GameEvents.BagChanged -= ShowBag;
             GameEvents.PromptChanged -= ShowPrompt;
             GameEvents.BeachRatingChanged -= ShowBeachRating;
+            GameEvents.ObjectiveChanged -= ShowObjective;
             if (health) health.Damaged -= ShowDamage;
+            if (armor)
+            {
+                armor.Changed -= ShowArmor;
+                armor.Blocked -= ShowArmorBlock;
+            }
         }
 
         void Update()
@@ -68,26 +111,77 @@ namespace ReefRescue.Player
             ShowPercent(oxygenValue, oxygen.Normalized, ref shownOxygen);
             ShowPercent(healthValue, health.Normalized, ref shownHealth);
 
+            var beat = Mathf.Repeat(Time.unscaledTime, lowOxygenPulseSeconds) < lowOxygenPulseSeconds * 0.5f;
             var low = oxygen.LowAmount > 0f;
-            var pulse = low && Mathf.Repeat(Time.unscaledTime, lowOxygenPulseSeconds) < lowOxygenPulseSeconds * 0.5f;
             lowOxygen.EnableInClassList("show", low);
-            lowOxygen.EnableInClassList("pulse", pulse);
-            oxygenFill.EnableInClassList("pulse", pulse);
+            lowOxygen.EnableInClassList("pulse", low && beat);
+            oxygenFill.EnableInClassList("pulse", low && beat);
+            healthIcon.EnableInClassList("beat", health.Normalized <= lowHealthFraction && beat);
+
+            countedMoney = CountTowards(countedMoney, targetMoney, Time.unscaledDeltaTime, countUpSeconds);
+            money.text = MoneyText(Mathf.RoundToInt(countedMoney));
+            countedRating = CountTowards(countedRating, targetRating, Time.unscaledDeltaTime, countUpSeconds);
+            ratingValue.text = RatingText(Mathf.RoundToInt(countedRating));
         }
 
         void ShowMoney(int amount)
         {
-            money.text = MoneyText(amount);
-            Bump(money);
+            targetMoney = amount;
+            Bump(money, amount >= Mathf.RoundToInt(countedMoney) ? "gain" : "spend");
         }
 
         void ShowBag(int count, int capacity)
         {
             bag.text = BagText(count, capacity);
-            Bump(bag);
+            var full = IsBagFull(count, capacity);
+            bagItem.EnableInClassList("full", full);
+            if (full && !bagWasFull) Shake(bagItem);
+            else Bump(bag, "gain");
+            bagWasFull = full;
         }
 
-        void ShowBeachRating(float rating) => SetFill(ratingFill, rating / GameEvents.MaxBeachRating);
+        void ShowBeachRating(float rating)
+        {
+            targetRating = Mathf.RoundToInt(rating);
+            SetFill(ratingFill, rating / GameEvents.MaxBeachRating);
+        }
+
+        void ShowObjective(string text)
+        {
+            if (objective == null) return;
+            var next = text ?? string.Empty;
+            var changed = next != currentObjective;
+            currentObjective = next;
+            if (string.IsNullOrEmpty(next))
+            {
+                objective.RemoveFromClassList("show");
+                return;
+            }
+            if (!changed || !objective.ClassListContains("show"))
+            {
+                objectiveText.text = next;
+                objective.AddToClassList("show");
+                Flash(objective);
+                return;
+            }
+            objective.AddToClassList("swap");
+            objective.schedule.Execute(() =>
+            {
+                objectiveText.text = currentObjective;
+                objective.RemoveFromClassList("swap");
+                Flash(objective);
+            }).StartingIn(objectiveSwapMs);
+        }
+
+        void ShowArmor()
+        {
+            gear.EnableInClassList("hidden", !armor.IsOwned);
+            gear.EnableInClassList("broken", armor.IsBroken);
+            armorStatus.text = armor.IsBroken ? "Broken" : "Equipped";
+            SetFill(armorFill, armor.Normalized);
+        }
+
+        void ShowArmorBlock(float damage) => Shake(gear);
 
         void ShowPrompt(string text)
         {
@@ -106,17 +200,32 @@ namespace ReefRescue.Player
         void ShowDamage(float amount)
         {
             vitals.AddToClassList("hurt");
-            vitals.AddToClassList("shake");
             healthFill.AddToClassList("flash");
-            vitals.schedule.Execute(() => vitals.RemoveFromClassList("shake")).StartingIn(90);
+            Shake(vitals);
             healthFill.schedule.Execute(() => healthFill.RemoveFromClassList("flash")).StartingIn(160);
             vitals.schedule.Execute(() => vitals.RemoveFromClassList("hurt")).StartingIn(400);
         }
 
-        static void Bump(VisualElement element)
+        static void Bump(VisualElement element, string tone)
         {
             element.AddToClassList("bump");
+            element.AddToClassList(tone);
             element.schedule.Execute(() => element.RemoveFromClassList("bump")).StartingIn(150);
+            element.schedule.Execute(() => element.RemoveFromClassList(tone)).StartingIn(500);
+        }
+
+        static void Shake(VisualElement element)
+        {
+            element.AddToClassList("shake");
+            element.schedule.Execute(() => element.RemoveFromClassList("shake")).StartingIn(90);
+            element.schedule.Execute(() => element.AddToClassList("shake-back")).StartingIn(90);
+            element.schedule.Execute(() => element.RemoveFromClassList("shake-back")).StartingIn(180);
+        }
+
+        static void Flash(VisualElement element)
+        {
+            element.AddToClassList("fresh");
+            element.schedule.Execute(() => element.RemoveFromClassList("fresh")).StartingIn(700);
         }
 
         static void ShowPercent(Label label, float normalized, ref int shown)
@@ -134,7 +243,18 @@ namespace ReefRescue.Player
 
         public static string MoneyText(int amount) => Mathf.Max(0, amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
-        public static string BagText(int count, int capacity) => $"Bag {count}/{capacity}";
+        public static string BagText(int count, int capacity) => $"{count}/{capacity}";
+
+        public static string RatingText(int rating) => $"{Mathf.Clamp(rating, 0, (int)GameEvents.MaxBeachRating)}/{(int)GameEvents.MaxBeachRating}";
+
+        public static bool IsBagFull(int count, int capacity) => capacity > 0 && count >= capacity;
+
+        public static float CountTowards(float shown, int target, float deltaTime, float seconds)
+        {
+            if (seconds <= 0f) return target;
+            var speed = Mathf.Max(Mathf.Abs(target - shown) / seconds, 20f);
+            return Mathf.MoveTowards(shown, target, speed * deltaTime);
+        }
 
         public static (string key, string text) SplitPrompt(string prompt)
         {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -13,6 +14,7 @@ namespace ReefRescue.Player
         [SerializeField] UIDocument[] hiddenWhileMenuOpen;
         [SerializeField] long closeAnimationMs = 450;
         [SerializeField] float hoverVolume = 0.35f;
+        [SerializeField] float gameUiFadeSeconds = 0.3f;
 
         public bool IsFrozen { get; private set; }
         public bool IsMenuOpen => openMenu != null;
@@ -111,7 +113,14 @@ namespace ReefRescue.Player
         void SetGameUiVisible(bool visible)
         {
             foreach (var document in hiddenWhileMenuOpen)
-                if (document) document.rootVisualElement.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            {
+                if (!document) continue;
+                var root = document.rootVisualElement;
+                root.style.transitionProperty = new List<StylePropertyName> { "opacity" };
+                root.style.transitionDuration = new List<TimeValue> { new TimeValue(gameUiFadeSeconds) };
+                root.style.opacity = visible ? 1f : 0f;
+                root.EnableInClassList("away", !visible);
+            }
         }
 
         void Freeze()

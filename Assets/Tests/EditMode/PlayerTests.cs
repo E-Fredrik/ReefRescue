@@ -266,7 +266,35 @@ namespace ReefRescue.Tests
         [Test]
         public void HudBagShowsCountOverCapacity()
         {
-            Assert.AreEqual("Bag 7/10", GameHud.BagText(7, 10));
+            Assert.AreEqual("7/10", GameHud.BagText(7, 10));
+        }
+
+        [TestCase(10, 10, true)]
+        [TestCase(11, 10, true)]
+        [TestCase(9, 10, false)]
+        [TestCase(0, 0, false)]
+        public void HudBagIsFullOnlyAtCapacity(int count, int capacity, bool expected)
+        {
+            Assert.AreEqual(expected, GameHud.IsBagFull(count, capacity));
+        }
+
+        [TestCase(38, "38/100")]
+        [TestCase(-5, "0/100")]
+        [TestCase(140, "100/100")]
+        public void HudRatingShowsOutOfHundred(int rating, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.RatingText(rating));
+        }
+
+        [Test]
+        public void HudCountUpReachesTargetWithoutOvershoot()
+        {
+            var shown = 0f;
+            for (var i = 0; i < 200; i++) shown = GameHud.CountTowards(shown, 320, 1f / 60f, 0.5f);
+            Assert.AreEqual(320f, shown, 1e-3f);
+            Assert.Greater(GameHud.CountTowards(0f, 320, 1f / 60f, 0.5f), 0f);
+            Assert.Less(GameHud.CountTowards(0f, 320, 1f / 60f, 0.5f), 320f);
+            Assert.AreEqual(270f, GameHud.CountTowards(320f, 270, 1f / 60f, 0f));
         }
 
         [TestCase("[E] Pick up", "E", "Pick up")]
