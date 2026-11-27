@@ -11,11 +11,13 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private BinType bin = BinType.Plastic;
         [SerializeField, Min(0)] private int value = 5;
         [SerializeField] private Texture2D silhouette;
+        [SerializeField] private Texture2D icon;
 
         public string DisplayName => displayName;
         public Rarity Rarity => rarity;
         public BinType Bin => bin;
         public int Value => value;
         public Texture2D Silhouette => silhouette;
+        public Texture2D Icon => icon;
     }
 }

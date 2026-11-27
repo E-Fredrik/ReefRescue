@@ -1,0 +1,375 @@
+.station-screen {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.station-shade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(11, 60, 93, 0.45);
+    opacity: 0;
+    transition: opacity 0.3s ease-out;
+}
+
+.station-panel {
+    width: 1120px;
+    padding: 44px 56px 36px 56px;
+    border-radius: 16px;
+    border-width: 2px;
+    border-color: rgba(79, 195, 201, 0.8);
+    background-color: rgba(11, 60, 93, 0.92);
+    opacity: 0;
+    translate: 0 40px;
+    transition: opacity 0.3s ease-out, translate 0.35s ease-out-cubic;
+}
+
+.station-screen.open .station-shade,
+.station-screen.open .station-panel {
+    opacity: 1;
+}
+
+.station-screen.open .station-panel {
+    translate: 0 0;
+}
+
+.eyebrow {
+    font-size: 20px;
+    letter-spacing: 3px;
+    color: rgb(79, 195, 201);
+    margin: 0 0 6px 0;
+}
+
+.station-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.station-title {
+    font-size: 64px;
+    margin: 0;
+}
+
+.bag-count {
+    font-size: 34px;
+    color: rgb(255, 201, 60);
+}
+
+.station-rule {
+    height: 1px;
+    background-color: rgba(79, 195, 201, 0.4);
+    margin: 18px 0 24px 0;
+}
+
+.item-card {
+    flex-direction: row;
+    align-items: center;
+    padding: 22px 28px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.5);
+    background-color: rgba(18, 50, 63, 0.7);
+    margin: 0 0 26px 0;
+}
+
+.item-icon {
+    width: 120px;
+    height: 120px;
+    margin: 0 36px 0 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.item-icon.barge-icon {
+    background-image: url("project://database/Assets/_Game/Player/Textures/Icons/T_IconDiveBag.png");
+}
+
+.item-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.item-name {
+    font-size: 48px;
+    margin: 0 0 4px 0;
+}
+
+.item-hint {
+    font-size: 24px;
+    color: rgb(191, 241, 238);
+    white-space: normal;
+}
+
+.bins-section {
+    margin: 0 0 22px 0;
+}
+
+.bins {
+    flex-direction: row;
+    justify-content: space-between;
+    margin: 6px 0 0 0;
+}
+
+.bin {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 170px;
+    margin: 0 8px;
+    padding: 14px 8px 10px 8px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border-width: 1px;
+    border-top-width: 6px;
+    border-color: rgba(79, 195, 201, 0.5);
+    background-color: rgba(18, 50, 63, 0.8);
+    opacity: 0;
+    translate: 0 24px;
+    transition: opacity 0.3s ease-out, translate 0.35s ease-out-cubic, scale 0.15s ease-out, border-color 0.15s, background-color 0.15s;
+}
+
+.bin:first-child {
+    margin-left: 0;
+}
+
+.bin:last-child {
+    margin-right: 0;
+}
+
+.bin.delay-1 {
+    transition-delay: 0.08s, 0.08s, 0s, 0s, 0s;
+}
+
+.bin.delay-2 {
+    transition-delay: 0.14s, 0.14s, 0s, 0s, 0s;
+}
+
+.bin.delay-3 {
+    transition-delay: 0.2s, 0.2s, 0s, 0s, 0s;
+}
+
+.bin.delay-4 {
+    transition-delay: 0.26s, 0.26s, 0s, 0s, 0s;
+}
+
+.station-screen.open .bin {
+    opacity: 1;
+    translate: 0 0;
+}
+
+.station-screen.open .bin:disabled {
+    opacity: 0.4;
+}
+
+.bin-plastic {
+    border-top-color: rgb(255, 210, 63);
+}
+
+.bin-metal {
+    border-top-color: rgb(61, 139, 255);
+}
+
+.bin-glass {
+    border-top-color: rgb(60, 196, 124);
+}
+
+.bin-hazardous {
+    border-top-color: rgb(255, 77, 77);
+}
+
+.bin:hover,
+.bin:focus {
+    scale: 1.04 1.04;
+    background-color: rgba(31, 122, 153, 0.9);
+}
+
+.bin-plastic:hover,
+.bin-plastic:focus {
+    border-color: rgb(255, 210, 63);
+}
+
+.bin-metal:hover,
+.bin-metal:focus {
+    border-color: rgb(61, 139, 255);
+}
+
+.bin-glass:hover,
+.bin-glass:focus {
+    border-color: rgb(60, 196, 124);
+}
+
+.bin-hazardous:hover,
+.bin-hazardous:focus {
+    border-color: rgb(255, 77, 77);
+}
+
+.bin:active {
+    scale: 0.96 0.96;
+}
+
+.bin-icon {
+    width: 64px;
+    height: 64px;
+    -unity-background-scale-mode: scale-to-fit;
+    margin: 0 0 10px 0;
+}
+
+.bin-label {
+    font-size: 28px;
+    color: rgb(255, 255, 255);
+    margin: 0 0 8px 0;
+}
+
+.bin-key {
+    min-width: 30px;
+    height: 30px;
+    font-size: 18px;
+    margin: 0;
+}
+
+.barge-section {
+    margin: 0 0 22px 0;
+}
+
+.barge-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 0 10px 0;
+}
+
+.barge-value {
+    font-size: 30px;
+}
+
+.barge-note {
+    margin: 8px 0 22px 0;
+}
+
+.dump-button {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 620px;
+    padding: 18px 28px;
+    margin: 0 0 8px 0;
+    border-radius: 6px;
+    border-width: 0;
+    background-color: rgb(255, 138, 61);
+    transition: scale 0.15s ease-out, background-color 0.15s;
+}
+
+.dump-button:hover,
+.dump-button:focus {
+    scale: 1.02 1.02;
+    background-color: rgb(255, 160, 96);
+}
+
+.dump-button:active {
+    scale: 0.97 0.97;
+}
+
+.dump-button:disabled {
+    background-color: rgba(78, 107, 120, 0.8);
+}
+
+.dump-title {
+    font-size: 34px;
+    color: rgb(18, 50, 63);
+}
+
+.dump-sub {
+    font-size: 22px;
+    color: rgb(18, 50, 63);
+}
+
+.dump-key {
+    margin: 0;
+}
+
+.result {
+    padding: 22px 28px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.5);
+    background-color: rgba(18, 50, 63, 0.8);
+    margin: 0 0 22px 0;
+    opacity: 0;
+    scale: 0.94 0.94;
+    transition: opacity 0.2s ease-out, scale 0.3s ease-out-back;
+}
+
+.result.show {
+    opacity: 1;
+    scale: 1 1;
+}
+
+.result-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.result-title {
+    font-size: 36px;
+    color: rgb(255, 179, 71);
+}
+
+.result.good .result-title {
+    color: rgb(90, 209, 165);
+}
+
+.result-coins {
+    font-size: 36px;
+    color: rgb(255, 201, 60);
+    scale: 0.6 0.6;
+    transition: scale 0.4s ease-out-back;
+    transition-delay: 0.12s;
+}
+
+.result.show .result-coins {
+    scale: 1 1;
+}
+
+.result-detail {
+    font-size: 22px;
+    color: rgb(191, 241, 238);
+    margin: 8px 0 6px 0;
+    white-space: normal;
+}
+
+.result-fact {
+    font-size: 24px;
+    color: rgb(255, 255, 255);
+    white-space: normal;
+}
+
+.station-footer {
+    flex-direction: row;
+}
+
+.close-button {
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+    margin: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.close-label {
+    font-size: 24px;
+    color: rgb(191, 241, 238);
+}
+
+.close-button:hover .close-label,
+.close-button:focus .close-label {
+    color: rgb(255, 255, 255);
+}

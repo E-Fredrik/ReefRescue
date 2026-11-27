@@ -1,0 +1,81 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/TrashBeach/UI/Station.uss" />
+    <ui:VisualElement name="station" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="station-screen" class="station-screen hidden">
+            <ui:VisualElement class="station-shade" />
+            <ui:VisualElement class="station-panel">
+                <ui:Label name="eyebrow" text="RECYCLING STATION" class="eyebrow" />
+                <ui:VisualElement class="station-head">
+                    <ui:Label name="title" text="Sort your trash" class="display station-title" />
+                    <ui:Label name="bag-count" text="0 / 6 in bag" class="display bag-count" />
+                </ui:VisualElement>
+                <ui:VisualElement class="station-rule" />
+                <ui:VisualElement class="item-card">
+                    <ui:VisualElement name="item-icon" class="item-icon" />
+                    <ui:VisualElement class="item-text">
+                        <ui:Label name="item-eyebrow" text="NEXT ITEM" class="eyebrow" />
+                        <ui:Label name="item-name" text="Soda can" class="display item-name" />
+                        <ui:Label name="item-hint" text="Choose a bin for this item." class="item-hint" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="bins-section" class="bins-section">
+                    <ui:Label text="CHOOSE A BIN" class="eyebrow" />
+                    <ui:VisualElement class="bins">
+                        <ui:Button name="bin-plastic" class="bin bin-plastic delay-1">
+                            <ui:VisualElement class="bin-icon" picking-mode="Ignore" />
+                            <ui:Label text="PLASTIC" class="display bin-label" picking-mode="Ignore" />
+                            <ui:Label text="1" class="key bin-key" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="bin-metal" class="bin bin-metal delay-2">
+                            <ui:VisualElement class="bin-icon" picking-mode="Ignore" />
+                            <ui:Label text="METAL" class="display bin-label" picking-mode="Ignore" />
+                            <ui:Label text="2" class="key bin-key" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="bin-glass" class="bin bin-glass delay-3">
+                            <ui:VisualElement class="bin-icon" picking-mode="Ignore" />
+                            <ui:Label text="GLASS" class="display bin-label" picking-mode="Ignore" />
+                            <ui:Label text="3" class="key bin-key" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="bin-hazardous" class="bin bin-hazardous delay-4">
+                            <ui:VisualElement class="bin-icon" picking-mode="Ignore" />
+                            <ui:Label text="HAZARDOUS" class="display bin-label" picking-mode="Ignore" />
+                            <ui:Label text="4" class="key bin-key" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="barge-section" class="barge-section hidden">
+                    <ui:VisualElement class="barge-row">
+                        <ui:Label text="PAYOUT" class="eyebrow" />
+                        <ui:Label name="payout" text="0 coins · half price" class="display barge-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="barge-row">
+                        <ui:Label text="BEACH RATING" class="eyebrow" />
+                        <ui:Label text="Goes down" class="display barge-value" />
+                    </ui:VisualElement>
+                    <ui:Label text="Scrap from the barge can end up back in the sea." class="item-hint barge-note" />
+                    <ui:Button name="dump" class="dump-button">
+                        <ui:VisualElement class="dump-text" picking-mode="Ignore">
+                            <ui:Label name="dump-title" text="DUMP ALL 0 ITEMS" class="display dump-title" picking-mode="Ignore" />
+                            <ui:Label name="dump-sub" text="Take 0 coins" class="dump-sub" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label text="Enter" class="key dump-key" picking-mode="Ignore" />
+                    </ui:Button>                </ui:VisualElement>
+                <ui:VisualElement name="result" class="result hidden">
+                    <ui:VisualElement class="result-head">
+                        <ui:Label name="result-title" text="Correct bin" class="display result-title" />
+                        <ui:Label name="result-coins" text="+0 coins" class="display result-coins" />
+                    </ui:VisualElement>
+                    <ui:Label name="result-detail" text="" class="result-detail" />
+                    <ui:Label name="result-fact" text="" class="result-fact" />
+                </ui:VisualElement>
+                <ui:VisualElement class="station-footer">
+                    <ui:Button name="close" class="close-button">
+                        <ui:Label text="E" class="key" picking-mode="Ignore" />
+                        <ui:Label text="Close" class="close-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
