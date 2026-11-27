@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ReefRescue.Core;
 using UnityEngine;
@@ -14,20 +15,25 @@ namespace ReefRescue.TrashBeach
         public static IReadOnlyList<TrashItem> Active => active;
         public TrashType Type => type;
         public ZoneId Zone => zone;
+        public bool IsSpilled { get; private set; }
+
+        public event Action<TrashItem> Collected;
 
         void OnEnable() => active.Add(this);
 
         void OnDisable() => active.Remove(this);
 
-        public void Setup(TrashType trashType, ZoneId trashZone)
+        public void Setup(TrashType trashType, ZoneId trashZone, bool spilled = false)
         {
             type = trashType;
             zone = trashZone;
+            IsSpilled = spilled;
         }
 
         public void Collect()
         {
-            GameEvents.RaiseTrashRemoved(zone);
+            if (!IsSpilled) GameEvents.RaiseTrashRemoved(zone);
+            Collected?.Invoke(this);
             Destroy(gameObject);
         }
     }

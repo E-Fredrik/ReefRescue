@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbb0e1029fbc2436c865afac33e0365f, type: 3}
+  m_Name: SO_Spill
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.SpillSettings
+  scatterRadius: 1.2
+  maxDropDistance: 40
+  groundOffset: 0.05
+  toastSeconds: 2.5
+  recoveredTitle: Spilled trash recovered
+  recoveredDetail: One item returned to your bag.
+  allRecoveredDetail: You found everything you dropped.
+  prefabs:
+  - {fileID: 2264704197115127277, guid: 02492f40016584e9dbc4f6d40dcd492a, type: 3}
+  - {fileID: 381321873963037748, guid: 526e82a5bdf794381a2e50181838178e, type: 3}
+  - {fileID: 4474155809215440491, guid: c9d6502baadd9470eaa531a25e8c936e, type: 3}
+  - {fileID: 1741487990789031525, guid: 378a6c23766a745368deb267e52b22ff, type: 3}
+  - {fileID: 7562436686310566989, guid: 7d3dd87b8b4634ed6a9da4aeaece2c68, type: 3}
+  - {fileID: 1866187796113694428, guid: 432614748bc8540c8b70c22a769ba629, type: 3}
