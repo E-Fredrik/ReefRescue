@@ -17,3 +17,4 @@ MonoBehaviour:
   bin: 0
   value: 4
   silhouette: {fileID: 2800000, guid: 6af19404d9bf84f3791761fc45dec84f, type: 3}
+  icon: {fileID: 2800000, guid: f8b8e0aa726f84a98808c0d7dfd710ef, type: 3}

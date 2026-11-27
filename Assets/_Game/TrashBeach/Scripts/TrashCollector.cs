@@ -8,6 +8,9 @@ namespace ReefRescue.TrashBeach
     public class TrashCollector : MonoBehaviour
     {
         [SerializeField] private BagSettings settings;
+        [SerializeField] private SortingSettings sorting;
+        [SerializeField] private Wallet wallet;
+        [SerializeField] private StationPanel stationPanel;
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private DiverArms arms;
         [SerializeField] private AudioSource audioSource;
@@ -17,9 +20,11 @@ namespace ReefRescue.TrashBeach
         InputAction interact;
         Transform eye;
         TrashItem target;
+        TrashStation station;
         string prompt = string.Empty;
 
         public Bag Bag { get; private set; }
+        public Wallet Wallet => wallet;
 
         void Awake()
         {
@@ -36,14 +41,19 @@ namespace ReefRescue.TrashBeach
         void OnDisable()
         {
             target = null;
+            station = null;
             SetPrompt(string.Empty);
         }
 
         void Update()
         {
-            target = eye && interact.enabled ? FindTarget() : null;
-            SetPrompt(PromptFor(target));
-            if (target && interact.WasPressedThisFrame()) TryCollect(target);
+            var looking = eye && interact.enabled && !(stationPanel && (stationPanel.IsOpen || stationPanel.JustClosed));
+            target = looking ? FindTarget() : null;
+            station = looking && !target ? FindStation() : null;
+            SetPrompt(target ? PromptFor(target) : StationPrompt(station));
+            if (!interact.WasPressedThisFrame()) return;
+            if (target) TryCollect(target);
+            else if (station && Bag.Count > 0 && stationPanel) stationPanel.Open(station.Kind, this);
         }
 
         public void SetCapacity(int capacity)
@@ -85,6 +95,24 @@ namespace ReefRescue.TrashBeach
                 var distance = Vector3.Distance(eye.position, position);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, position, settings.PickupReach, settings.PickupAimDegrees)) continue;
                 best = item;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        string StationPrompt(TrashStation near) => near && sorting ? sorting.Prompt(near.Kind, Bag.Count == 0) : string.Empty;
+
+        TrashStation FindStation()
+        {
+            if (!sorting) return null;
+            TrashStation best = null;
+            var bestDistance = float.MaxValue;
+            foreach (var candidate in TrashStation.Active)
+            {
+                var point = candidate.ClosestPoint(eye.position);
+                var distance = Vector3.Distance(eye.position, point);
+                if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, sorting.StationReach, sorting.StationAimDegrees)) continue;
+                best = candidate;
                 bestDistance = distance;
             }
             return best;
