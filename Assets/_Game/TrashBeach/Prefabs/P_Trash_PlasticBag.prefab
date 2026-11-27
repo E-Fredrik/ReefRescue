@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 753800703762199853}
   - component: {fileID: 4218419082641531910}
+  - component: {fileID: 381321873963037748}
   m_Layer: 0
   m_Name: P_Trash_PlasticBag
   m_TagString: Untagged
@@ -54,6 +55,20 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.1810483, y: 0.218, z: 0.085175335}
   m_Center: {x: -0.0015241504, y: 0.109, z: 0.0032865033}
+--- !u!114 &381321873963037748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9005419915482035130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56549dcd2b2ed44cd98454b745a1fedc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.TrashItem
+  type: {fileID: 11400000, guid: 4260d51a0c9f24400ac0b90df3ea3fa2, type: 2}
+  zone: 0
 --- !u!1001 &5488616408852987948
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 654586777435832154}
   - component: {fileID: 5817089566204035390}
+  - component: {fileID: 4474155809215440491}
   m_Layer: 0
   m_Name: P_Trash_SodaCan
   m_TagString: Untagged
@@ -54,6 +55,20 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.074, y: 0.15316506, z: 0.074}
   m_Center: {x: 0, y: 0.07658253, z: 0}
+--- !u!114 &4474155809215440491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7003338162587392066}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56549dcd2b2ed44cd98454b745a1fedc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.TrashItem
+  type: {fileID: 11400000, guid: 92614fe9913dc483d89947ab9e728414, type: 2}
+  zone: 0
 --- !u!1001 &8950747688455520539
 PrefabInstance:
   m_ObjectHideFlags: 0
