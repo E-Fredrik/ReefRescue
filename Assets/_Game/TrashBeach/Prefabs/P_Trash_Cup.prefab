@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5357546600180706462}
   - component: {fileID: 2991436967487461827}
+  - component: {fileID: 7562436686310566989}
   m_Layer: 0
   m_Name: P_Trash_Cup
   m_TagString: Untagged
@@ -54,6 +55,20 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.106, y: 0.146, z: 0.106}
   m_Center: {x: 0, y: 0.073, z: 0}
+--- !u!114 &7562436686310566989
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7972075712956329655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56549dcd2b2ed44cd98454b745a1fedc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.TrashItem
+  type: {fileID: 11400000, guid: 2c4d925a3f0484db3b95efdffdae4143, type: 2}
+  zone: 0
 --- !u!1001 &7325395314691559430
 PrefabInstance:
   m_ObjectHideFlags: 0
