@@ -1,5 +1,7 @@
 using NUnit.Framework;
+using ReefRescue.Core;
 using ReefRescue.TrashBeach;
+using UnityEditor;
 using UnityEngine;
 
 namespace ReefRescue.Tests
@@ -68,6 +70,150 @@ namespace ReefRescue.Tests
             var taken = bag.TakeAll();
             Assert.AreEqual(2, taken.Count);
             Assert.AreEqual(0, bag.Count);
+        }
+
+        static SortingSettings Sorting =>
+            AssetDatabase.LoadAssetAtPath<SortingSettings>("Assets/_Game/TrashBeach/Data/SO_Sorting.asset");
+
+        static TrashType MakeType(BinType bin, int value)
+        {
+            var type = ScriptableObject.CreateInstance<TrashType>();
+            var data = new SerializedObject(type);
+            data.FindProperty("bin").enumValueIndex = (int)bin;
+            data.FindProperty("value").intValue = value;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return type;
+        }
+
+        [Test]
+        public void WalletAddsAndChargesMoney()
+        {
+            var owner = new GameObject("Wallet");
+            var wallet = owner.AddComponent<Wallet>();
+            wallet.Add(10);
+            Assert.AreEqual(4, wallet.Charge(4));
+            Assert.AreEqual(6, wallet.Balance);
+            Object.DestroyImmediate(owner);
+        }
+
+        [Test]
+        public void WalletNeverGoesBelowZero()
+        {
+            var owner = new GameObject("Wallet");
+            var wallet = owner.AddComponent<Wallet>();
+            wallet.Add(5);
+            Assert.AreEqual(5, wallet.Charge(20));
+            Assert.AreEqual(0, wallet.Balance);
+            Assert.AreEqual(0, wallet.Charge(3));
+            Object.DestroyImmediate(owner);
+        }
+
+        [Test]
+        public void WalletIgnoresNegativeAmounts()
+        {
+            var owner = new GameObject("Wallet");
+            var wallet = owner.AddComponent<Wallet>();
+            wallet.Add(5);
+            wallet.Add(-3);
+            Assert.AreEqual(0, wallet.Charge(-2));
+            Assert.AreEqual(5, wallet.Balance);
+            Assert.IsTrue(wallet.CanAfford(5));
+            Assert.IsFalse(wallet.CanAfford(6));
+            Object.DestroyImmediate(owner);
+        }
+
+        [Test]
+        public void CorrectBinPaysPricePlusBonus()
+        {
+            var can = MakeType(BinType.Metal, 6);
+            var bag = new Bag(3);
+            bag.TryAdd(can);
+            var outcome = Sorting.Sort(bag, BinType.Metal);
+            Assert.IsTrue(outcome.Correct);
+            Assert.AreEqual(6 + Sorting.CorrectBonus, outcome.Pay);
+            Assert.AreEqual(0, bag.Count);
+            Object.DestroyImmediate(can);
+        }
+
+        [Test]
+        public void WrongBinPaysPriceWithoutBonus()
+        {
+            var can = MakeType(BinType.Metal, 6);
+            var bag = new Bag(3);
+            bag.TryAdd(can);
+            var outcome = Sorting.Sort(bag, BinType.Plastic);
+            Assert.IsFalse(outcome.Correct);
+            Assert.AreEqual(6, outcome.Pay);
+            Assert.AreEqual(0, outcome.Bonus);
+            Object.DestroyImmediate(can);
+        }
+
+        [Test]
+        public void SortingTakesTheFirstItemInTheBag()
+        {
+            var can = MakeType(BinType.Metal, 6);
+            var bottle = MakeType(BinType.Plastic, 5);
+            var bag = new Bag(3);
+            bag.TryAdd(can);
+            bag.TryAdd(bottle);
+            Assert.AreSame(can, Sorting.Sort(bag, BinType.Metal).Item);
+            Assert.AreSame(bottle, bag.Items[0]);
+            Object.DestroyImmediate(can);
+            Object.DestroyImmediate(bottle);
+        }
+
+        [Test]
+        public void SortingAnEmptyBagDoesNothing()
+        {
+            var outcome = Sorting.Sort(new Bag(3), BinType.Glass);
+            Assert.IsNull(outcome.Item);
+            Assert.AreEqual(0, outcome.Pay);
+        }
+
+        [Test]
+        public void QuickDumpPaysHalfAndEmptiesTheBag()
+        {
+            var can = MakeType(BinType.Metal, 6);
+            var bottle = MakeType(BinType.Plastic, 5);
+            var bag = new Bag(3);
+            bag.TryAdd(can);
+            bag.TryAdd(bottle);
+            Assert.AreEqual(5, Sorting.Dump(bag));
+            Assert.AreEqual(0, bag.Count);
+            Assert.AreEqual(0, Sorting.Dump(bag));
+            Object.DestroyImmediate(can);
+            Object.DestroyImmediate(bottle);
+        }
+
+        [Test]
+        public void EveryBinHasALabelIconAndSourcedFact()
+        {
+            foreach (BinType bin in System.Enum.GetValues(typeof(BinType)))
+            {
+                var info = Sorting.Bin(bin);
+                Assert.IsNotNull(info, bin.ToString());
+                Assert.IsNotEmpty(info.Label);
+                Assert.IsNotNull(info.Icon, bin.ToString());
+                Assert.IsNotEmpty(info.Fact);
+                StringAssert.StartsWith("https://", info.FactSource);
+            }
+        }
+
+        [Test]
+        public void EveryCommonTrashTypeHasAnIcon()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:TrashType", new[] { "Assets/_Game/TrashBeach/Data" }))
+            {
+                var type = AssetDatabase.LoadAssetAtPath<TrashType>(AssetDatabase.GUIDToAssetPath(guid));
+                Assert.IsNotNull(type.Icon, type.name);
+            }
+        }
+
+        [Test]
+        public void StationPromptTellsYouWhenTheBagIsEmpty()
+        {
+            Assert.AreNotEqual(Sorting.Prompt(StationKind.Recycling, false), Sorting.Prompt(StationKind.Recycling, true));
+            Assert.AreNotEqual(Sorting.Prompt(StationKind.Recycling, false), Sorting.Prompt(StationKind.Barge, false));
         }
 
         [Test]
