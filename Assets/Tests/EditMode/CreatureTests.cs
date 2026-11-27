@@ -542,6 +542,307 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void ArmorDoesNothingUntilItIsBought()
+        {
+            var armor = new ArmorDurability(60f);
+            Assert.IsFalse(armor.IsOwned);
+            Assert.IsFalse(armor.TryBlock(10f, out _));
+        }
+
+        [Test]
+        public void ArmorBlocksHitsAndWearsDown()
+        {
+            var armor = new ArmorDurability(60f);
+            armor.Equip();
+            Assert.IsTrue(armor.TryBlock(15f, out bool broke));
+            Assert.IsFalse(broke);
+            Assert.AreEqual(45f, armor.Current, Tolerance);
+            Assert.AreEqual(0.75f, armor.Normalized, Tolerance);
+        }
+
+        [Test]
+        public void ArmorBlocksTheHitThatBreaksIt()
+        {
+            var armor = new ArmorDurability(20f);
+            armor.Equip();
+            Assert.IsTrue(armor.TryBlock(15f, out _));
+            Assert.IsTrue(armor.TryBlock(15f, out bool broke), "The breaking hit is still blocked");
+            Assert.IsTrue(broke);
+            Assert.IsTrue(armor.IsBroken);
+            Assert.AreEqual(0f, armor.Current, Tolerance);
+            Assert.IsFalse(armor.TryBlock(15f, out _), "Broken armor no longer blocks");
+        }
+
+        [Test]
+        public void BrokenArmorCanBeRepairedOrRebought()
+        {
+            var armor = new ArmorDurability(20f);
+            armor.Equip();
+            armor.TryBlock(25f, out _);
+            Assert.IsTrue(armor.Repair());
+            Assert.IsTrue(armor.IsProtecting);
+            Assert.AreEqual(20f, armor.Current, Tolerance);
+            armor.TryBlock(25f, out _);
+            armor.Equip();
+            Assert.AreEqual(20f, armor.Current, Tolerance);
+        }
+
+        [Test]
+        public void ArmorThatIsNotOwnedCannotBeRepaired()
+        {
+            var armor = new ArmorDurability(20f);
+            Assert.IsFalse(armor.Repair());
+            armor.Equip();
+            Assert.IsFalse(armor.Repair(), "Already at full durability");
+            armor.Remove();
+            Assert.IsFalse(armor.IsOwned);
+            Assert.IsFalse(armor.TryBlock(5f, out _));
+        }
+
+        [Test]
+        public void ArmorComponentRaisesBlockedAndBroke()
+        {
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var player = new GameObject("Player");
+            var armor = player.AddComponent<Armor>();
+            int blocked = 0;
+            int broke = 0;
+            try
+            {
+                armor.Init(stats);
+                armor.Blocked += _ => blocked++;
+                armor.Broke += () => broke++;
+                armor.Equip();
+                for (int i = 0; i < 10 && armor.IsProtecting; i++)
+                {
+                    armor.TryBlock(stats.PufferfishSpikeDamage);
+                }
+                Assert.AreEqual(Mathf.CeilToInt(stats.ArmorMaxDurability / stats.PufferfishSpikeDamage), blocked);
+                Assert.AreEqual(1, broke);
+                Assert.IsTrue(armor.IsBroken);
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+            }
+        }
+
+        [Test]
+        public void ArmorStopsTheJellyfishSting()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var player = new GameObject("Player", typeof(PlayerHealth), typeof(Armor));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var armor = player.GetComponent<Armor>();
+            armor.Init(stats);
+            armor.Equip();
+            var jelly = new GameObject("Jellyfish");
+            jelly.transform.position = new Vector3(0f, 0.2f, 0f);
+            var sting = jelly.AddComponent<JellyfishSting>();
+            sting.Init(stats);
+            sting.SetTarget(health);
+            int stings = 0;
+            sting.Stung += _ => stings++;
+
+            try
+            {
+                sting.Tick(0f, 0.02f);
+                Assert.AreEqual(1, stings);
+                Assert.AreEqual(100f, health.Current, Tolerance);
+                Assert.AreEqual(stats.ArmorMaxDurability - stats.JellyfishStingDamage, armor.Durability, Tolerance);
+            }
+            finally
+            {
+                Object.DestroyImmediate(jelly);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void PlayerTargetLetsDamageThroughBrokenArmor()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var player = new GameObject("Player", typeof(PlayerHealth), typeof(Armor));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var armor = player.GetComponent<Armor>();
+            armor.Init(stats);
+            armor.Equip();
+            var target = new PlayerTarget(health);
+
+            try
+            {
+                Assert.IsFalse(target.Hurt(stats.ArmorMaxDurability), "Blocked by full armor, which breaks");
+                Assert.AreEqual(100f, health.Current, Tolerance);
+                Assert.IsTrue(armor.IsBroken);
+                Assert.IsTrue(target.Hurt(10f));
+                Assert.AreEqual(90f, health.Current, Tolerance);
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void PuffTriggerStaysPuffedBrieflyAfterThePlayerLeaves()
+        {
+            var trigger = new PuffTrigger();
+            Assert.IsFalse(trigger.ShouldPuff(false, 0f, 1.5f));
+            Assert.IsTrue(trigger.ShouldPuff(true, 1f, 1.5f));
+            Assert.IsTrue(trigger.ShouldPuff(false, 2f, 1.5f));
+            Assert.IsTrue(trigger.ShouldPuff(false, 2.5f, 1.5f));
+            Assert.IsFalse(trigger.ShouldPuff(false, 2.6f, 1.5f));
+        }
+
+        static GameObject NewPufferfish(CreatureStats stats, out PufferfishInflate inflate, out PufferfishSpikes spikes, out Mesh mesh)
+        {
+            mesh = new Mesh();
+            mesh.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2 };
+            mesh.AddBlendShapeFrame("Inflate", 100f, new[] { Vector3.one, Vector3.one, Vector3.one }, null, null);
+            var fish = new GameObject("Pufferfish");
+            fish.AddComponent<SkinnedMeshRenderer>().sharedMesh = mesh;
+            inflate = fish.AddComponent<PufferfishInflate>();
+            spikes = fish.AddComponent<PufferfishSpikes>();
+            inflate.Init(stats);
+            spikes.Init(stats);
+            return fish;
+        }
+
+        [Test]
+        public void PufferfishPuffsUpWhenThePlayerComesClose()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var player = new GameObject("Player", typeof(PlayerHealth));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var fish = NewPufferfish(stats, out var inflate, out var spikes, out var mesh);
+            spikes.SetTarget(health);
+            int puffs = 0;
+            spikes.Puffed += () => puffs++;
+
+            try
+            {
+                player.transform.position = new Vector3(5f, 0f, 0f);
+                spikes.Tick(0f);
+                Assert.IsFalse(inflate.IsInflated, "Player far away");
+
+                player.transform.position = new Vector3(1f, 0f, 0f);
+                spikes.Tick(1f);
+                Assert.IsTrue(inflate.IsInflated, "Player within the puff radius");
+                Assert.AreEqual(1, puffs);
+                Assert.AreEqual(100f, health.Current, Tolerance, "Too far for the spikes");
+
+                player.transform.position = new Vector3(10f, 0f, 0f);
+                spikes.Tick(1f + stats.PufferfishStayPuffedSeconds * 0.5f);
+                Assert.IsTrue(inflate.IsInflated, "Stays puffed for a moment");
+                spikes.Tick(1f + stats.PufferfishStayPuffedSeconds + 0.1f);
+                Assert.IsFalse(inflate.IsInflated, "Lets the air out after the player leaves");
+            }
+            finally
+            {
+                Object.DestroyImmediate(fish);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void PufferfishSpikesOnlyHurtOnceItIsPuffedUp()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var player = new GameObject("Player", typeof(PlayerHealth));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var fish = NewPufferfish(stats, out var inflate, out var spikes, out var mesh);
+            spikes.SetTarget(health);
+            int spiked = 0;
+            spikes.Spiked += _ => spiked++;
+
+            try
+            {
+                player.transform.position = new Vector3(0.1f, 0f, 0f);
+                spikes.Tick(0f);
+                Assert.AreEqual(100f, health.Current, Tolerance, "Not puffed up yet");
+
+                inflate.Tick(stats.PufferfishInflateSeconds);
+                spikes.Tick(0.3f);
+                Assert.AreEqual(100f - stats.PufferfishSpikeDamage, health.Current, Tolerance);
+
+                spikes.Tick(0.3f + stats.PufferfishSpikeCooldownSeconds * 0.5f);
+                Assert.AreEqual(100f - stats.PufferfishSpikeDamage, health.Current, Tolerance, "Still cooling down");
+
+                spikes.Tick(0.3f + stats.PufferfishSpikeCooldownSeconds);
+                Assert.AreEqual(100f - 2f * stats.PufferfishSpikeDamage, health.Current, Tolerance);
+                Assert.AreEqual(2, spiked);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fish);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void ArmorStopsThePufferfishSpikes()
+        {
+            var playerStats = ScriptableObject.CreateInstance<PlayerStats>();
+            playerStats.maxHealth = 100f;
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var player = new GameObject("Player", typeof(PlayerHealth), typeof(Armor));
+            var health = player.GetComponent<PlayerHealth>();
+            health.Init(playerStats);
+            var armor = player.GetComponent<Armor>();
+            armor.Init(stats);
+            armor.Equip();
+            var fish = NewPufferfish(stats, out var inflate, out var spikes, out var mesh);
+            spikes.SetTarget(health);
+
+            try
+            {
+                player.transform.position = new Vector3(0.1f, 0f, 0f);
+                spikes.Tick(0f);
+                inflate.Tick(stats.PufferfishInflateSeconds);
+                spikes.Tick(0.3f);
+                Assert.AreEqual(100f, health.Current, Tolerance);
+                Assert.AreEqual(stats.ArmorMaxDurability - stats.PufferfishSpikeDamage, armor.Durability, Tolerance);
+            }
+            finally
+            {
+                Object.DestroyImmediate(fish);
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(player);
+                Object.DestroyImmediate(stats);
+                Object.DestroyImmediate(playerStats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
         public void DefaultPufferfishPuffsFasterThanItDeflates()
         {
             var stats = ScriptableObject.CreateInstance<CreatureStats>();
