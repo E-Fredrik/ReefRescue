@@ -70,6 +70,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.GameHud
   oxygen: {fileID: 0}
   health: {fileID: 0}
+  lowOxygenPulseSeconds: 0.9
 --- !u!1 &3584708710311657765
 GameObject:
   m_ObjectHideFlags: 0
@@ -102,6 +103,7 @@ Transform:
   m_Children:
   - {fileID: 810998166869390429}
   - {fileID: 457655929114028164}
+  - {fileID: 6890517244149069931}
   - {fileID: 1888576776160999235}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -273,6 +275,8 @@ MonoBehaviour:
   swim: {fileID: 0}
   sfx: {fileID: 6704177452915514994}
   charactersPerSecond: 40
+  closeAnimationMs: 300
+  continueBobSeconds: 0.9
 --- !u!1 &4448862472307876185
 GameObject:
   m_ObjectHideFlags: 0
@@ -321,7 +325,7 @@ MonoBehaviour:
   m_PanelSettings: {fileID: 11400000, guid: 3e61cbbf551bc43cc8bc0c30de86c0c3, type: 2}
   m_ParentUI: {fileID: 0}
   sourceAsset: {fileID: 9197481963319205126, guid: 9a979a784ab074125b80fc984d56af60, type: 3}
-  m_SortingOrder: 2
+  m_SortingOrder: 3
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1920
@@ -347,4 +351,75 @@ MonoBehaviour:
   hiddenWhileMenuOpen:
   - {fileID: 8689477233204867746}
   - {fileID: 1477131928179708054}
+  - {fileID: 4698291913857105345}
   closeAnimationMs: 450
+  hoverVolume: 0.35
+--- !u!1 &8071623115367332543
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6890517244149069931}
+  - component: {fileID: 4698291913857105345}
+  - component: {fileID: 4589861112131860448}
+  m_Layer: 0
+  m_Name: Rescue
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6890517244149069931
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8071623115367332543}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8461820425246336356}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4698291913857105345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8071623115367332543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 3e61cbbf551bc43cc8bc0c30de86c0c3, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: 21f93787f09994247b0596e18ea56b35, type: 3}
+  m_SortingOrder: 2
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+--- !u!114 &4589861112131860448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8071623115367332543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1791a8e4888514565b332eb8886f9c21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.RescueCard
+  closeAnimationMs: 350
