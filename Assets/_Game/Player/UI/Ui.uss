@@ -624,28 +624,77 @@
 }
 
 #pause-menu .menu-side {
-    padding: 36px 80px;
+    padding: 28px 80px;
 }
 
 #pause-menu .menu-title {
-    font-size: 62px;
+    font-size: 56px;
 }
 
 #pause-menu .menu-rule {
-    margin: 16px 0 20px 0;
+    margin: 12px 0 16px 0;
 }
 
 #pause-menu .menu-item {
-    padding: 12px 24px;
-    margin: 0 0 12px 0;
+    padding: 10px 22px;
+    margin: 0 0 10px 0;
 }
 
 #pause-menu .menu-item-title {
-    font-size: 34px;
+    font-size: 30px;
 }
 
 #pause-menu .menu-item-sub {
-    font-size: 17px;
+    font-size: 16px;
+}
+
+.index-btn {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 16px;
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.65);
+    background-color: rgba(11, 60, 93, 0.84);
+    transition: background-color 0.15s, border-color 0.15s, scale 0.15s ease-out;
+}
+
+.index-btn:hover {
+    background-color: rgba(24, 98, 138, 0.94);
+    border-color: rgb(255, 201, 60);
+    scale: 1.02 1.02;
+}
+
+.index-btn:active {
+    scale: 0.98 0.98;
+}
+
+.index-key {
+    min-width: 44px;
+    height: 30px;
+    font-size: 16px;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.index-btn-body {
+    flex-grow: 1;
+    align-items: flex-start;
+}
+
+.index-btn-title {
+    font-size: 20px;
+    color: rgb(255, 255, 255);
+}
+
+.index-btn-sub {
+    font-size: 14px;
+    color: rgb(191, 241, 238);
+}
+
+.index-btn-count {
+    font-size: 22px;
+    color: rgb(255, 201, 60);
+    margin-left: 8px;
 }
 
 .menu-screen.open .menu-shade,

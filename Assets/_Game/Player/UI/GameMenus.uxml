@@ -62,6 +62,13 @@
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
+                <ui:Button name="pause-trash-index" class="menu-item delay-1">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="TRASH INDEX" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label name="pause-index-sub" text="Browse seen &amp; locked trash" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="save-game" class="menu-item delay-1">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
                         <ui:Label text="SAVE GAME" class="menu-item-title" picking-mode="Ignore" />

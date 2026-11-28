@@ -20,15 +20,73 @@
 }
 
 .log-panel {
-    width: 1270px;
-    padding: 44px 40px 36px 40px;
+    width: 1320px;
+    padding: 32px 38px 28px 38px;
     border-radius: 16px;
     border-width: 2px;
     border-color: rgba(79, 195, 201, 0.8);
-    background-color: rgba(11, 60, 93, 0.94);
+    background-color: rgba(11, 60, 93, 0.95);
     opacity: 0;
     translate: -80px 0;
     transition: opacity 0.3s ease-out, translate 0.4s ease-out-cubic;
+}
+
+.log-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+}
+
+.log-filter-bar {
+    flex-direction: row;
+    align-items: center;
+}
+
+.log-filter-btn {
+    padding: 6px 16px;
+    margin-right: 10px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.45);
+    background-color: rgba(18, 50, 63, 0.72);
+    color: rgb(191, 241, 238);
+    font-size: 18px;
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.log-filter-btn:hover {
+    background-color: rgba(31, 122, 153, 0.65);
+}
+
+.log-filter-btn.active {
+    background-color: rgb(42, 166, 175);
+    border-color: rgb(255, 201, 60);
+    color: rgb(255, 255, 255);
+}
+
+.log-progress-wrap {
+    width: 340px;
+}
+
+.log-progress-track {
+    height: 12px;
+    border-radius: 6px;
+    background-color: rgba(191, 241, 238, 0.16);
+    overflow: hidden;
+}
+
+.log-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 6px;
+    background-color: rgb(255, 201, 60);
+    transition: width 0.35s ease-out;
+}
+
+.log-head-rule {
+    margin: 14px 0 18px 0;
 }
 
 .log-screen.open .log-shade,
@@ -51,9 +109,11 @@
 }
 
 .log-grid {
-    width: 740px;
+    width: 750px;
+    min-height: 555px;
     flex-direction: row;
     flex-wrap: wrap;
+    align-content: flex-start;
 }
 
 .log-divider {
@@ -64,19 +124,52 @@
 }
 
 .log-cell {
-    width: 136px;
-    height: 190px;
+    width: 140px;
+    height: 176px;
     margin: 0 8px 10px 0;
-    padding: 12px 6px 10px 6px;
+    padding: 8px 6px 8px 6px;
     align-items: center;
-    border-radius: 4px;
+    border-radius: 6px;
     border-width: 1px;
     border-left-width: 1px;
     border-color: rgba(79, 195, 201, 0.35);
-    background-color: rgba(18, 50, 63, 0.75);
+    background-color: rgba(18, 50, 63, 0.78);
     opacity: 0;
     scale: 0.85 0.85;
     transition: opacity 0.25s ease-out, scale 0.3s ease-out-back, border-color 0.15s, background-color 0.15s;
+}
+
+.log-cell-head {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 0 4px;
+}
+
+.log-cell-num {
+    font-size: 13px;
+    color: rgba(191, 241, 238, 0.75);
+}
+
+.log-cell-badge {
+    font-size: 12px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(255, 201, 60, 0.18);
+    color: rgb(255, 201, 60);
+}
+
+.log-cell.locked .log-cell-badge {
+    background-color: rgba(140, 165, 180, 0.16);
+    color: rgb(160, 180, 194);
+}
+
+.log-grid-empty {
+    font-size: 22px;
+    color: rgb(191, 241, 238);
+    margin: 40px 16px;
 }
 
 .log-screen.open .log-cell {
@@ -113,28 +206,29 @@
 }
 
 .log-cell-image {
-    width: 96px;
-    height: 100px;
+    width: 82px;
+    height: 82px;
     -unity-background-scale-mode: scale-to-fit;
 }
 
 .log-cell.locked .log-cell-image {
-    -unity-background-image-tint-color: rgb(140, 165, 180);
+    -unity-background-image-tint-color: rgb(12, 24, 34);
+    opacity: 0.72;
 }
 
 .log-cell-name {
-    font-size: 19px;
-    margin: 8px 0 2px 0;
+    font-size: 17px;
+    margin: 4px 0 2px 0;
     -unity-text-align: middle-center;
     white-space: normal;
 }
 
 .log-cell.locked .log-cell-name {
-    color: rgb(184, 196, 204);
+    color: rgb(168, 186, 198);
 }
 
 .log-rarity {
-    font-size: 18px;
+    font-size: 15px;
     color: rgb(184, 196, 204);
     margin: 0;
 }
@@ -162,7 +256,7 @@
 }
 
 .log-stage {
-    height: 320px;
+    height: 270px;
     border-radius: 12px;
     border-width: 1px;
     border-color: rgba(79, 195, 201, 0.6);
@@ -172,15 +266,47 @@
     overflow: hidden;
 }
 
+.log-detail-meta-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.log-detail-num {
+    font-size: 20px;
+    color: rgb(146, 224, 226);
+}
+
+.log-status-badge {
+    font-size: 15px;
+    padding: 3px 10px;
+    border-radius: 6px;
+}
+
+.log-status-badge.unlocked {
+    background-color: rgba(90, 209, 122, 0.22);
+    color: rgb(120, 236, 152);
+    border-width: 1px;
+    border-color: rgb(90, 209, 122);
+}
+
+.log-status-badge.locked {
+    background-color: rgba(140, 165, 180, 0.18);
+    color: rgb(184, 196, 204);
+    border-width: 1px;
+    border-color: rgba(140, 165, 180, 0.4);
+}
+
 .log-ring {
     position: absolute;
-    width: 240px;
-    height: 240px;
+    width: 210px;
+    height: 210px;
 }
 
 .log-detail-image {
-    width: 220px;
-    height: 220px;
+    width: 190px;
+    height: 190px;
     -unity-background-scale-mode: scale-to-fit;
     transition: translate 1.6s ease-in-out-sine;
 }
@@ -190,18 +316,45 @@
 }
 
 .log-detail-image.locked {
-    -unity-background-image-tint-color: rgb(140, 165, 180);
-    opacity: 0.8;
+    -unity-background-image-tint-color: rgb(12, 24, 34);
+    opacity: 0.72;
 }
 
 .log-detail-name {
-    font-size: 48px;
-    margin: 22px 0 2px 0;
+    font-size: 42px;
+    margin: 14px 0 2px 0;
 }
 
 .log-detail-rarity {
-    font-size: 24px;
-    margin: 0 0 6px 0;
+    font-size: 22px;
+    margin: 0 0 8px 0;
+}
+
+.log-stats-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 4px 0 6px 0;
+}
+
+.log-stat-chip {
+    font-size: 16px;
+    padding: 4px 10px;
+    margin: 0 8px 6px 0;
+    border-radius: 6px;
+    background-color: rgba(18, 50, 63, 0.85);
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.4);
+    color: rgb(225, 248, 247);
+}
+
+.log-footer {
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.log-footer-hint {
+    color: rgba(191, 241, 238, 0.78);
 }
 
 .log-rule {

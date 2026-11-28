@@ -804,5 +804,87 @@ namespace ReefRescue.Tests
                 UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
             }
         }
+
+        [Test]
+        public void SarisShackStoolsAndPokedexTrashIndexWorkCorrectly()
+        {
+            var shackPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_SarisShack.prefab");
+            Assert.IsNotNull(shackPf);
+            var shackGo = Object.Instantiate(shackPf);
+            var stools = shackGo.GetComponentsInChildren<LifeguardChair>(true);
+            Assert.AreEqual(3, stools.Length);
+
+            var actionsPath = AssetDatabase.GUIDToAssetPath("052faaac586de48259a63d0c4782560b");
+            var actionsAsset = AssetDatabase.LoadMainAssetAtPath(actionsPath);
+            var playerGo = new GameObject("PlayerStoolTest");
+            playerGo.SetActive(false);
+            var pivot = new GameObject("CameraPivot").transform;
+            pivot.SetParent(playerGo.transform, false);
+            pivot.localPosition = new Vector3(0f, 1.6f, 0f);
+            playerGo.AddComponent<CharacterController>();
+            var swim = playerGo.AddComponent<ReefRescue.Player.SwimController>();
+            var so = new SerializedObject(swim);
+            so.FindProperty("actions").objectReferenceValue = actionsAsset;
+            so.FindProperty("cameraPivot").objectReferenceValue = pivot;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            playerGo.SetActive(true);
+            typeof(ReefRescue.Player.SwimController)
+                .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(swim, null);
+
+            try
+            {
+                var stool = stools[0];
+                StringAssert.Contains("stool", stool.SitPrompt.ToLowerInvariant());
+                Assert.IsTrue(stool.IsCounterStool);
+                Assert.IsTrue(stool.TrySit(swim, pivot));
+                Assert.IsTrue(stool.IsOccupied);
+                stool.StandUp();
+                Assert.IsFalse(stool.IsOccupied);
+
+                var midPos = LifeguardChair.EvaluateSitTransition(0.5f, Vector3.zero, Vector3.one * 2f, out _);
+                Assert.Greater(midPos.x, 0.5f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(playerGo);
+                Object.DestroyImmediate(shackGo);
+            }
+
+            var logGo = new GameObject("TrashLogCountTest");
+            try
+            {
+                var logSettings = AssetDatabase.LoadAssetAtPath<TrashLogSettings>("Assets/_Game/TrashBeach/Data/SO_TrashLog.asset");
+                var wallet = logGo.AddComponent<Wallet>();
+                var log = logGo.AddComponent<TrashLog>();
+                log.Init(logSettings, wallet);
+                var changeEvents = 0;
+                log.Changed += () => changeEvents++;
+
+                Assert.Greater(log.Record(bottle), 0);
+                Assert.AreEqual(0, log.Record(bottle));
+                Assert.AreEqual(2, log.GetCollectedCount(bottle));
+                Assert.AreEqual(1, log.FoundCount);
+                Assert.AreEqual(15, log.TotalCount);
+                Assert.GreaterOrEqual(changeEvents, 2);
+            }
+            finally
+            {
+                Object.DestroyImmediate(logGo);
+            }
+
+            var hudUxml = System.IO.File.ReadAllText("Assets/_Game/Player/UI/GameHud.uxml");
+            StringAssert.Contains("trash-index-btn", hudUxml);
+            StringAssert.Contains("trash-index-count", hudUxml);
+
+            var menusUxml = System.IO.File.ReadAllText("Assets/_Game/Player/UI/GameMenus.uxml");
+            StringAssert.Contains("pause-trash-index", menusUxml);
+
+            var logUxml = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/TrashLog.uxml");
+            StringAssert.Contains("filter-all", logUxml);
+            StringAssert.Contains("filter-unlocked", logUxml);
+            StringAssert.Contains("filter-locked", logUxml);
+            StringAssert.Contains("found-progress-fill", logUxml);
+        }
     }
 }

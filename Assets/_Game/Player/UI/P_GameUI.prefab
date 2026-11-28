@@ -70,6 +70,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.GameHud
   oxygen: {fileID: 0}
   health: {fileID: 0}
+  trashLog: {fileID: 0}
+  trashLogPanel: {fileID: 0}
   lowOxygenPulseSeconds: 0.9
   lowHealthFraction: 0.3
   countUpSeconds: 0.5
@@ -356,6 +358,8 @@ MonoBehaviour:
   - {fileID: 8689477233204867746}
   - {fileID: 1477131928179708054}
   - {fileID: 4698291913857105345}
+  trashLog: {fileID: 0}
+  trashLogPanel: {fileID: 0}
   closeAnimationMs: 450
   hoverVolume: 0.35
   gameUiFadeSeconds: 0.3

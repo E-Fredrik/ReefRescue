@@ -1,6 +1,7 @@
 using ReefRescue.Core;
 using ReefRescue.Creatures;
 using ReefRescue.Reef;
+using ReefRescue.TrashBeach;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,6 +12,8 @@ namespace ReefRescue.Player
     {
         [SerializeField] OxygenTank oxygen;
         [SerializeField] PlayerHealth health;
+        [SerializeField] TrashLog trashLog;
+        [SerializeField] TrashLogPanel trashLogPanel;
         [SerializeField] float lowOxygenPulseSeconds = 0.7f;
         [SerializeField] float lowHealthFraction = 0.3f;
         [SerializeField] float countUpSeconds = 0.5f;
@@ -77,6 +80,8 @@ namespace ReefRescue.Player
         VisualElement chapter;
         Label chapterEyebrow;
         Label chapterTitle;
+        Button trashIndexBtn;
+        Label trashIndexCount;
         IVisualElementScheduledItem chapterHide;
         ZoneHealth lagoonZone;
         ZoneHealth gardenZone;
@@ -144,6 +149,17 @@ namespace ReefRescue.Player
             chapter = root.Q("chapter");
             chapterEyebrow = root.Q<Label>("chapter-eyebrow");
             chapterTitle = root.Q<Label>("chapter-title");
+            trashIndexBtn = root.Q<Button>("trash-index-btn");
+            trashIndexCount = root.Q<Label>("trash-index-count");
+            if (trashIndexBtn != null) trashIndexBtn.clicked += OpenTrashIndex;
+            if (!trashLog) trashLog = FindAnyObjectByType<TrashLog>();
+            if (!trashLogPanel) trashLogPanel = FindAnyObjectByType<TrashLogPanel>();
+            if (trashLog)
+            {
+                trashLog.Changed += RefreshTrashIndexCount;
+                trashLog.Discovered += OnTrashDiscovered;
+            }
+            RefreshTrashIndexCount();
             SetFill(ratingFill, 0f);
             ShowObjective(currentObjective);
 
@@ -183,6 +199,27 @@ namespace ReefRescue.Player
                 armor.Changed -= ShowArmor;
                 armor.Blocked -= ShowArmorBlock;
             }
+            if (trashIndexBtn != null) trashIndexBtn.clicked -= OpenTrashIndex;
+            if (trashLog)
+            {
+                trashLog.Changed -= RefreshTrashIndexCount;
+                trashLog.Discovered -= OnTrashDiscovered;
+            }
+        }
+
+        void OpenTrashIndex()
+        {
+            if (!trashLogPanel) trashLogPanel = FindAnyObjectByType<TrashLogPanel>();
+            trashLogPanel?.Toggle();
+        }
+
+        void OnTrashDiscovered(TrashType _, int __) => RefreshTrashIndexCount();
+
+        void RefreshTrashIndexCount()
+        {
+            if (trashIndexCount == null) return;
+            if (!trashLog) trashLog = FindAnyObjectByType<TrashLog>();
+            trashIndexCount.text = trashLog ? $"{trashLog.FoundCount}/{trashLog.TotalCount}" : "0/15";
         }
 
         void OnWaterSplashed(bool enteredWater)

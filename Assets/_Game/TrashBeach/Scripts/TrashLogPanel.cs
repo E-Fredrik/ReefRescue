@@ -10,6 +10,8 @@ namespace ReefRescue.TrashBeach
     [RequireComponent(typeof(UIDocument))]
     public class TrashLogPanel : MonoBehaviour
     {
+        public enum IndexFilter { All, Unlocked, Locked }
+
         static readonly HashSet<TrashLogPanel> showingToasts = new HashSet<TrashLogPanel>();
 
         const int Columns = 5;
@@ -31,16 +33,28 @@ namespace ReefRescue.TrashBeach
         VisualElement toast;
         VisualElement toastIcon;
         VisualElement toastShine;
+        VisualElement progressFill;
+        VisualElement detailStats;
+        Button filterAllBtn;
+        Button filterUnlockedBtn;
+        Button filterLockedBtn;
+        Label emptyFilterLabel;
         Label found;
+        Label detailNumber;
+        Label detailStatus;
         Label detailName;
         Label detailRarity;
         Label detailHint;
+        Label statBin;
+        Label statValue;
+        Label statCount;
         Label sourceName;
         Label sourceNote;
         Label toastName;
         Label toastRarity;
         Label toastCoins;
         readonly List<VisualElement> cells = new List<VisualElement>();
+        readonly List<int> visibleIndices = new List<int>();
         readonly Queue<(TrashType type, int bonus)> toasts = new Queue<(TrashType, int)>();
         InputAction toggleKey;
         InputAction closeKey;
@@ -50,6 +64,7 @@ namespace ReefRescue.TrashBeach
         InputAction rightKey;
         IVisualElementScheduledItem spin;
         IVisualElementScheduledItem bob;
+        IndexFilter activeFilter = IndexFilter.All;
         int selected;
         float ringAngle;
         bool toastShowing;
@@ -60,7 +75,7 @@ namespace ReefRescue.TrashBeach
 
         void Awake()
         {
-            toggleKey = Key("Log", "<Keyboard>/tab", "<Gamepad>/select");
+            toggleKey = Key("Log", "<Keyboard>/tab", "<Keyboard>/b", "<Keyboard>/j", "<Gamepad>/select");
             closeKey = Key("Close", "<Keyboard>/backspace", "<Gamepad>/buttonEast");
             upKey = Key("Up", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/dpad/up");
             downKey = Key("Down", "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/dpad/down");
@@ -86,16 +101,30 @@ namespace ReefRescue.TrashBeach
             toast = root.Q("toast");
             toastIcon = root.Q("toast-icon");
             toastShine = root.Q("toast-shine");
+            progressFill = root.Q("found-progress-fill");
+            detailStats = root.Q("detail-stats");
+            filterAllBtn = root.Q<Button>("filter-all");
+            filterUnlockedBtn = root.Q<Button>("filter-unlocked");
+            filterLockedBtn = root.Q<Button>("filter-locked");
             found = root.Q<Label>("found");
+            detailNumber = root.Q<Label>("detail-number");
+            detailStatus = root.Q<Label>("detail-status");
             detailName = root.Q<Label>("detail-name");
             detailRarity = root.Q<Label>("detail-rarity");
             detailHint = root.Q<Label>("detail-hint");
+            statBin = root.Q<Label>("stat-bin");
+            statValue = root.Q<Label>("stat-value");
+            statCount = root.Q<Label>("stat-count");
             sourceName = root.Q<Label>("source-name");
             sourceNote = root.Q<Label>("source-note");
             toastName = root.Q<Label>("toast-name");
             toastRarity = root.Q<Label>("toast-rarity");
             toastCoins = root.Q<Label>("toast-coins");
             root.Q<Button>("close").clicked += Close;
+
+            if (filterAllBtn != null) filterAllBtn.clicked += () => SetFilter(IndexFilter.All);
+            if (filterUnlockedBtn != null) filterUnlockedBtn.clicked += () => SetFilter(IndexFilter.Unlocked);
+            if (filterLockedBtn != null) filterLockedBtn.clicked += () => SetFilter(IndexFilter.Locked);
 
             var settings = log.Settings;
             root.Q<Label>("eyebrow").text = settings.Eyebrow;
@@ -107,6 +136,7 @@ namespace ReefRescue.TrashBeach
             BuildGrid();
 
             log.Discovered += QueueToast;
+            log.Changed += OnLogChanged;
             toggleKey.Enable();
         }
 
@@ -115,7 +145,11 @@ namespace ReefRescue.TrashBeach
             toastShowing = false;
             showingToasts.Remove(this);
             SpillToast.SetDiscoveryVisible(AnyToastShowing);
-            if (log) log.Discovered -= QueueToast;
+            if (log)
+            {
+                log.Discovered -= QueueToast;
+                log.Changed -= OnLogChanged;
+            }
             toggleKey.Disable();
             if (IsOpen) Close();
         }
@@ -130,10 +164,24 @@ namespace ReefRescue.TrashBeach
 
         bool OtherPanelOpen => swim && swim.IsLocked;
 
-        void Toggle()
+        public void Toggle()
         {
             if (IsOpen) Close();
             else Open();
+        }
+
+        void OnLogChanged()
+        {
+            if (IsOpen) Refresh();
+        }
+
+        void SetFilter(IndexFilter filter)
+        {
+            if (activeFilter == filter) return;
+            activeFilter = filter;
+            Play(UiSounds.Click);
+            Refresh();
+            ShowDetail();
         }
 
         public void Open()
@@ -184,8 +232,20 @@ namespace ReefRescue.TrashBeach
                 var index = i;
                 var cell = new VisualElement();
                 cell.AddToClassList("log-cell");
-                var delay = new TimeValue(0.04f * i + 0.08f);
+                var delay = new TimeValue(0.03f * i + 0.06f);
                 cell.style.transitionDelay = new List<TimeValue> { delay, delay, new TimeValue(0f), new TimeValue(0f) };
+
+                var head = new VisualElement { pickingMode = PickingMode.Ignore };
+                head.AddToClassList("log-cell-head");
+                var num = new Label { name = "num", text = $"#{i + 1:00}", pickingMode = PickingMode.Ignore };
+                num.AddToClassList("display");
+                num.AddToClassList("log-cell-num");
+                var badge = new Label { name = "badge", text = "LOCKED", pickingMode = PickingMode.Ignore };
+                badge.AddToClassList("display");
+                badge.AddToClassList("log-cell-badge");
+                head.Add(num);
+                head.Add(badge);
+
                 var image = new VisualElement { name = "image", pickingMode = PickingMode.Ignore };
                 image.AddToClassList("log-cell-image");
                 var name = new Label { name = "name", pickingMode = PickingMode.Ignore };
@@ -193,6 +253,7 @@ namespace ReefRescue.TrashBeach
                 name.AddToClassList("log-cell-name");
                 var rarity = new Label { name = "rarity", pickingMode = PickingMode.Ignore };
                 rarity.AddToClassList("log-rarity");
+                cell.Add(head);
                 cell.Add(image);
                 cell.Add(name);
                 cell.Add(rarity);
@@ -200,35 +261,85 @@ namespace ReefRescue.TrashBeach
                 grid.Add(cell);
                 cells.Add(cell);
             }
+
+            emptyFilterLabel = new Label("No trash matches this filter yet — keep diving!") { pickingMode = PickingMode.Ignore };
+            emptyFilterLabel.AddToClassList("log-grid-empty");
+            emptyFilterLabel.AddToClassList("hidden");
+            grid.Add(emptyFilterLabel);
         }
 
         void Refresh()
         {
             var settings = log.Settings;
             var types = settings.Types;
+            visibleIndices.Clear();
+            var unlockedCount = 0;
+
             for (var i = 0; i < cells.Count; i++)
             {
                 var type = types[i];
                 var known = log.IsFound(type);
+                if (known) unlockedCount++;
+
+                var count = log.GetCollectedCount(type);
                 var cell = cells[i];
                 cell.EnableInClassList("found", known);
                 cell.EnableInClassList("locked", !known);
                 SetRarityClass(cell, known ? type.Rarity : Rarity.Common);
+                cell.Q<Label>("num").text = $"#{i + 1:00}";
+                cell.Q<Label>("badge").text = known ? (count > 0 ? $"x{count}" : "SEEN") : "LOCKED";
                 cell.Q("image").style.backgroundImage = Picture(type, known);
                 cell.Q<Label>("name").text = known ? type.DisplayName : settings.Undiscovered;
                 var rarity = cell.Q<Label>("rarity");
-                rarity.text = known ? Diamond + settings.RarityName(type.Rarity) : string.Empty;
-                SetRarityClass(rarity, type.Rarity);
+                rarity.text = known ? Diamond + settings.RarityName(type.Rarity) : "Locked";
+                SetRarityClass(rarity, known ? type.Rarity : Rarity.Common);
+
+                var show = activeFilter == IndexFilter.All
+                    || (activeFilter == IndexFilter.Unlocked && known)
+                    || (activeFilter == IndexFilter.Locked && !known);
+                cell.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                if (show) visibleIndices.Add(i);
             }
-            found.text = settings.FoundCount(log.FoundCount, types.Count);
+
+            var total = types.Count;
+            var lockedCount = Mathf.Max(0, total - unlockedCount);
+            if (filterAllBtn != null)
+            {
+                filterAllBtn.text = $"All ({total})";
+                filterAllBtn.EnableInClassList("active", activeFilter == IndexFilter.All);
+            }
+            if (filterUnlockedBtn != null)
+            {
+                filterUnlockedBtn.text = $"Unlocked ({unlockedCount})";
+                filterUnlockedBtn.EnableInClassList("active", activeFilter == IndexFilter.Unlocked);
+            }
+            if (filterLockedBtn != null)
+            {
+                filterLockedBtn.text = $"Locked ({lockedCount})";
+                filterLockedBtn.EnableInClassList("active", activeFilter == IndexFilter.Locked);
+            }
+
+            if (emptyFilterLabel != null)
+                emptyFilterLabel.EnableInClassList("hidden", visibleIndices.Count > 0);
+
+            found.text = settings.FoundCount(log.FoundCount, total);
+            if (progressFill != null)
+                progressFill.style.width = Length.Percent(total > 0 ? (100f * log.FoundCount / total) : 0f);
+
+            if (visibleIndices.Count > 0 && !visibleIndices.Contains(selected))
+                selected = visibleIndices[0];
+            for (var i = 0; i < cells.Count; i++)
+                cells[i].EnableInClassList("selected", i == selected && visibleIndices.Contains(i));
         }
 
         void Move(int step)
         {
-            if (!IsOpen || cells.Count == 0) return;
-            var next = selected + step;
-            if (next < 0 || next >= cells.Count) return;
-            Select(next);
+            if (!IsOpen || visibleIndices.Count == 0) return;
+            var curSlot = visibleIndices.IndexOf(selected);
+            if (curSlot < 0) { Select(visibleIndices[0]); return; }
+            var nextSlot = curSlot + step;
+            if (nextSlot < 0 || nextSlot >= visibleIndices.Count) return;
+            Select(visibleIndices[nextSlot]);
         }
 
         void Select(int index, bool animate = true)
@@ -255,13 +366,40 @@ namespace ReefRescue.TrashBeach
         void ShowDetail()
         {
             var settings = log.Settings;
-            var type = settings.Types[selected];
+            var types = settings.Types;
+            if (types.Count == 0) return;
+            selected = Mathf.Clamp(selected, 0, types.Count - 1);
+            var type = types[selected];
             var known = log.IsFound(type);
+            var collected = log.GetCollectedCount(type);
+
+            if (detailNumber != null) detailNumber.text = $"#{selected + 1:00} / #{types.Count:00}";
+            if (detailStatus != null)
+            {
+                detailStatus.text = known ? "UNLOCKED" : "LOCKED";
+                detailStatus.EnableInClassList("unlocked", known);
+                detailStatus.EnableInClassList("locked", !known);
+            }
+
             detailImage.style.backgroundImage = Picture(type, known);
             detailImage.EnableInClassList("locked", !known);
             detailName.text = known ? type.DisplayName : settings.Undiscovered;
-            detailRarity.text = known ? Diamond + settings.RarityName(type.Rarity) : string.Empty;
-            SetRarityClass(detailRarity, type.Rarity);
+            detailRarity.text = known
+                ? Diamond + settings.RarityName(type.Rarity)
+                : $"{Diamond}{settings.RarityName(type.Rarity)} · Locked";
+            SetRarityClass(detailRarity, known ? type.Rarity : Rarity.Common);
+
+            if (detailStats != null)
+            {
+                detailStats.EnableInClassList("hidden", !known);
+                if (known)
+                {
+                    if (statBin != null) statBin.text = $"Bin: {type.Bin}";
+                    if (statValue != null) statValue.text = $"{type.Value} coins";
+                    if (statCount != null) statCount.text = $"Collected: x{Mathf.Max(1, collected)}";
+                }
+            }
+
             detailHint.text = known ? string.Empty : settings.UndiscoveredHint;
             detailHint.EnableInClassList("hidden", known);
             source.EnableInClassList("hidden", !known);

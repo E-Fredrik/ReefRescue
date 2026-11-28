@@ -39,13 +39,13 @@ MonoBehaviour:
   - The storm drain
   - Fishing boats
   - Tourists
-  eyebrow: COLLECTION
-  title: Trash Log
-  foundCount: '{0} / {1} found'
-  undiscovered: Undiscovered
+  eyebrow: TRASH INDEX BOOK
+  title: Trash Index
+  foundCount: '{0} / {1} unlocked'
+  undiscovered: ???
   undiscoveredHint: Collect this item to reveal its details.
   sourceEyebrow: SOURCE
   toastEyebrow: FIRST DISCOVERY
   toastCoins: +{0} coins
-  toastFooter: Added to the Trash Log
+  toastFooter: Added to the Trash Index
   toastSeconds: 3.5

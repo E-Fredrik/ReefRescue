@@ -549,5 +549,94 @@ namespace ReefRescue.Tests
             renderer.GetPropertyBlock(block);
             return block.GetFloat("_Health");
         }
+
+        [Test]
+        public void LagoonSlopeLightSandUvsMarioPipeAndWorldCollisionsAreConfigured()
+        {
+            var slopeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_LagoonSlope.asset");
+            var zoneBridgeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_Zone1To2Slope.asset");
+            Assert.IsNotNull(slopeMesh);
+            Assert.IsNotNull(zoneBridgeMesh);
+            foreach (var uv in slopeMesh.uv)
+            {
+                Assert.GreaterOrEqual(uv.y, 0.20f);
+                Assert.Less(uv.y, 0.25f, "Slope UVs must stay in light-sand band without crossing V=0.25 stripe");
+            }
+            foreach (var uv in zoneBridgeMesh.uv)
+            {
+                Assert.GreaterOrEqual(uv.y, 0.20f);
+                Assert.Less(uv.y, 0.25f, "Zone1To2Slope UVs must stay in light-sand band");
+            }
+
+            var slopeMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_LagoonSlope.mat");
+            var reefMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_ReefSurface.mat");
+            Assert.AreEqual(reefMat.GetFloat("_SpecularHighlights"), slopeMat.GetFloat("_SpecularHighlights"), 0.01f);
+
+            var drainPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab");
+            var marioChild = drainPf.transform.Find("MarioDrainPipe");
+            Assert.IsNotNull(marioChild, "MarioDrainPipe missing on P_StormDrain");
+            var marioMf = marioChild.GetComponent<MeshFilter>();
+            var marioMr = marioChild.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(marioMf);
+            Assert.AreEqual(2, marioMf.sharedMesh.subMeshCount);
+            Assert.AreEqual("M_MarioPipeGreen", marioMr.sharedMaterials[0].name);
+            Assert.AreEqual("M_MarioPipeInterior", marioMr.sharedMaterials[1].name);
+
+            var shopPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_ShopHut.prefab");
+            Assert.IsNotNull(shopPf.transform.Find("ShopColliders/InteriorBlock"), "Dive shop InteriorBlock missing");
+            Assert.IsNotNull(shopPf.transform.Find("ShopColliders/RoofSlopeFront"), "Dive shop RoofSlopeFront missing");
+
+            var shackPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_SarisShack.prefab");
+            Assert.IsNotNull(shackPf.transform.Find("ShackColliders/InteriorBlock"), "Sari's shack InteriorBlock missing");
+            Assert.IsNotNull(shackPf.transform.Find("ShackColliders/RoofSlopeFront"), "Sari's shack RoofSlopeFront missing");
+            var bannerTitle = shackPf.transform.Find("BannerReplacement/BannerTitle");
+            Assert.IsNotNull(bannerTitle, "Sari's shack BannerTitle missing");
+            var tmpComp = bannerTitle.GetComponent("TextMeshPro");
+            Assert.IsNotNull(tmpComp);
+            Assert.AreEqual("SARI'S SHACK", new SerializedObject(tmpComp).FindProperty("m_text").stringValue);
+            Assert.IsNotNull(shackPf.transform.Find("StoolSeat_Left"));
+            Assert.IsNotNull(shackPf.transform.Find("StoolSeat_Center"));
+            Assert.IsNotNull(shackPf.transform.Find("StoolSeat_Right"));
+
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var drainGo = GameObject.Find("P_StormDrain");
+                Assert.IsNotNull(drainGo);
+                Assert.Less(drainGo.transform.position.y, -7.0f, "Storm drain must rest on seabed, not float mid-water");
+
+                var bargeGo = GameObject.Find("P_ScrapBarge");
+                Assert.IsNotNull(bargeGo);
+                Assert.GreaterOrEqual(bargeGo.transform.position.z, 10f, "Scrap barge must sit seaward of beach sand slope");
+
+                var playerGo = GameObject.Find("Player");
+                Assert.IsNotNull(playerGo);
+                var boundaries = playerGo.GetComponents<ReefRescue.Player.WorldBoundary>();
+                Assert.AreEqual(1, boundaries.Length, "Player must have exactly one WorldBoundary component");
+                Assert.Greater(boundaries[0].PlayableBounds.max.z, 240f, "PlayableBounds must cover Zone 2 & Zone 3");
+
+                var wallBack = GameObject.Find("GreyBox/Zone1_Lagoon/WallBack");
+                if (wallBack)
+                {
+                    var wallCol = wallBack.GetComponent<BoxCollider>();
+                    Assert.IsTrue(!wallBack.activeInHierarchy || !wallCol || !wallCol.enabled,
+                        "Old Zone 1 WallBack must not block passage to Zone 2");
+                }
+
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/RoofBase"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/RoofSlopeFront"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/RoofSlopeBack"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_Front"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_Back"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_FarSide"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_StairSide_Front"));
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_StairSide_Back"));
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
     }
 }

@@ -482,8 +482,28 @@ namespace ReefRescue.Editor
         {
             var swim = UnityEngine.Object.FindAnyObjectByType<SwimController>(FindObjectsInactive.Include);
             if (!swim) return;
-            if (!swim.GetComponent<WorldBoundary>())
-                swim.gameObject.AddComponent<WorldBoundary>();
+
+            var boundaries = swim.GetComponents<WorldBoundary>();
+            WorldBoundary keep = null;
+            foreach (var b in boundaries)
+            {
+                if (!b) continue;
+                if (!keep && !PrefabUtility.IsAddedComponentOverride(b))
+                    keep = b;
+            }
+            if (!keep && boundaries.Length > 0) keep = boundaries[0];
+            if (!keep) keep = swim.gameObject.AddComponent<WorldBoundary>();
+
+            foreach (var b in boundaries)
+            {
+                if (b && b != keep)
+                    UnityEngine.Object.DestroyImmediate(b);
+            }
+
+            var so = new SerializedObject(keep);
+            so.FindProperty("boundsCenter").vector3Value = new Vector3(0f, -8f, 114f);
+            so.FindProperty("boundsSize").vector3Value = new Vector3(92f, 80f, 308f);
+            so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(swim.gameObject);
         }
     }
