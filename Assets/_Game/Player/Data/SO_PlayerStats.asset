@@ -17,6 +17,7 @@ MonoBehaviour:
   oxygenRefillPerSecond: 15
   lowOxygenFraction: 0.25
   maxHealth: 100
+  lowHealthFraction: 0.3
   damageFlashSeconds: 0.35
   maxStamina: 100
   landSprintDrain: 10

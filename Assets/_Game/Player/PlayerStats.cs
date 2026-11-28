@@ -10,6 +10,7 @@ namespace ReefRescue.Player
         public float oxygenRefillPerSecond = 15f;
         [Range(0f, 1f)] public float lowOxygenFraction = 0.25f;
         public float maxHealth = 100f;
+        [Range(0f, 1f)] public float lowHealthFraction = 0.3f;
         public float damageFlashSeconds = 0.35f;
         public float maxStamina = 100f;
         public float landSprintDrain = 10f;

@@ -556,7 +556,6 @@ MonoBehaviour:
   drowningColor: {r: 0.55, g: 0.02, b: 0.05, a: 1}
   lowOxygenVignette: 0.55
   damageVignette: 0.45
-  lowHealthFraction: 0.3
   lowHealthVignette: 0.65
   lowHealthPulseSpeed: 4.5
 --- !u!82 &7499305156613437334
