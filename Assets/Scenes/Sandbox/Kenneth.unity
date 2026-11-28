@@ -2542,6 +2542,7 @@ MonoBehaviour:
   log: {fileID: 1488597209}
   stationPanel: {fileID: 201899545}
   shopPanel: {fileID: 1023955899}
+  card: {fileID: 1027278235}
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   arms: {fileID: 1488597203}
   audioSource: {fileID: 210925742}
@@ -3257,6 +3258,10 @@ PrefabInstance:
       propertyPath: m_TextStyleHashCode
       value: -1183493901
       objectReference: {fileID: 0}
+    - target: {fileID: 6182536214619692850, guid: 11eb9ca32b1434bf4befb10ec2470169, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 7629661367684253123, guid: 11eb9ca32b1434bf4befb10ec2470169, type: 3}
       propertyPath: m_Name
       value: P_ScrapBarge
@@ -3714,6 +3719,14 @@ PrefabInstance:
       propertyPath: m_TextStyleHashCode
       value: -1183493901
       objectReference: {fileID: 0}
+    - target: {fileID: 7206857580175789605, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 7658316815282937856, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -3762,6 +3775,74 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2083295457}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1027278234
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 370533094695069435, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_Name
+      value: P_SpillToastUI
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3499019911505068651, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+--- !u!114 &1027278235 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4331433033486114455, guid: 5b22cd183473843919d8edd661475e0e, type: 3}
+  m_PrefabInstance: {fileID: 1027278234}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47e768171017647d1910194686990386, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.SpillToast
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3779,3 +3860,4 @@ SceneRoots:
   - {fileID: 419333191}
   - {fileID: 1023955898}
   - {fileID: 1385385073}
+  - {fileID: 1027278234}

@@ -17,3 +17,9 @@ MonoBehaviour:
   pickupAimDegrees: 30
   pickupPrompt: '[E] Pick up {0}'
   bagFullPrompt: Bag full. Take it to the beach bins.
+  collectedTitle: '{0} collected'
+  collectedDetail: "{0} \xB7 Added to your bag"
+  bagFullTitle: Bag full
+  bagFullDetail: Sort your haul at the beach to make room.
+  bagIcon: {fileID: 2800000, guid: ed47e432a5bf744579ae4ba1e66ed0c5, type: 3}
+  cardSeconds: 2.2
