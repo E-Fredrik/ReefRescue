@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: caeced85639484cd8a6be627dc2bc132, type: 3}
+  m_Name: SO_TrashType_ShoppingTrolley
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.TrashType
+  displayName: Shopping trolley
+  rarity: 2
+  bin: 1
+  value: 28
+  silhouette: {fileID: 2800000, guid: 15a34e218f9c04acc8070efb060b8b52, type: 3}
+  icon: {fileID: 2800000, guid: 6bf0b333a53fa480b823452a413ade17, type: 3}
+  source: 1
+  sourceNote: A rusted metal trolley dumped near the town storm drain.

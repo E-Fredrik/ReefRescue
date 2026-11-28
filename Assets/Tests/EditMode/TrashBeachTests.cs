@@ -391,5 +391,30 @@ namespace ReefRescue.Tests
             Assert.AreEqual("7 / 15 found", settings.FoundCount(7, 15));
             Object.DestroyImmediate(settings);
         }
+
+        [Test]
+        public void AllFifteenTrashTypesAreInTrashLogWithIconsSilhouettesAndSources()
+        {
+            var logSettings = AssetDatabase.LoadAssetAtPath<TrashLogSettings>("Assets/_Game/TrashBeach/Data/SO_TrashLog.asset");
+            Assert.IsNotNull(logSettings);
+            Assert.AreEqual(15, logSettings.Types.Count);
+
+            var rarities = new System.Collections.Generic.HashSet<Rarity>();
+            var sources = new System.Collections.Generic.HashSet<TrashSource>();
+            foreach (var guid in AssetDatabase.FindAssets("t:TrashType", new[] { "Assets/_Game/TrashBeach/Data" }))
+            {
+                var type = AssetDatabase.LoadAssetAtPath<TrashType>(AssetDatabase.GUIDToAssetPath(guid));
+                Assert.IsNotNull(type);
+                Assert.Contains(type, (System.Collections.ICollection)logSettings.Types, type.name);
+                Assert.IsNotNull(type.Icon, type.name);
+                Assert.IsNotNull(type.Silhouette, type.name);
+                Assert.IsNotEmpty(type.DisplayName, type.name);
+                Assert.IsNotEmpty(type.SourceNote, type.name);
+                rarities.Add(type.Rarity);
+                sources.Add(type.Source);
+            }
+            Assert.AreEqual(4, rarities.Count);
+            Assert.AreEqual(4, sources.Count);
+        }
     }
 }
