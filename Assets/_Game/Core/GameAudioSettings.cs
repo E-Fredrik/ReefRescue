@@ -103,6 +103,7 @@ namespace ReefRescue.Core
                 return;
             }
             masterVolume = clamped;
+            store.SetFloat(MasterKey, masterVolume);
             ApplyMasterVolume();
             if (persist) Save();
             Changed?.Invoke();
@@ -118,6 +119,7 @@ namespace ReefRescue.Core
                 return;
             }
             musicVolume = clamped;
+            store.SetFloat(MusicKey, musicVolume);
             if (persist) Save();
             Changed?.Invoke();
         }
@@ -132,6 +134,7 @@ namespace ReefRescue.Core
                 return;
             }
             sfxVolume = clamped;
+            store.SetFloat(SfxKey, sfxVolume);
             if (persist) Save();
             Changed?.Invoke();
         }

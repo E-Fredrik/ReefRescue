@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using ReefRescue.Story;
 using ReefRescue.TrashBeach;
+using UnityEditor;
 using UnityEngine;
 
 namespace ReefRescue.Tests
@@ -53,11 +54,106 @@ namespace ReefRescue.Tests
 
         [TestCase(true, false, "[E] Ride speedboat to Coral Garden")]
         [TestCase(true, true, "[E] Ride speedboat to Mainland Dock")]
-        [TestCase(false, false, "[E] Speedboat locked — Heal Zone 1 Lagoon first")]
-        [TestCase(false, true, "[E] Speedboat locked — Heal Zone 1 Lagoon first")]
+        [TestCase(false, false, "[E] Speedboat locked: heal Zone 1 Lagoon first")]
+        [TestCase(false, true, "[E] Speedboat locked: heal Zone 1 Lagoon first")]
         public void PromptForMatchesUnlockAndDirection(bool unlocked, bool fromZone2, string expected)
         {
-            Assert.AreEqual(expected, SpeedboatFerry.PromptFor(unlocked, fromZone2));
+            var settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
+            try
+            {
+                Assert.AreEqual(expected, settings.PromptFor(unlocked, fromZone2));
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [Test]
+        public void RouteEndpointsAndControlComeFromSettings()
+        {
+            var settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
+            var mainland = new GameObject("Mainland");
+            try
+            {
+                var so = new SerializedObject(settings);
+                so.FindProperty("routeControl").vector3Value = new Vector3(1f, 2f, 3f);
+                so.FindProperty("mainlandDock").vector3Value = new Vector3(-4f, 0f, -4f);
+                so.FindProperty("zone2Anchor").vector3Value = new Vector3(40f, 0f, 90f);
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                settings.Route(false, null, null, out var start, out var control, out var end);
+                Assert.AreEqual(new Vector3(-4f, 0f, -4f), start);
+                Assert.AreEqual(new Vector3(1f, 2f, 3f), control);
+                Assert.AreEqual(new Vector3(40f, 0f, 90f), end);
+
+                SpeedboatFerry.EvaluateRoute(start, control, end, 0.5f, out var mid, out _);
+                var expectedMid = 0.25f * start + 0.5f * control + 0.25f * end;
+                Assert.Less(Vector3.Distance(expectedMid, mid), 1e-4f);
+
+                mainland.transform.position = new Vector3(7f, 1f, 7f);
+                settings.Route(true, mainland.transform, null, out var backStart, out _, out var backEnd);
+                Assert.AreEqual(new Vector3(40f, 0f, 90f), backStart);
+                Assert.AreEqual(new Vector3(7f, 1f, 7f), backEnd);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mainland);
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [Test]
+        public void ArrivalPoseAndBoatMotionComeFromSettings()
+        {
+            var settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
+            try
+            {
+                var so = new SerializedObject(settings);
+                so.FindProperty("mainlandDisembark").vector3Value = new Vector3(3f, 1f, 3f);
+                so.FindProperty("mainlandArrivalYaw").floatValue = 90f;
+                so.FindProperty("bobHeight").floatValue = 0f;
+                so.FindProperty("rollDegrees").floatValue = 0f;
+                so.FindProperty("pitchDegrees").floatValue = 0f;
+                so.FindProperty("noseUpDegrees").floatValue = 0f;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                Assert.AreEqual(new Vector3(3f, 1f, 3f), settings.ArrivalPosition(true, null));
+                Assert.Less(Quaternion.Angle(Quaternion.Euler(0f, 90f, 0f), settings.ArrivalRotation(true)), 0.01f);
+                Assert.AreEqual(0f, settings.BobOffset(1.3f), 1e-6f);
+                Assert.Less(Quaternion.Angle(Quaternion.identity, settings.Tilt(1.3f)), 0.01f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [Test]
+        public void SpeedboatAssetMatchesTheTunedDefaults()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<SpeedboatSettings>("Assets/_Game/TrashBeach/Data/SO_Speedboat.asset");
+            var defaults = ScriptableObject.CreateInstance<SpeedboatSettings>();
+            try
+            {
+                Assert.IsNotNull(asset);
+                var expected = new SerializedObject(defaults).GetIterator();
+                var actual = new SerializedObject(asset);
+                var compared = 0;
+                for (var more = expected.NextVisible(true); more; more = expected.NextVisible(false))
+                {
+                    if (expected.name == "m_Script") continue;
+                    var property = actual.FindProperty(expected.propertyPath);
+                    Assert.IsNotNull(property, expected.propertyPath);
+                    Assert.IsTrue(SerializedProperty.DataEquals(expected, property), expected.propertyPath);
+                    compared++;
+                }
+                Assert.Greater(compared, 20);
+            }
+            finally
+            {
+                Object.DestroyImmediate(defaults);
+            }
         }
     }
 }
