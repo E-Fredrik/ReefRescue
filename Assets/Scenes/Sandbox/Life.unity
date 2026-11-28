@@ -119,6 +119,37 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &316623398
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 316623399}
+  m_Layer: 0
+  m_Name: RescueSpawn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &316623399
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 316623398}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: 0, y: 0.6, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 486774836}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -278,6 +309,7 @@ Transform:
   - {fileID: 2046594670}
   - {fileID: 848758543}
   - {fileID: 2082495177}
+  - {fileID: 316623399}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &687582834
@@ -580,6 +612,51 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 848758542}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1310023999
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1310024001}
+  - component: {fileID: 1310024000}
+  m_Layer: 0
+  m_Name: WalletTest
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1310024000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1310023999}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 910d2f4e9af044dac89b8fe41a89335d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.Wallet
+  balance: 320
+--- !u!4 &1310024001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1310023999}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1808364183
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -664,6 +741,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a1523f2736c2a435f8dc093979e9ef42, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueBox
+--- !u!114 &1808364185 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4589861112131860448, guid: e197be5d8aa2340c3b45627315b554a7, type: 3}
+  m_PrefabInstance: {fileID: 1808364183}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1791a8e4888514565b332eb8886f9c21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.RescueCard
 --- !u!1 &2046594669
 GameObject:
   m_ObjectHideFlags: 0
@@ -866,6 +954,83 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2082495176}
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &451182114986334948
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2230007793162547204, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: card
+      value: 
+      objectReference: {fileID: 1808364185}
+    - target: {fileID: 2230007793162547204, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: swim
+      value: 
+      objectReference: {fileID: 761057167}
+    - target: {fileID: 2230007793162547204, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: shore
+      value: 
+      objectReference: {fileID: 316623399}
+    - target: {fileID: 2230007793162547204, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: wallet
+      value: 
+      objectReference: {fileID: 1310024000}
+    - target: {fileID: 2230007793162547204, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: dialogue
+      value: 
+      objectReference: {fileID: 1808364184}
+    - target: {fileID: 5743376288252917791, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_Name
+      value: P_Lifeguard
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7041767987367335493, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b101964fbabb84ff8bcbefec029a01d2, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -876,3 +1041,5 @@ SceneRoots:
   - {fileID: 761057166}
   - {fileID: 1808364183}
   - {fileID: 687582836}
+  - {fileID: 451182114986334948}
+  - {fileID: 1310024001}
