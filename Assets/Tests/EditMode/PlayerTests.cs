@@ -378,5 +378,73 @@ namespace ReefRescue.Tests
             CollectionAssert.AreEqual(new[] { 1f, 2f, 3f }, joined);
             Assert.Greater(RescueSounds.Whistle.samples, 0);
         }
+
+        [Test]
+        public void SpendingAirLowersOxygenAndBlacksOutOnlyWhenItHitsZero()
+        {
+            var tank = NewTank();
+            var blackouts = 0;
+            GameEvents.PlayerBlackedOut += (where, cause) => blackouts++;
+            Assert.IsFalse(tank.Spend(4f));
+            Assert.AreEqual(stats.oxygenCapacity - 4f, tank.Current, 1e-4f);
+            Assert.IsFalse(tank.Spend(-5f));
+            Assert.IsTrue(tank.Spend(1000f));
+            Assert.AreEqual(0f, tank.Current);
+            Assert.IsFalse(tank.Spend(5f));
+            Assert.AreEqual(1, blackouts);
+        }
+
+        [Test]
+        public void CuttingFillsOverTheCutTimeAndNeverOvershoots()
+        {
+            Assert.AreEqual(0.5f, DiverTools.StepCut(0f, 0.75f, 1.5f), 1e-4f);
+            Assert.AreEqual(1f, DiverTools.StepCut(0.9f, 1f, 1.5f));
+            Assert.AreEqual(1f, DiverTools.StepCut(0f, 0.01f, 0f));
+            Assert.AreEqual("Cutting the net 60%", DiverTools.CuttingText("Cutting the net", 0.6f));
+        }
+
+        [TestCase(0f, 0f, 2f, true)]
+        [TestCase(0f, 0f, 3f, false)]
+        [TestCase(2f, 0f, 1f, false)]
+        [TestCase(0f, 0f, -1f, false)]
+        public void NetMustBeCloseAndInFrontToCut(float x, float y, float z, bool expected)
+        {
+            Assert.AreEqual(expected, DiverTools.InReach(Vector3.zero, Vector3.forward, new Vector3(x, y, z), 2.5f, 30f));
+        }
+
+        [Test]
+        public void GhostNetIsFreedOnceAndLeavesTheActiveList()
+        {
+            var net = new GameObject("Net").AddComponent<GhostNet>();
+            var freed = 0;
+            net.Freed += () => freed++;
+            net.Cut();
+            net.Cut();
+            Assert.AreEqual(1, freed);
+            Assert.IsTrue(net.IsCut);
+            Assert.IsFalse(((System.Collections.Generic.List<GhostNet>)GhostNet.Active).Contains(net));
+            Object.DestroyImmediate(net.gameObject);
+        }
+
+        [Test]
+        public void ToolsAreOwnedOnlyAfterTheyAreGiven()
+        {
+            var go = new GameObject("Tools");
+            go.SetActive(false);
+            var tools = go.AddComponent<DiverTools>();
+            var changes = 0;
+            tools.Changed += () => changes++;
+            Assert.IsFalse(tools.Has(ToolKind.Torch));
+            tools.SetTorch(true);
+            Assert.IsFalse(tools.TorchOn);
+            tools.Give(ToolKind.Torch);
+            tools.Give(ToolKind.Torch);
+            Assert.IsTrue(tools.Has(ToolKind.Torch));
+            Assert.IsFalse(tools.Has(ToolKind.NetCutter));
+            Assert.AreEqual(1, changes);
+            tools.SetTorch(true);
+            Assert.IsTrue(tools.TorchOn);
+            Object.DestroyImmediate(go);
+        }
     }
 }

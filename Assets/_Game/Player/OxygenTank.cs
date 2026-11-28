@@ -56,5 +56,14 @@ namespace ReefRescue.Player
         }
 
         public void Refill() => Current = Capacity;
+
+        public bool Spend(float amount)
+        {
+            if (amount <= 0f || IsEmpty) return false;
+            Current = Mathf.Max(0f, Current - amount);
+            if (!IsEmpty) return false;
+            GameEvents.RaisePlayerBlackedOut(transform.position, BlackoutCause.Oxygen);
+            return true;
+        }
     }
 }
