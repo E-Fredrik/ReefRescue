@@ -45,6 +45,26 @@ namespace ReefRescue.Editor
         const string SpeedboatFbx = "Assets/_Game/TrashBeach/Models/SM_BaySpeedboat.fbx";
         const string JetSkiFbx = "Assets/_Game/TrashBeach/Models/SM_BayJetSki.fbx";
 
+        const string NavBuoyMeshPath = "Assets/_Game/Reef/Meshes/SM_NavBuoy.asset";
+        const string NavBuoyPrefabPath = "Assets/_Game/Reef/Prefabs/P_NavBuoy.prefab";
+
+        const float CanopyClusterRadius = 1.3f;
+        static readonly Vector2 TreeBarkUv = new Vector2(0.69f, 0.06f);
+        static readonly (float spread, float stretch, float clearance)[] CanopyShapes =
+        {
+            (1.0f, 1.0f, 0.95f),
+            (0.8f, 1.35f, 1.25f),
+            (1.2f, 0.85f, 0.75f),
+        };
+
+        static readonly string[] IslandFbxs = { IslandBroadFbx, IslandPeakFbx, IslandRidgeFbx };
+        static readonly string[] IslandCleanMeshPaths =
+        {
+            "Assets/_Game/Reef/Meshes/SM_PelangiIslandBroad_Clean.asset",
+            "Assets/_Game/Reef/Meshes/SM_PelangiIslandPeak_Clean.asset",
+            "Assets/_Game/Reef/Meshes/SM_PelangiIslandRidge_Clean.asset",
+        };
+
         [MenuItem("Reef Rescue/Build Boats, Water & World Backdrop")]
         public static void BuildAll()
         {
@@ -64,12 +84,13 @@ namespace ReefRescue.Editor
 
             var palmLeaningPrefab = BuildTreePrefab("P_BeachPalmLeaning", BeachPalmLeaningFbx, BeachPalmLeaningPrefabPath, mats.pelangiCoastDoubleSided, 2.0f, 0.8f);
             var almondTreePrefab = BuildTreePrefab("P_BeachAlmondTree", BeachAlmondTreeFbx, BeachAlmondTreePrefabPath, mats.pelangiCoast, 0.8f, 0.65f);
+            var navBuoyPrefab = BuildNavBuoyPrefab();
 
             var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             try
             {
                 ApplyWaterSurfaceInScene(waterMesh);
-                BuildWorldBackdropInScene(boats, palmLeaningPrefab, almondTreePrefab, mats);
+                BuildWorldBackdropInScene(boats, palmLeaningPrefab, almondTreePrefab, navBuoyPrefab, mats);
                 EnsurePlayerBoundary();
 
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -516,7 +537,6 @@ namespace ReefRescue.Editor
             var tris = src.triangles;
             var nVerts = verts.Length;
 
-            // Weld UV-seam vertices by quantized position so the entire mountain shell merges into one component
             var posKeyToRoot = new Dictionary<Vector3Int, int>(nVerts);
             var parent = new int[nVerts];
             for (var i = 0; i < nVerts; i++)
@@ -573,38 +593,145 @@ namespace ReefRescue.Editor
             }
 
             var mountainTris = new List<int>(maxTris * 3);
-            var foliageTris = new List<int>(Mathf.Max(0, tris.Length - maxTris * 3));
+            var foliageComps = new List<List<int>>();
+            var compIndexByRoot = new Dictionary<int, int>();
             for (var i = 0; i < tris.Length; i += 3)
             {
-                var a = tris[i];
-                var b = tris[i + 1];
-                var c = tris[i + 2];
-                if (FindRoot(a) == mainRoot)
+                var root = FindRoot(tris[i]);
+                if (root == mainRoot)
                 {
-                    mountainTris.Add(a); mountainTris.Add(b); mountainTris.Add(c);
+                    mountainTris.Add(tris[i]); mountainTris.Add(tris[i + 1]); mountainTris.Add(tris[i + 2]);
+                    continue;
                 }
-                else
+                if (!compIndexByRoot.TryGetValue(root, out var compIndex))
                 {
-                    foliageTris.Add(a); foliageTris.Add(b); foliageTris.Add(c);
+                    compIndex = foliageComps.Count;
+                    compIndexByRoot[root] = compIndex;
+                    foliageComps.Add(new List<int>());
                 }
+                foliageComps[compIndex].Add(tris[i]); foliageComps[compIndex].Add(tris[i + 1]); foliageComps[compIndex].Add(tris[i + 2]);
             }
 
-            if (foliageTris.Count == 0)
+            if (foliageComps.Count == 0)
                 throw new InvalidOperationException($"Expected separate foliage components on {fbxPath}, got 0 foliage tris (components={compTriCounts.Count}).");
+            if (norms == null || norms.Length != nVerts || uvs == null || uvs.Length != nVerts)
+                throw new InvalidOperationException($"Island mesh {fbxPath} needs normals and UVs on every vertex.");
+
+            var vertList = new List<Vector3>(verts);
+            var normList = new List<Vector3>(norms);
+            var uvList = new List<Vector2>(uvs);
+            var foliageTris = new List<int>(tris.Length - maxTris * 3);
+            GrowIslandTreeTrunks(vertList, normList, uvList, mountainTris, foliageComps, foliageTris);
 
             var clean = new Mesh
             {
                 name = System.IO.Path.GetFileNameWithoutExtension(outputMeshPath),
-                indexFormat = nVerts > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16
+                indexFormat = vertList.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16
             };
-            clean.vertices = verts;
-            if (norms != null && norms.Length == nVerts) clean.normals = norms;
-            if (uvs != null && uvs.Length == nVerts) clean.uv = uvs;
+            clean.SetVertices(vertList);
+            clean.SetNormals(normList);
+            clean.SetUVs(0, uvList);
             clean.subMeshCount = 2;
             clean.SetTriangles(mountainTris, 0);
             clean.SetTriangles(foliageTris, 1);
             clean.RecalculateBounds();
             return SaveOrUpdateMeshAsset(clean, outputMeshPath);
+        }
+
+        static void GrowIslandTreeTrunks(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> groundTris, List<List<int>> foliageComps, List<int> foliageTris)
+        {
+            var atlas = new Texture2D(2, 2);
+            atlas.LoadImage(System.IO.File.ReadAllBytes(PelangiAtlasPath));
+
+            var trees = new List<List<int>>();
+            var treeAnchors = new List<Vector3>();
+            for (var c = 0; c < foliageComps.Count; c++)
+            {
+                var comp = foliageComps[c];
+                foliageTris.AddRange(comp);
+                var uvSum = Vector2.zero;
+                var posSum = Vector3.zero;
+                foreach (var v in comp) { uvSum += uvs[v]; posSum += verts[v]; }
+                var tint = atlas.GetPixelBilinear(uvSum.x / comp.Count, uvSum.y / comp.Count);
+                if (tint.g < tint.r * 1.3f || tint.g < tint.b * 1.1f) continue;
+
+                var anchor = posSum / comp.Count;
+                var treeIndex = treeAnchors.FindIndex(a => (a - anchor).sqrMagnitude < CanopyClusterRadius * CanopyClusterRadius);
+                if (treeIndex < 0)
+                {
+                    treeIndex = trees.Count;
+                    trees.Add(new List<int>());
+                    treeAnchors.Add(anchor);
+                }
+                trees[treeIndex].AddRange(comp);
+            }
+            UnityEngine.Object.DestroyImmediate(atlas);
+
+            var bark = new PartMesh(1);
+            foreach (var tree in trees)
+            {
+                var canopyVerts = new HashSet<int>(tree);
+                var center = Vector3.zero;
+                var minY = float.MaxValue;
+                foreach (var v in canopyVerts)
+                {
+                    center += verts[v];
+                    minY = Mathf.Min(minY, verts[v].y);
+                }
+                center /= canopyVerts.Count;
+
+                var ground = IslandGroundHeight(groundTris, verts, center.x, center.z) ?? minY;
+                var shape = CanopyShapes[Mathf.Abs(Mathf.RoundToInt(center.x * 13f + center.z * 7f)) % CanopyShapes.Length];
+                var lift = ground + shape.clearance;
+                foreach (var v in canopyVerts)
+                {
+                    var local = verts[v] - new Vector3(center.x, minY, center.z);
+                    verts[v] = new Vector3(center.x + local.x * shape.spread, lift + local.y * shape.stretch, center.z + local.z * shape.spread);
+                    var n = norms[v];
+                    norms[v] = new Vector3(n.x / shape.spread, n.y / shape.stretch, n.z / shape.spread).normalized;
+                }
+
+                var top = lift + (center.y - minY) * shape.stretch;
+                var girth = Mathf.Sqrt(shape.spread);
+                bark.Lathe(0, new[]
+                {
+                    new Vector2(0.30f * girth, ground - 0.40f),
+                    new Vector2(0.21f * girth, ground + 0.12f),
+                    new Vector2(0.16f * girth, Mathf.Lerp(ground, top, 0.55f)),
+                    new Vector2(0.12f * girth, top),
+                }, 9, new Vector3(center.x, 0f, center.z), Vector3.up, Vector3.right);
+            }
+
+            var barkMesh = bark.ToMesh("IslandTreeBark");
+            var barkVerts = barkMesh.vertices;
+            var barkNorms = barkMesh.normals;
+            var barkTris = barkMesh.triangles;
+            var offset = verts.Count;
+            verts.AddRange(barkVerts);
+            norms.AddRange(barkNorms);
+            for (var i = 0; i < barkVerts.Length; i++) uvs.Add(TreeBarkUv);
+            foreach (var t in barkTris) foliageTris.Add(offset + t);
+            UnityEngine.Object.DestroyImmediate(barkMesh);
+        }
+
+        static float? IslandGroundHeight(List<int> groundTris, List<Vector3> verts, float x, float z)
+        {
+            float? best = null;
+            for (var i = 0; i < groundTris.Count; i += 3)
+            {
+                var a = verts[groundTris[i]];
+                var b = verts[groundTris[i + 1]];
+                var c = verts[groundTris[i + 2]];
+                var d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                if (Mathf.Abs(d) < 1e-8f) continue;
+                var w1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+                var w2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+                var w3 = 1f - w1 - w2;
+                if (w1 < 0f || w2 < 0f || w3 < 0f) continue;
+                var y = w1 * a.y + w2 * b.y + w3 * c.y;
+                if (best == null || y > best) best = y;
+            }
+            return best;
         }
 
         static GameObject SpawnCleanIsland(Mesh cleanMesh, string name, Transform parent, Vector3 pos, float yaw, Vector3 scale, Material mountainMat, Material foliageMat)
@@ -645,7 +772,6 @@ namespace ReefRescue.Editor
                 return SmoothMax(d, bottomPlane, 0.28f);
             }
 
-            // Build subdivided icosahedron (level 3 -> 642 vertices, 1280 tris)
             var t = (1f + Mathf.Sqrt(5f)) * 0.5f;
             var vList = new List<Vector3>
             {
@@ -723,7 +849,6 @@ namespace ReefRescue.Editor
 
         static Mesh BuildBeachWingMesh(string meshName, string assetPath, float xInner, float xOuter, bool sampleWestEdge, Dictionary<float, float> shoreProfileY)
         {
-            // Sample closest beach sand Z->Y along outer edge of SM_BeachSand (X ≈ ±40)
             float SampleShoreY(float z)
             {
                 if (shoreProfileY == null || shoreProfileY.Count == 0) return 0.45f;
@@ -896,14 +1021,13 @@ namespace ReefRescue.Editor
             return go;
         }
 
-        static void BuildWorldBackdropInScene(BoatPrefabs boats, GameObject palmLeaningPrefab, GameObject almondTreePrefab, WorldMaterials mats)
+        static void BuildWorldBackdropInScene(BoatPrefabs boats, GameObject palmLeaningPrefab, GameObject almondTreePrefab, GameObject navBuoyPrefab, WorldMaterials mats)
         {
             var existing = GameObject.Find("WorldBackdrop");
             if (existing) UnityEngine.Object.DestroyImmediate(existing);
 
             var root = new GameObject("WorldBackdrop");
 
-            // 1. Boats & JetSkis sprinkled around Pelangi Bay (origins on waterline y = 0)
             var boatsRoot = new GameObject("Boats");
             boatsRoot.transform.SetParent(root.transform, false);
 
@@ -922,36 +1046,28 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 2 Ferries
             SpawnVessel(boats.ferry, "Ferry_BayCruise", new Vector3(34f, 0f, 58f), -42f, new Vector3(1.5f, 0f, 2.5f), 0.05f);
             SpawnVessel(boats.ferry, "Ferry_OuterChannel", new Vector3(-54f, 0f, 128f), 58f, new Vector3(2.5f, 0f, 3.0f), 0.045f);
-            // 3 Sailboats
             SpawnVessel(boats.sailboat, "Sailboat_WestLagoon", new Vector3(-32f, 0f, 38f), 35f, new Vector3(1.8f, 0f, 2.2f), 0.07f);
             SpawnVessel(boats.sailboat, "Sailboat_CoralGarden", new Vector3(44f, 0f, 118f), -65f, new Vector3(2.2f, 0f, 2.8f), 0.06f);
             SpawnVessel(boats.sailboat, "Sailboat_OuterBay", new Vector3(-28f, 0f, 194f), 112f, new Vector3(2.6f, 0f, 2.4f), 0.055f);
-            // 2 Lagoon Dinghies
             SpawnVessel(boats.dinghy, "Dinghy_WestShallows", new Vector3(-20f, 0f, 18f), 24f, new Vector3(0.8f, 0f, 0.8f), 0.09f);
             SpawnVessel(boats.dinghy, "Dinghy_EastDock", new Vector3(29f, 0f, 29f), -30f, new Vector3(0.9f, 0f, 1.0f), 0.085f);
-            // 3 Harbor Motorboats
             SpawnVessel(boats.motorboat, "FishingBoat_East", new Vector3(27f, 0f, 16f), -18f, new Vector3(1.0f, 0f, 1.4f), 0.07f);
             SpawnVessel(boats.motorboat, "FishingBoat_WestMid", new Vector3(-38f, 0f, 76f), 48f, new Vector3(1.8f, 0f, 2.0f), 0.065f);
             SpawnVessel(boats.motorboat, "FishingBoat_DeepEast", new Vector3(40f, 0f, 168f), -125f, new Vector3(2.0f, 0f, 2.2f), 0.06f);
-            // 2 Speedboats
             SpawnVessel(boats.speedboat, "Speedboat_West", new Vector3(-16f, 0f, 48f), 72f, new Vector3(2.4f, 0f, 1.5f), 0.11f);
             SpawnVessel(boats.speedboat, "Speedboat_East", new Vector3(34f, 0f, 94f), -55f, new Vector3(2.6f, 0f, 2.2f), 0.10f);
-            // 3 JetSkis
             SpawnVessel(boats.jetski, "JetSki_WestShore", new Vector3(-24f, 0f, 14f), 15f, new Vector3(1.8f, 0f, 1.6f), 0.16f);
             SpawnVessel(boats.jetski, "JetSki_EastShore", new Vector3(21f, 0f, 22f), -40f, new Vector3(1.6f, 0f, 1.9f), 0.15f);
             SpawnVessel(boats.jetski, "JetSki_MidBay", new Vector3(-31f, 0f, 62f), 85f, new Vector3(2.5f, 0f, 2.2f), 0.14f);
 
-            // 2. Big Coastal City between beach land and mountains behind the shops
             var townRoot = new GameObject("CoastalTownAndHills");
             townRoot.transform.SetParent(root.transform, false);
 
             AddPart("TownGround", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, -0.5f, -112f), new Vector3(360f, 2f, 152f), mats.grassHill, keepCollider: true);
             AddPart("BoardwalkRoad", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, 0.55f, -43.5f), new Vector3(220f, 0.22f, 7.5f), mats.pastelCream, keepCollider: true);
 
-            // Solid coastal beach sand wings extending past X = ±40 to headlands so player/camera never sees or falls into perimeter void
             var westWingMesh = BuildBeachWingMesh("SM_BeachWing_West", "Assets/_Game/Reef/Meshes/SM_BeachWing_West.asset", -39.5f, -130f, sampleWestEdge: true, SampleBeachSandEdgeProfile(true));
             var eastWingMesh = BuildBeachWingMesh("SM_BeachWing_East", "Assets/_Game/Reef/Meshes/SM_BeachWing_East.asset", 39.5f, 130f, sampleWestEdge: false, SampleBeachSandEdgeProfile(false));
             var sandWingMat = mats.slopeSand ? mats.slopeSand : mats.pastelCream;
@@ -972,7 +1088,6 @@ namespace ReefRescue.Editor
             AddSolidMeshChild("BeachSandWing_West", westWingMesh, sandWingMat, townRoot.transform);
             AddSolidMeshChild("BeachSandWing_East", eastWingMesh, sandWingMat, townRoot.transform);
 
-            // Continuous underwater flank seabed outside X = ±39 along Zones 1-3 so buoys/sides never end in void
             var flankWestMesh = BuildSeabedFlankMesh("SM_SeabedFlank_West", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_West.asset", -64f, -39f);
             var flankEastMesh = BuildSeabedFlankMesh("SM_SeabedFlank_East", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_East.asset", 39f, 64f);
             AddSolidMeshChild("SeabedFlank_West", flankWestMesh, sandWingMat, townRoot.transform);
@@ -980,7 +1095,6 @@ namespace ReefRescue.Editor
 
             const float groundTopY = 0.5f;
 
-            // Row 1: Waterfront Promenade (Z = -51..-55)
             float[] row1X = { -96f, -77f, -58f, -39f, -20f, -1f, 18f, 37f, 57f, 78f, 98f };
             for (var i = 0; i < row1X.Length; i++)
             {
@@ -993,7 +1107,6 @@ namespace ReefRescue.Editor
                 SpawnStaticModel(fbx, $"CityRow1_{i:00}", townRoot.transform, new Vector3(x, groundTopY, z), yaw, new Vector3(s, s, s), mats.pelangiCoast);
             }
 
-            // Row 2: Mid-Town Boulevard (Z = -68..-74)
             float[] row2X = { -98f, -79f, -60f, -42f, -24f, -6f, 12f, 30f, 49f, 68f, 88f, 106f };
             for (var i = 0; i < row2X.Length; i++)
             {
@@ -1004,7 +1117,6 @@ namespace ReefRescue.Editor
                 SpawnStaticModel(fbx, $"CityRow2_{i:00}", townRoot.transform, new Vector3(row2X[i], groundTopY, z), yaw, new Vector3(1.05f, hScale, 1.05f), mats.pelangiCoast);
             }
 
-            // Row 3: Downtown Skyline (Z = -88..-96)
             float[] row3X = { -92f, -73f, -55f, -37f, -19f, -1f, 17f, 35f, 54f, 73f, 92f };
             for (var i = 0; i < row3X.Length; i++)
             {
@@ -1015,7 +1127,6 @@ namespace ReefRescue.Editor
                 SpawnStaticModel(fbx, $"CityRow3_{i:00}", townRoot.transform, new Vector3(row3X[i], groundTopY, z), yaw, new Vector3(1.1f, hScale, 1.1f), mats.pelangiCoast);
             }
 
-            // Row 4: Foothill District against Mountains (Z = -106..-114)
             float[] row4X = { -84f, -64f, -44f, -24f, -4f, 16f, 36f, 56f, 76f, 96f };
             for (var i = 0; i < row4X.Length; i++)
             {
@@ -1025,7 +1136,6 @@ namespace ReefRescue.Editor
                 SpawnStaticModel(fbx, $"CityRow4_{i:00}", townRoot.transform, new Vector3(row4X[i], groundTopY, z), (i % 2 == 0 ? 5f : -5f), new Vector3(1.15f, hScale, 1.15f), mats.pelangiCoast);
             }
 
-            // New Beach Trees along town boardwalk & street pockets
             for (var i = 0; i < 20; i++)
             {
                 var px = -92f + i * 9.7f;
@@ -1039,17 +1149,15 @@ namespace ReefRescue.Editor
                 tree.transform.localScale = new Vector3(s, s, s);
             }
 
-            // 3. Mountain Backdrop: clean organic rock/sand/grass mountain shader + crisp atlas foliage
-            var cleanBroadMesh = BuildCleanIslandMesh(IslandBroadFbx, "Assets/_Game/Reef/Meshes/SM_PelangiIslandBroad_Clean.asset");
-            var cleanPeakMesh = BuildCleanIslandMesh(IslandPeakFbx, "Assets/_Game/Reef/Meshes/SM_PelangiIslandPeak_Clean.asset");
-            var cleanRidgeMesh = BuildCleanIslandMesh(IslandRidgeFbx, "Assets/_Game/Reef/Meshes/SM_PelangiIslandRidge_Clean.asset");
+            var cleanBroadMesh = BuildCleanIslandMesh(IslandFbxs[0], IslandCleanMeshPaths[0]);
+            var cleanPeakMesh = BuildCleanIslandMesh(IslandFbxs[1], IslandCleanMeshPaths[1]);
+            var cleanRidgeMesh = BuildCleanIslandMesh(IslandFbxs[2], IslandCleanMeshPaths[2]);
             Mesh CleanMeshFor(string fbxPath) =>
                 fbxPath == IslandPeakFbx ? cleanPeakMesh : (fbxPath == IslandRidgeFbx ? cleanRidgeMesh : cleanBroadMesh);
 
             var mountainsRoot = new GameObject("MountainBackdrop");
             mountainsRoot.transform.SetParent(root.transform, false);
 
-            // Behind city skyline (Z = -132 .. -176)
             (string fbx, Vector3 pos, float yaw, float sx, float sy, float sz)[] backMountains =
             {
                 (IslandRidgeFbx, new Vector3(-165f, -1.2f, -148f), 14f, 1.7f, 1.8f, 1.6f),
@@ -1068,7 +1176,6 @@ namespace ReefRescue.Editor
                 SpawnCleanIsland(CleanMeshFor(m.fbx), $"BackdropMountain_{i:00}", mountainsRoot.transform, m.pos, m.yaw, new Vector3(m.sx, m.sy, m.sz), mats.mountain, mats.pelangiCoast);
             }
 
-            // West & East Bay Headlands framing all 3 zones (kept safely outside playable X = +-42)
             (string fbx, Vector3 pos, float yaw, float scale)[] headlands =
             {
                 (IslandBroadFbx, new Vector3(-92f,  -0.8f, -10f),  78f, 1.15f),
@@ -1088,12 +1195,10 @@ namespace ReefRescue.Editor
                 SpawnCleanIsland(CleanMeshFor(h.fbx), $"HeadlandMountain_{i:00}", mountainsRoot.transform, h.pos, h.yaw, new Vector3(h.scale, h.scale, h.scale), mats.mountain, mats.pelangiCoast);
             }
 
-            // Distant Horizon Islands beyond Zone 3 (z = 305 .. 365)
             SpawnCleanIsland(cleanBroadMesh, "HorizonIsland_West", mountainsRoot.transform, new Vector3(-86f, -0.6f, 312f), 22f, new Vector3(1.25f, 1.25f, 1.25f), mats.mountain, mats.pelangiCoast);
             SpawnCleanIsland(cleanPeakMesh, "HorizonIsland_Center", mountainsRoot.transform, new Vector3(12f, -0.6f, 355f), -16f, new Vector3(1.45f, 1.45f, 1.45f), mats.mountain, mats.pelangiCoast);
             SpawnCleanIsland(cleanRidgeMesh, "HorizonIsland_East", mountainsRoot.transform, new Vector3(104f, -0.6f, 322f), -28f, new Vector3(1.30f, 1.30f, 1.30f), mats.mountain, mats.pelangiCoast);
 
-            // Stylized Red & White Lighthouse perched on West Horizon Island shoulder
             var lh = new GameObject("CoastalLighthouse");
             lh.transform.SetParent(mountainsRoot.transform, false);
             lh.transform.position = new Vector3(-62f, 11.5f, 304f);
@@ -1103,7 +1208,6 @@ namespace ReefRescue.Editor
             AddPart("LanternGlass", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 10.6f, 0f), new Vector3(2.0f, 0.9f, 2.0f), mats.windowGlass);
             AddPart("LanternCap", PrimitiveType.Sphere, lh.transform, new Vector3(0f, 11.7f, 0f), new Vector3(2.4f, 1.4f, 2.4f), mats.redBuoy);
 
-            // 4. Smooth SDF-sculpted fair-weather cumulus clouds arranged in non-colliding Z lanes
             var cloudMeshA = BuildCumulusCloudMesh("SM_Cloud_A", "Assets/_Game/Reef/Meshes/SM_Cloud_A.asset", new[]
             {
                 (new Vector3(0f, 0.65f, 0f), 1.45f),
@@ -1165,7 +1269,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 5. Perimeter Warning Buoys marking playable 3-zone lagoon boundary (x = +-45, z = 14 .. 266)
             var buoysRoot = new GameObject("PerimeterBuoys");
             buoysRoot.transform.SetParent(root.transform, false);
             var buoyPoints = new List<Vector3>();
@@ -1183,12 +1286,221 @@ namespace ReefRescue.Editor
                 buoy.transform.SetParent(buoysRoot.transform, false);
                 buoy.transform.position = buoyPoints[i];
                 buoy.AddComponent<BoatBob>();
-                AddPart("Base", PrimitiveType.Cylinder, buoy.transform, new Vector3(0f, 0.0f, 0f), new Vector3(0.95f, 0.25f, 0.95f), mats.redBuoy);
-                AddPart("Body", PrimitiveType.Cylinder, buoy.transform, new Vector3(0f, 0.55f, 0f), new Vector3(0.45f, 0.45f, 0.45f), mats.whiteCabin);
-                AddPart("Beacon", PrimitiveType.Sphere, buoy.transform, new Vector3(0f, 1.08f, 0f), new Vector3(0.32f, 0.32f, 0.32f), mats.redBuoy);
+                DressBuoy(buoy.transform, navBuoyPrefab, i);
             }
 
             EditorUtility.SetDirty(root);
+        }
+
+        public static void RebuildIslandTreeMeshes()
+        {
+            for (var i = 0; i < IslandFbxs.Length; i++)
+                BuildCleanIslandMesh(IslandFbxs[i], IslandCleanMeshPaths[i]);
+            AssetDatabase.SaveAssets();
+        }
+
+        public static void RebuildPerimeterBuoys()
+        {
+            var prefab = BuildNavBuoyPrefab();
+            var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            var buoysRoot = GameObject.Find("WorldBackdrop/PerimeterBuoys");
+            if (!buoysRoot) throw new InvalidOperationException("WorldBackdrop/PerimeterBuoys is missing from Main.unity.");
+            for (var i = 0; i < buoysRoot.transform.childCount; i++)
+                DressBuoy(buoysRoot.transform.GetChild(i), prefab, i);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+                throw new InvalidOperationException($"Failed saving {MainScenePath}");
+        }
+
+        static void DressBuoy(Transform buoy, GameObject navBuoyPrefab, int index)
+        {
+            if (buoy.childCount == 1 && PrefabUtility.GetCorrespondingObjectFromSource(buoy.GetChild(0).gameObject) == navBuoyPrefab)
+                return;
+            for (var c = buoy.childCount - 1; c >= 0; c--)
+                UnityEngine.Object.DestroyImmediate(buoy.GetChild(c).gameObject);
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(navBuoyPrefab, buoy);
+            visual.name = "NavBuoy";
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.Euler(0f, index * 37f, 0f);
+        }
+
+        static GameObject BuildNavBuoyPrefab()
+        {
+            var materials = new[]
+            {
+                MakeLitMat("M_World_NavBuoyRed", new Color32(0xFF, 0x4D, 0x4D, 0xFF), 0.45f),
+                MakeLitMat("M_World_NavBuoyWhite", new Color32(0xF4, 0xF0, 0xE6, 0xFF), 0.35f),
+                MakeLitMat("M_World_NavBuoyMetal", new Color32(0x7D, 0x8B, 0x99, 0xFF), 0.5f),
+                MakeLitMat("M_World_NavBuoyLamp", new Color32(0xF6, 0xC9, 0x45, 0xFF), 0.7f),
+                MakeLitMat("M_World_NavBuoyFoam", new Color32(0xBF, 0xF1, 0xEE, 0xFF), 0.1f),
+            };
+            var lamp = materials[3];
+            lamp.EnableKeyword("_EMISSION");
+            lamp.SetColor("_EmissionColor", (Color)new Color32(0xF6, 0xC9, 0x45, 0xFF) * 1.6f);
+            lamp.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            EditorUtility.SetDirty(lamp);
+
+            var mesh = SaveOrUpdateMeshAsset(BuildNavBuoyMesh(), NavBuoyMeshPath);
+
+            var root = new GameObject("P_NavBuoy");
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = root.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = materials;
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            var saved = PrefabUtility.SaveAsPrefabAsset(root, NavBuoyPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+            AssetDatabase.SaveAssets();
+            return saved;
+        }
+
+        static Mesh BuildNavBuoyMesh()
+        {
+            const int red = 0, white = 1, metal = 2, lamp = 3, foam = 4;
+            const int round = 40;
+            var buoy = new PartMesh(5);
+            var axis = Vector3.zero;
+
+            buoy.Lathe(red, new[]
+            {
+                new Vector2(0f, -0.42f), new Vector2(0.30f, -0.42f), new Vector2(0.42f, -0.36f), new Vector2(0.50f, -0.24f),
+                new Vector2(0.55f, -0.10f), new Vector2(0.58f, 0.02f), new Vector2(0.61f, 0.06f),
+            }, round, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(white, new[]
+            {
+                new Vector2(0.61f, 0.06f), new Vector2(0.665f, 0.10f), new Vector2(0.685f, 0.15f), new Vector2(0.665f, 0.20f), new Vector2(0.61f, 0.235f),
+            }, round, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(red, new[]
+            {
+                new Vector2(0.61f, 0.235f), new Vector2(0.55f, 0.26f), new Vector2(0.44f, 0.275f), new Vector2(0f, 0.285f),
+            }, round, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(foam, Ellipse(0.62f, 0f, 0.085f, 0.035f, 16), round, axis, Vector3.up, Vector3.right);
+
+            const float cageBottomY = 0.27f, cageTopY = 1.22f, cageBottomR = 0.36f, cageTopR = 0.15f;
+            float CageRadius(float y) => Mathf.Lerp(cageBottomR, cageTopR, (y - cageBottomY) / (cageTopY - cageBottomY));
+            for (var leg = 0; leg < 4; leg++)
+            {
+                var a = (leg + 0.5f) * Mathf.PI * 0.5f;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                buoy.Tube(red, dir * cageBottomR + Vector3.up * cageBottomY, dir * cageTopR + Vector3.up * cageTopY, 0.035f, 0.028f, 10);
+            }
+            foreach (var ringY in new[] { 0.45f, 1.06f })
+                buoy.Lathe(red, Ellipse(CageRadius(ringY), ringY, 0.022f, 0.022f, 10), 28, axis, Vector3.up, Vector3.right);
+
+            const float bandLow = 0.62f, bandHigh = 0.90f, bandWall = 0.025f;
+            var bandOuterLow = CageRadius(bandLow) + 0.06f;
+            var bandOuterHigh = CageRadius(bandHigh) + 0.06f;
+            buoy.Lathe(white, new[]
+            {
+                new Vector2(bandOuterLow, bandLow), new Vector2(bandOuterHigh, bandHigh),
+                new Vector2(bandOuterHigh - bandWall, bandHigh), new Vector2(bandOuterLow - bandWall, bandLow), new Vector2(bandOuterLow, bandLow),
+            }, round, axis, Vector3.up, Vector3.right);
+
+            buoy.Lathe(red, new[] { new Vector2(0f, 1.20f), new Vector2(0.22f, 1.20f) }, round, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(red, new[] { new Vector2(0.22f, 1.20f), new Vector2(0.22f, 1.25f) }, round, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(red, new[] { new Vector2(0.22f, 1.25f), new Vector2(0f, 1.25f) }, round, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(metal, new[] { new Vector2(0.10f, 1.25f), new Vector2(0.10f, 1.31f), new Vector2(0f, 1.31f) }, 24, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(lamp, new[]
+            {
+                new Vector2(0.085f, 1.31f), new Vector2(0.095f, 1.36f), new Vector2(0.095f, 1.44f), new Vector2(0.085f, 1.49f),
+            }, 24, axis, Vector3.up, Vector3.right);
+            buoy.Lathe(red, new[]
+            {
+                new Vector2(0f, 1.49f), new Vector2(0.11f, 1.49f), new Vector2(0.10f, 1.53f), new Vector2(0.07f, 1.57f), new Vector2(0f, 1.59f),
+            }, 24, axis, Vector3.up, Vector3.right);
+            buoy.Tube(metal, new Vector3(0f, 1.58f, 0f), new Vector3(0f, 1.69f, 0f), 0.018f, 0.018f, 8);
+
+            var topMark = new Vector2[13];
+            for (var k = 0; k < topMark.Length; k++)
+            {
+                var phi = k * Mathf.PI / (topMark.Length - 1);
+                topMark[k] = new Vector2(0.095f * Mathf.Sin(phi), 1.77f - 0.095f * Mathf.Cos(phi));
+            }
+            buoy.Lathe(red, topMark, 24, axis, Vector3.up, Vector3.right);
+
+            return buoy.ToMesh("SM_NavBuoy");
+        }
+
+        static Vector2[] Ellipse(float centerR, float centerY, float radiusR, float radiusY, int steps)
+        {
+            var points = new Vector2[steps + 1];
+            for (var k = 0; k <= steps; k++)
+            {
+                var phi = k * Mathf.PI * 2f / steps;
+                points[k] = new Vector2(centerR + radiusR * Mathf.Sin(phi), centerY - radiusY * Mathf.Cos(phi));
+            }
+            return points;
+        }
+
+        sealed class PartMesh
+        {
+            readonly List<Vector3> verts = new List<Vector3>();
+            readonly List<int>[] tris;
+
+            public PartMesh(int subMeshes)
+            {
+                tris = new List<int>[subMeshes];
+                for (var i = 0; i < subMeshes; i++) tris[i] = new List<int>();
+            }
+
+            public void Lathe(int subMesh, Vector2[] profile, int segments, Vector3 origin, Vector3 up, Vector3 right)
+            {
+                var forward = Vector3.Cross(right, up);
+                var ringStart = new int[profile.Length];
+                for (var i = 0; i < profile.Length; i++)
+                {
+                    ringStart[i] = verts.Count;
+                    if (profile[i].x < 1e-4f)
+                    {
+                        verts.Add(origin + up * profile[i].y);
+                        continue;
+                    }
+                    for (var j = 0; j < segments; j++)
+                    {
+                        var a = j * Mathf.PI * 2f / segments;
+                        verts.Add(origin + up * profile[i].y + (right * Mathf.Cos(a) + forward * Mathf.Sin(a)) * profile[i].x);
+                    }
+                }
+
+                var t = tris[subMesh];
+                for (var i = 0; i < profile.Length - 1; i++)
+                {
+                    var poleLow = profile[i].x < 1e-4f;
+                    var poleHigh = profile[i + 1].x < 1e-4f;
+                    if (poleLow && poleHigh) continue;
+                    for (var j = 0; j < segments; j++)
+                    {
+                        var jn = (j + 1) % segments;
+                        var a = poleLow ? ringStart[i] : ringStart[i] + j;
+                        var b = poleLow ? ringStart[i] : ringStart[i] + jn;
+                        var c = poleHigh ? ringStart[i + 1] : ringStart[i + 1] + j;
+                        var d = poleHigh ? ringStart[i + 1] : ringStart[i + 1] + jn;
+                        if (!poleLow) { t.Add(a); t.Add(c); t.Add(b); }
+                        if (!poleHigh) { t.Add(b); t.Add(c); t.Add(d); }
+                    }
+                }
+            }
+
+            public void Tube(int subMesh, Vector3 from, Vector3 to, float fromRadius, float toRadius, int sides)
+            {
+                var up = (to - from).normalized;
+                var right = Vector3.Cross(up, Mathf.Abs(up.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+                var length = (to - from).magnitude;
+                Lathe(subMesh, new[]
+                {
+                    new Vector2(0f, 0f), new Vector2(fromRadius, 0f), new Vector2(toRadius, length), new Vector2(0f, length),
+                }, sides, from, up, right);
+            }
+
+            public Mesh ToMesh(string name)
+            {
+                var mesh = new Mesh { name = name, indexFormat = verts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                mesh.SetVertices(verts);
+                mesh.subMeshCount = tris.Length;
+                for (var i = 0; i < tris.Length; i++) mesh.SetTriangles(tris[i], i);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                return mesh;
+            }
         }
 
         static void EnsurePlayerBoundary()

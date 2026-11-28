@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b989550958ba4fc489932d39e5826695, type: 3}
+  m_Name: SO_Speedboat
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.SpeedboatSettings
+  rideSeconds: 4.2
+  minRideSeconds: 0.5
+  skipAfterSeconds: 0.5
+  fadeSeconds: 0.22
+  routeControl: {x: 19, y: 0, z: 76}
+  mainlandDock: {x: 16, y: 0, z: 16.5}
+  zone2Anchor: {x: 8, y: 0, z: 136}
+  mainlandDisembark: {x: 12.8, y: 1.08, z: 16.5}
+  zone2Disembark: {x: 5.2, y: -1.05, z: 136}
+  mainlandArrivalYaw: -155
+  zone2ArrivalYaw: -22
+  bobFrequency: 4.5
+  bobHeight: 0.06
+  rollFrequency: 3.1
+  rollDegrees: 3.4
+  pitchFrequency: 4.2
+  pitchDegrees: 1.4
+  noseUpDegrees: -2
+  lockedBuzzVolume: 0.75
+  lockedToastSeconds: 2.8
+  lockedPrompt: '[E] Speedboat locked: heal Zone 1 Lagoon first'
+  toMainlandPrompt: '[E] Ride speedboat to Mainland Dock'
+  toGardenPrompt: '[E] Ride speedboat to Coral Garden'
+  lockedTitle: Speedboat Locked
+  lockedDetail: Clean all trash and plant all coral in Zone 1 Lagoon first!
+  toMainlandCaption: "SPEEDBOAT \xB7 RETURNING TO MAINLAND"
+  toGardenCaption: "SPEEDBOAT \xB7 HEADING TO CORAL GARDEN"
+  skipHint: Press [Space] or Click to Skip
