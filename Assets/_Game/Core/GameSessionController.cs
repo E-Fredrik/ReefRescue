@@ -32,11 +32,14 @@ namespace ReefRescue.Core
         [SerializeField] private TrappedIvan trappedIvan;
         [SerializeField] private GameMenus menus;
         [SerializeField] private MainMenuHeroCamera heroCamera;
+        [SerializeField] private float surfaceAutosaveCooldownSeconds = 30f;
 
         string activeSlotId;
         bool hasEnteredPlay;
+        float lastSurfaceAutosaveTime = float.NegativeInfinity;
 
         public string ActiveSlotId => activeSlotId;
+        public static bool CanStartNewGame => SaveSlotRules.CanCreateSlot(GameSaveSystem.ListSlots().Count);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -53,6 +56,7 @@ namespace ReefRescue.Core
             GameEvents.TrashSorted += OnAutoSaveEvent;
             GameEvents.ZoneHealed += OnZoneAutoSave;
             if (shop) shop.Upgraded += OnShopAutoSave;
+            if (swim) swim.UnderwaterChanged += OnUnderwaterChanged;
         }
 
         void OnDisable()
@@ -60,6 +64,7 @@ namespace ReefRescue.Core
             GameEvents.TrashSorted -= OnAutoSaveEvent;
             GameEvents.ZoneHealed -= OnZoneAutoSave;
             if (shop) shop.Upgraded -= OnShopAutoSave;
+            if (swim) swim.UnderwaterChanged -= OnUnderwaterChanged;
         }
 
         void Start()
@@ -93,6 +98,15 @@ namespace ReefRescue.Core
         void OnZoneAutoSave(ZoneId z) => SaveCurrent();
         void OnShopAutoSave(UpgradeKind k) => SaveCurrent();
 
+        void OnUnderwaterChanged(bool underwater)
+        {
+            if (underwater || !hasEnteredPlay || string.IsNullOrEmpty(activeSlotId)) return;
+            if (CutsceneState.IsActive || (swim && swim.IsLocked)) return;
+            if (!SaveSlotRules.ShouldAutosaveOnSurface(Time.unscaledTime, lastSurfaceAutosaveTime, surfaceAutosaveCooldownSeconds)) return;
+            lastSurfaceAutosaveTime = Time.unscaledTime;
+            SaveCurrent();
+        }
+
         public void ContinueLatest()
         {
             var latest = GameSaveSystem.GetLatest();
@@ -104,14 +118,16 @@ namespace ReefRescue.Core
             LoadSlot(latest.slotId);
         }
 
-        public void StartNewGame(string slotName = null)
+        public bool StartNewGame(string slotName = null)
         {
+            if (!CanStartNewGame) return false;
+
             if (hasEnteredPlay)
             {
                 PendingSlotId = null;
                 PendingStartNewGame = true;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-                return;
+                return true;
             }
 
             var created = GameSaveSystem.CreateSlot(string.IsNullOrWhiteSpace(slotName) ? GameSaveSystem.NextDefaultSlotName() : slotName);
@@ -119,6 +135,7 @@ namespace ReefRescue.Core
             hasEnteredPlay = true;
             if (menus) menus.StartNewGameFromMainMenu();
             if (heroCamera) heroCamera.TransitionToPlayer();
+            return true;
         }
 
         public void LoadSlot(string slotId)
@@ -143,7 +160,10 @@ namespace ReefRescue.Core
         public bool SaveCurrent()
         {
             if (string.IsNullOrEmpty(activeSlotId))
+            {
+                if (!CanStartNewGame) return false;
                 activeSlotId = GameSaveSystem.CreateSlot(GameSaveSystem.NextDefaultSlotName()).slotId;
+            }
 
             var tools = swim ? swim.GetComponent<DiverTools>() : null;
             var armor = swim ? swim.GetComponent<ReefRescue.Creatures.Armor>() : null;

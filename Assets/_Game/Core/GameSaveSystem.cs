@@ -104,9 +104,9 @@ namespace ReefRescue.Core
                     if (slot != null && !string.IsNullOrWhiteSpace(slot.slotId))
                         list.Add(slot);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Skip malformed file without crashing save drawer
+                    Debug.LogWarning($"[GameSaveSystem] Skipped unreadable save {file}: {ex.Message}");
                 }
             }
             list.Sort((a, b) => string.Compare(b.lastPlayedUtc, a.lastPlayedUtc, StringComparison.Ordinal));
@@ -130,8 +130,7 @@ namespace ReefRescue.Core
 
         public static string NextDefaultSlotName(string directory = null)
         {
-            var existing = ListSlots(directory);
-            return $"Dive {existing.Count + 1}";
+            return SaveSlotRules.NextSlotName(ListSlots(directory).Select(slot => slot.slotName));
         }
 
         static string ResolveDirectory(string directory) => string.IsNullOrEmpty(directory) ? DefaultDirectory : directory;
