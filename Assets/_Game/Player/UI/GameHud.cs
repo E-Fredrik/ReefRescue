@@ -24,6 +24,7 @@ namespace ReefRescue.Player
         VisualElement healthFill;
         VisualElement healthIcon;
         VisualElement staminaFill;
+        VisualElement cleanSeaFill;
         VisualElement ratingFill;
         VisualElement lowOxygen;
         VisualElement drownOverlay;
@@ -48,6 +49,8 @@ namespace ReefRescue.Player
         Label oxygenValue;
         Label healthValue;
         Label staminaValue;
+        Label cleanSeaZone;
+        Label cleanSeaValue;
         Label money;
         Label bag;
         Label ratingValue;
@@ -86,6 +89,7 @@ namespace ReefRescue.Player
         ZoneHealth gardenZone;
         ZoneHealth dropOffZone;
         float checklistTimer;
+        readonly float[] zoneCleanliness = new float[3];
 
         public static string FormatChecklistText(string label, int current, int total, out bool complete)
         {
@@ -104,6 +108,9 @@ namespace ReefRescue.Player
             healthFill = root.Q("health-fill");
             healthIcon = root.Q("health-icon");
             staminaFill = root.Q("stamina-fill");
+            cleanSeaFill = root.Q("clean-sea-fill");
+            cleanSeaZone = root.Q<Label>("clean-sea-zone");
+            cleanSeaValue = root.Q<Label>("clean-sea-value");
             ratingFill = root.Q("rating-fill");
             lowOxygen = root.Q("low-oxygen");
             drownOverlay = root.Q("drown-overlay");
@@ -167,6 +174,7 @@ namespace ReefRescue.Player
             GameEvents.PromptChanged += ShowPrompt;
             GameEvents.BeachRatingChanged += ShowBeachRating;
             GameEvents.ObjectiveChanged += ShowObjective;
+            GameEvents.ZoneHealthChanged += OnZoneHealthChanged;
             if (health) health.Damaged += ShowDamage;
 
             if (health)
@@ -191,6 +199,7 @@ namespace ReefRescue.Player
             GameEvents.PromptChanged -= ShowPrompt;
             GameEvents.BeachRatingChanged -= ShowBeachRating;
             GameEvents.ObjectiveChanged -= ShowObjective;
+            GameEvents.ZoneHealthChanged -= OnZoneHealthChanged;
             if (health) health.Damaged -= ShowDamage;
             if (swim) swim.WaterSplashed -= OnWaterSplashed;
             if (armor)
@@ -330,23 +339,39 @@ namespace ReefRescue.Player
             if (checklistTimer <= 0f)
             {
                 checklistTimer = 0.25f;
+                FindZones();
                 RefreshObjectiveChecklist();
+                RefreshCleanSea();
             }
+        }
+
+        void FindZones()
+        {
+            if (lagoonZone || gardenZone || dropOffZone) return;
+            foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+            {
+                if (zh.Zone == ZoneId.Lagoon) lagoonZone = zh;
+                else if (zh.Zone == ZoneId.CoralGarden) gardenZone = zh;
+                else if (zh.Zone == ZoneId.DropOff) dropOffZone = zh;
+                zoneCleanliness[(int)zh.Zone] = zh.Value;
+            }
+        }
+
+        void OnZoneHealthChanged(ZoneId zone, float value) => zoneCleanliness[(int)zone] = value;
+
+        void RefreshCleanSea()
+        {
+            if (cleanSeaFill == null) return;
+            var zone = ZoneAt(swim ? swim.transform.position.z : 0f);
+            var value = zoneCleanliness[(int)zone];
+            cleanSeaZone.text = ZoneTitle(zone);
+            cleanSeaValue.text = CleanlinessText(value);
+            SetFill(cleanSeaFill, value);
         }
 
         void RefreshObjectiveChecklist()
         {
             if (objectiveChecklist == null) return;
-            if (!lagoonZone && !gardenZone && !dropOffZone)
-            {
-                foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
-                {
-                    if (zh.Zone == ZoneId.Lagoon) lagoonZone = zh;
-                    else if (zh.Zone == ZoneId.CoralGarden) gardenZone = zh;
-                    else if (zh.Zone == ZoneId.DropOff) dropOffZone = zh;
-                }
-            }
-
             var activeZone = PickChecklistZone();
             if (!activeZone || activeZone.Value >= 0.999f)
             {
@@ -357,12 +382,7 @@ namespace ReefRescue.Player
             objectiveChecklist.RemoveFromClassList("hidden");
             if (checklistZone != null)
             {
-                checklistZone.text = activeZone.Zone switch
-                {
-                    ZoneId.Lagoon => "ZONE 1 · LAGOON",
-                    ZoneId.CoralGarden => "ZONE 2 · CORAL GARDEN",
-                    _ => "ZONE 3 · DEEP DROP-OFF"
-                };
+                checklistZone.text = ZoneTitle(activeZone.Zone);
             }
 
             if (checklistTrashText != null && checklistTrashBox != null && checklistTrashRow != null)
@@ -384,9 +404,9 @@ namespace ReefRescue.Player
 
         ZoneHealth PickChecklistZone()
         {
-            var pz = swim ? swim.transform.position.z : 0f;
-            if (pz >= 192f && dropOffZone && dropOffZone.Value < 0.999f) return dropOffZone;
-            if (pz > 108f && pz < 192f && gardenZone && gardenZone.Value < 0.999f) return gardenZone;
+            var here = ZoneAt(swim ? swim.transform.position.z : 0f);
+            if (here == ZoneId.DropOff && dropOffZone && dropOffZone.Value < 0.999f) return dropOffZone;
+            if (here == ZoneId.CoralGarden && gardenZone && gardenZone.Value < 0.999f) return gardenZone;
             if (lagoonZone && lagoonZone.Value < 0.999f) return lagoonZone;
             if (gardenZone && gardenZone.Value < 0.999f) return gardenZone;
             if (dropOffZone && dropOffZone.Value < 0.999f) return dropOffZone;
@@ -514,6 +534,22 @@ namespace ReefRescue.Player
             if (lowHealth) return ("Low health", "Stay clear of stings and spikes");
             return ("Low oxygen", "Swim to the surface");
         }
+
+        public static ZoneId ZoneAt(float z)
+        {
+            if (z >= 192f) return ZoneId.DropOff;
+            if (z > 108f) return ZoneId.CoralGarden;
+            return ZoneId.Lagoon;
+        }
+
+        public static string ZoneTitle(ZoneId zone) => zone switch
+        {
+            ZoneId.Lagoon => "ZONE 1 · LAGOON",
+            ZoneId.CoralGarden => "ZONE 2 · CORAL GARDEN",
+            _ => "ZONE 3 · DEEP DROP-OFF"
+        };
+
+        public static string CleanlinessText(float normalized) => $"{Mathf.RoundToInt(FillPercent(normalized))}% clean";
 
         public static float FillPercent(float normalized) => Mathf.Clamp01(normalized) * 100f;
 

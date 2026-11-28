@@ -35,6 +35,15 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
+            <ui:VisualElement name="clean-sea" class="panel hud-card clean-sea" picking-mode="Ignore">
+                <ui:VisualElement class="vital-head" picking-mode="Ignore">
+                    <ui:Label name="clean-sea-zone" text="ZONE 1 · LAGOON" class="vital-label clean-sea-zone" picking-mode="Ignore" />
+                    <ui:Label name="clean-sea-value" text="0% clean" class="display vital-value clean-sea-value" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="meter-track" picking-mode="Ignore">
+                    <ui:VisualElement name="clean-sea-fill" class="meter-fill clean-sea-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:VisualElement name="objective" class="panel hud-card objective" picking-mode="Ignore">
                 <rr:HudIcon shape="Flag" class="hud-icon objective-icon" />
                 <ui:VisualElement class="objective-body" picking-mode="Ignore">
