@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Creatures;
@@ -949,6 +950,251 @@ namespace ReefRescue.Tests
             var person = NewTownsperson("Test Removed Person");
             Object.DestroyImmediate(person.gameObject);
             Assert.IsNull(Townsperson.Find("Test Removed Person"));
+        }
+
+        [Test]
+        public void LeaveThresholdsSpreadAcrossTheThinningRange()
+        {
+            Assert.AreEqual(0.15f, BloomThinning.LeaveThreshold(0f, 0.15f, 1.15f), Tolerance);
+            Assert.AreEqual(0.65f, BloomThinning.LeaveThreshold(0.5f, 0.15f, 1.15f), Tolerance);
+            Assert.AreEqual(1.15f, BloomThinning.LeaveThreshold(1f, 0.15f, 1.15f), Tolerance);
+            Assert.AreEqual(1.15f, BloomThinning.LeaveThreshold(3f, 0.15f, 1.15f), Tolerance);
+        }
+
+        [Test]
+        public void JellyfishStayOnlyWhileTheZoneIsBelowTheirThreshold()
+        {
+            Assert.IsTrue(BloomThinning.StaysAt(0.4f, 0.5f));
+            Assert.IsFalse(BloomThinning.StaysAt(0.5f, 0.5f));
+            Assert.IsFalse(BloomThinning.StaysAt(0.9f, 0.5f));
+        }
+
+        [Test]
+        public void SomeJellyfishRemainEvenWhenTheZoneIsHealed()
+        {
+            Assert.AreEqual(1f, BloomThinning.RemainingFraction(0f, 0.15f, 1.15f), Tolerance);
+            Assert.AreEqual(1f, BloomThinning.RemainingFraction(0.15f, 0.15f, 1.15f), Tolerance);
+            Assert.AreEqual(0.5f, BloomThinning.RemainingFraction(0.65f, 0.15f, 1.15f), Tolerance);
+            Assert.AreEqual(0.15f, BloomThinning.RemainingFraction(1f, 0.15f, 1.15f), Tolerance);
+        }
+
+        [Test]
+        public void LeaveOrderIsStableAndBetweenZeroAndOne()
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                var position = new Vector3(i * 1.7f, -3f + i * 0.3f, 40f + i * 2.9f);
+                float order = BloomThinning.LeaveOrderFrom(position);
+                Assert.GreaterOrEqual(order, 0f);
+                Assert.Less(order, 1f);
+                Assert.AreEqual(order, BloomThinning.LeaveOrderFrom(position), 0f);
+            }
+        }
+
+        static JellyfishThinning NewThinningJellyfish(CreatureStats stats, ZoneId zone, float leaveOrder, out Renderer body)
+        {
+            var jelly = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            body = jelly.GetComponent<Renderer>();
+            var thinning = jelly.AddComponent<JellyfishThinning>();
+            thinning.SetLeaveOrder(leaveOrder);
+            thinning.Init(stats, true, zone);
+            return thinning;
+        }
+
+        [Test]
+        public void JellyfishFadeAwayAsTheirZoneHeals()
+        {
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var thinning = NewThinningJellyfish(stats, ZoneId.Lagoon, 0.5f, out var body);
+            try
+            {
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 0.4f);
+                Assert.IsTrue(thinning.IsPresent);
+
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 0.7f);
+                Assert.IsFalse(thinning.IsPresent);
+                thinning.Tick(stats.JellyfishFadeSeconds * 0.5f);
+                Assert.IsTrue(body.enabled, "Still fading");
+                Assert.Less(thinning.transform.localScale.x, 1f);
+                thinning.Tick(stats.JellyfishFadeSeconds);
+                Assert.IsFalse(thinning.IsVisible);
+                Assert.IsFalse(body.enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(thinning.gameObject);
+                Object.DestroyImmediate(stats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void JellyfishComeBackWhenTheZoneGetsDirtyAgain()
+        {
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var thinning = NewThinningJellyfish(stats, ZoneId.Lagoon, 0.5f, out var body);
+            try
+            {
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 0.9f);
+                thinning.Tick(stats.JellyfishFadeSeconds * 2f);
+                Assert.IsFalse(body.enabled);
+
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 0.3f);
+                Assert.IsTrue(thinning.IsPresent);
+                Assert.IsTrue(body.enabled);
+                thinning.Tick(stats.JellyfishFadeSeconds * 2f);
+                Assert.AreEqual(1f, thinning.Visibility, Tolerance);
+                Assert.AreEqual(1f, thinning.transform.localScale.x, Tolerance);
+            }
+            finally
+            {
+                Object.DestroyImmediate(thinning.gameObject);
+                Object.DestroyImmediate(stats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void JellyfishIgnoreOtherZonesHealing()
+        {
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var thinning = NewThinningJellyfish(stats, ZoneId.Lagoon, 0.1f, out _);
+            try
+            {
+                GameEvents.RaiseZoneHealthChanged(ZoneId.CoralGarden, 1f);
+                Assert.IsTrue(thinning.IsPresent);
+            }
+            finally
+            {
+                Object.DestroyImmediate(thinning.gameObject);
+                Object.DestroyImmediate(stats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void AHealedZoneKeepsAFewJellyfish()
+        {
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var bloom = new JellyfishThinning[20];
+            try
+            {
+                for (int i = 0; i < bloom.Length; i++)
+                {
+                    bloom[i] = NewThinningJellyfish(stats, ZoneId.Lagoon, (i + 0.5f) / bloom.Length, out _);
+                }
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 0.1f);
+                Assert.AreEqual(20, bloom.Count(j => j.IsPresent));
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 0.65f);
+                Assert.AreEqual(10, bloom.Count(j => j.IsPresent));
+                GameEvents.RaiseZoneHealthChanged(ZoneId.Lagoon, 1f);
+                Assert.AreEqual(3, bloom.Count(j => j.IsPresent));
+            }
+            finally
+            {
+                foreach (var jelly in bloom)
+                {
+                    if (jelly != null)
+                    {
+                        Object.DestroyImmediate(jelly.gameObject);
+                    }
+                }
+                Object.DestroyImmediate(stats);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void DangerVisionOnlyAnnouncesRealChanges()
+        {
+            DangerVision.Reset();
+            var changes = new System.Collections.Generic.List<bool>();
+            DangerVision.Changed += changes.Add;
+            try
+            {
+                DangerVision.Set(true);
+                DangerVision.Set(true);
+                DangerVision.Set(false);
+                CollectionAssert.AreEqual(new[] { true, false }, changes);
+            }
+            finally
+            {
+                DangerVision.Reset();
+            }
+        }
+
+        [Test]
+        public void GogglesSwitchDangerVisionOnAndOff()
+        {
+            DangerVision.Reset();
+            var go = new GameObject("Goggles");
+            var goggles = go.AddComponent<DangerGoggles>();
+            try
+            {
+                goggles.Equip();
+                Assert.IsTrue(goggles.IsEquipped);
+                Assert.IsTrue(DangerVision.IsOn);
+                goggles.Unequip();
+                Assert.IsFalse(DangerVision.IsOn);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                DangerVision.Reset();
+            }
+        }
+
+        [Test]
+        public void OutlineMaterialIsAddedOnlyWhileGogglesAreOn()
+        {
+            DangerVision.Reset();
+            var creature = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var body = creature.GetComponent<Renderer>();
+            var bodyMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var outlineMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            body.sharedMaterial = bodyMaterial;
+            var outline = creature.AddComponent<DangerOutline>();
+            try
+            {
+                outline.Init(outlineMaterial);
+                Assert.AreEqual(1, body.sharedMaterials.Length);
+
+                DangerVision.Set(true);
+                Assert.IsTrue(outline.IsShown);
+                CollectionAssert.AreEqual(new[] { bodyMaterial, outlineMaterial }, body.sharedMaterials);
+
+                DangerVision.Set(false);
+                CollectionAssert.AreEqual(new[] { bodyMaterial }, body.sharedMaterials);
+            }
+            finally
+            {
+                Object.DestroyImmediate(creature);
+                Object.DestroyImmediate(bodyMaterial);
+                Object.DestroyImmediate(outlineMaterial);
+                DangerVision.Reset();
+            }
+        }
+
+        [Test]
+        public void OutlineShowsStraightAwayIfGogglesAreAlreadyOn()
+        {
+            DangerVision.Reset();
+            DangerVision.Set(true);
+            var creature = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var outlineMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            var outline = creature.AddComponent<DangerOutline>();
+            try
+            {
+                outline.Init(outlineMaterial);
+                Assert.IsTrue(outline.IsShown);
+                Assert.AreEqual(2, creature.GetComponent<Renderer>().sharedMaterials.Length);
+            }
+            finally
+            {
+                Object.DestroyImmediate(creature);
+                Object.DestroyImmediate(outlineMaterial);
+                DangerVision.Reset();
+            }
         }
     }
 }
