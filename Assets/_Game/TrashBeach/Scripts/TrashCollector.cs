@@ -22,8 +22,10 @@ namespace ReefRescue.TrashBeach
 
         InputAction interact;
         Transform eye;
+        SwimController swim;
         TrashItem target;
         TrashStation station;
+        LifeguardChair chair;
         string prompt = string.Empty;
 
         public Bag Bag { get; private set; }
@@ -32,6 +34,7 @@ namespace ReefRescue.TrashBeach
         void Awake()
         {
             Bag = new Bag(settings.StartCapacity);
+            swim = GetComponent<SwimController>();
             interact = actions.FindActionMap("Player", true).FindAction("Interact", true);
         }
 
@@ -45,6 +48,7 @@ namespace ReefRescue.TrashBeach
         {
             SetTarget(null);
             station = null;
+            chair = null;
             SetPrompt(string.Empty);
         }
 
@@ -53,11 +57,13 @@ namespace ReefRescue.TrashBeach
             var looking = eye && interact.enabled && !PanelBusy;
             SetTarget(looking ? FindTarget() : null);
             station = looking && !target ? FindStation() : null;
-            SetPrompt(target ? PromptFor(target) : StationPrompt(station));
+            chair = looking && !target && !station ? FindChair() : null;
+            SetPrompt(target ? PromptFor(target) : station ? StationPrompt(station) : chair ? chair.SitPrompt : string.Empty);
             if (!interact.WasPressedThisFrame()) return;
             if (target) TryCollect(target);
             else if (station && station.Kind == StationKind.Shop && shopPanel) shopPanel.Open();
             else if (station && Bag.Count > 0 && stationPanel) stationPanel.Open(station.Kind, this);
+            else if (chair) chair.TrySit(swim, eye);
         }
 
         public void SetCapacity(int capacity)
@@ -118,7 +124,9 @@ namespace ReefRescue.TrashBeach
             return best;
         }
 
-        bool PanelBusy => (stationPanel && (stationPanel.IsOpen || stationPanel.JustClosed)) || (shopPanel && (shopPanel.IsOpen || shopPanel.JustClosed));
+        bool PanelBusy => (stationPanel && (stationPanel.IsOpen || stationPanel.JustClosed))
+            || (shopPanel && (shopPanel.IsOpen || shopPanel.JustClosed))
+            || LifeguardChair.AnyOccupied;
 
         string StationPrompt(TrashStation near)
         {
@@ -137,6 +145,22 @@ namespace ReefRescue.TrashBeach
                 var point = candidate.ClosestPoint(eye.position);
                 var distance = Vector3.Distance(eye.position, point);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, sorting.StationReach, sorting.StationAimDegrees)) continue;
+                best = candidate;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        LifeguardChair FindChair()
+        {
+            LifeguardChair best = null;
+            var bestDistance = float.MaxValue;
+            foreach (var candidate in LifeguardChair.Active)
+            {
+                if (!candidate || candidate.IsOccupied) continue;
+                var point = candidate.SeatWorldPosition;
+                var distance = Vector3.Distance(eye.position, point);
+                if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, candidate.Reach, candidate.AimDegrees)) continue;
                 best = candidate;
                 bestDistance = distance;
             }
