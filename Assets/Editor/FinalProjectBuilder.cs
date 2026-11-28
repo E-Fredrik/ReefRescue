@@ -262,7 +262,7 @@ namespace ReefRescue.Editor
                 if (!wb) wb = root.AddComponent<WorldBoundary>();
                 var soWb = new SerializedObject(wb);
                 soWb.FindProperty("boundsCenter").vector3Value = new Vector3(0f, -8f, 114f);
-                soWb.FindProperty("boundsSize").vector3Value = new Vector3(92f, 80f, 308f);
+                soWb.FindProperty("boundsSize").vector3Value = new Vector3(84f, 80f, 304f);
                 soWb.ApplyModifiedPropertiesWithoutUndo();
 
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
@@ -275,11 +275,184 @@ namespace ReefRescue.Editor
 
         static void UpgradeRecyclingStationPrefab()
         {
+            const string matDir = "Assets/_Game/TrashBeach/Materials";
+            var cabinetMat = EnsureLitColorMaterial($"{matDir}/M_RecycleCabinetBody.mat", "M_RecycleCabinetBody", new Color(0.086f, 0.235f, 0.302f, 1f), 0.22f);
+            var trimMat = EnsureLitColorMaterial($"{matDir}/M_RecycleCabinetTrim.mat", "M_RecycleCabinetTrim", new Color(0.239f, 0.357f, 0.412f, 1f), 0.25f);
+            var plinthMat = EnsureLitColorMaterial($"{matDir}/M_RecyclePlinth.mat", "M_RecyclePlinth", new Color(0.431f, 0.471f, 0.486f, 1f), 0.12f);
+            var slotDarkMat = EnsureLitColorMaterial($"{matDir}/M_RecycleSlotDark.mat", "M_RecycleSlotDark", new Color(0.043f, 0.090f, 0.118f, 1f), 0.05f);
+
+            var titleFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Game/Core/Fonts/Fredoka-SemiBold SDF.asset");
+            var labelFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Game/Core/Fonts/Nunito-Bold SDF.asset") ?? titleFont;
+
+            var sections = new[]
+            {
+                (bin: BinType.Plastic,   name: "Bin_Plastic",   label: "PLASTIC",   keyNum: "1", x: -1.41f, color: new Color(1.00f, 0.824f, 0.247f, 1f), matPath: $"{matDir}/M_RecyclePlastic.mat",   iconPath: $"{matDir}/M_BinIcon_Plastic.mat"),
+                (bin: BinType.Metal,     name: "Bin_Metal",     label: "METAL",     keyNum: "2", x: -0.47f, color: new Color(0.239f, 0.545f, 1.00f, 1f), matPath: $"{matDir}/M_RecycleMetal.mat",     iconPath: $"{matDir}/M_BinIcon_Metal.mat"),
+                (bin: BinType.Glass,     name: "Bin_Glass",     label: "GLASS",     keyNum: "3", x:  0.47f, color: new Color(0.235f, 0.769f, 0.486f, 1f), matPath: $"{matDir}/M_RecycleGlass.mat",     iconPath: $"{matDir}/M_BinIcon_Glass.mat"),
+                (bin: BinType.Hazardous, name: "Bin_Hazardous", label: "HAZARDOUS", keyNum: "4", x:  1.41f, color: new Color(1.00f, 0.302f, 0.302f, 1f), matPath: $"{matDir}/M_RecycleHazardous.mat", iconPath: $"{matDir}/M_BinIcon_Hazardous.mat"),
+            };
+
             var root = PrefabUtility.LoadPrefabContents(RecyclingStationPath);
             try
             {
-                if (!root.GetComponent<BinLidAnimator>())
-                    root.AddComponent<BinLidAnimator>();
+                // Destroy legacy spread-out bins or prior builds
+                for (var i = root.transform.childCount - 1; i >= 0; i--)
+                    UnityEngine.Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
+
+                var station = root.GetComponent<TrashStation>();
+                if (!station) station = root.AddComponent<TrashStation>();
+                var soStation = new SerializedObject(station);
+                soStation.FindProperty("kind").enumValueIndex = (int)StationKind.Recycling;
+                soStation.ApplyModifiedPropertiesWithoutUndo();
+
+                var trig = root.GetComponent<BoxCollider>();
+                if (!trig) trig = root.AddComponent<BoxCollider>();
+                trig.isTrigger = true;
+                trig.center = new Vector3(0f, 1.05f, 0f);
+                trig.size = new Vector3(4.6f, 2.2f, 2.9f);
+
+                var lidAnim = root.GetComponent<BinLidAnimator>();
+                if (!lidAnim) lidAnim = root.AddComponent<BinLidAnimator>();
+
+                GameObject AddVisualBox(string objName, Transform parent, Vector3 localPos, Vector3 localScale, Material mat)
+                {
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = objName;
+                    go.transform.SetParent(parent, false);
+                    go.transform.localPosition = localPos;
+                    go.transform.localScale = localScale;
+                    UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+                    var mr = go.GetComponent<MeshRenderer>();
+                    if (mr && mat) mr.sharedMaterial = mat;
+                    return go;
+                }
+
+                void AddTmpText(string objName, Transform parent, string text, Vector3 localPos, float yaw, Vector2 sizeDelta, float fontSize, Color color, TMPro.TMP_FontAsset font)
+                {
+                    var go = new GameObject(objName);
+                    go.transform.SetParent(parent, false);
+                    var tmp = go.AddComponent<TMPro.TextMeshPro>();
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.localPosition = localPos;
+                    rt.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    rt.sizeDelta = sizeDelta;
+                    tmp.text = text;
+                    tmp.font = font;
+                    tmp.fontSize = fontSize;
+                    tmp.color = color;
+                    tmp.alignment = TMPro.TextAlignmentOptions.Center;
+                    tmp.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                    var mr = go.GetComponent<MeshRenderer>();
+                    if (mr)
+                    {
+                        mr.shadowCastingMode = ShadowCastingMode.Off;
+                        mr.receiveShadows = false;
+                    }
+                }
+
+                void AddQuadIcon(string objName, Transform parent, Vector3 localPos, float yaw, Vector3 scale, Material mat)
+                {
+                    if (!mat) return;
+                    var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    q.name = objName;
+                    q.transform.SetParent(parent, false);
+                    q.transform.localPosition = localPos;
+                    q.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    q.transform.localScale = scale;
+                    UnityEngine.Object.DestroyImmediate(q.GetComponent<Collider>());
+                    var mr = q.GetComponent<MeshRenderer>();
+                    if (mr)
+                    {
+                        mr.sharedMaterial = mat;
+                        mr.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+                }
+
+                // 1. Unified single recycling cabinet housing
+                var cabinet = new GameObject("UnifiedBinCabinet");
+                cabinet.transform.SetParent(root.transform, false);
+                var solidCol = cabinet.AddComponent<BoxCollider>();
+                solidCol.isTrigger = false;
+                solidCol.center = new Vector3(0f, 0.72f, 0f);
+                solidCol.size = new Vector3(3.94f, 1.44f, 1.16f);
+
+                // Plinth base (sinks 0.25m below ground to avoid any slope gap)
+                AddVisualBox("BasePlinth", cabinet.transform, new Vector3(0f, -0.075f, 0f), new Vector3(3.96f, 0.35f, 1.14f), plinthMat);
+                // Continuous main bin body
+                AddVisualBox("BodyEnclosure", cabinet.transform, new Vector3(0f, 0.62f, 0f), new Vector3(3.84f, 1.06f, 1.04f), cabinetMat);
+                // Side bumpers & divider ribs between the 4 sections
+                AddVisualBox("SideWall_Left", cabinet.transform, new Vector3(-1.90f, 0.66f, 0f), new Vector3(0.08f, 1.14f, 1.08f), trimMat);
+                AddVisualBox("SideWall_Right", cabinet.transform, new Vector3(1.90f, 0.66f, 0f), new Vector3(0.08f, 1.14f, 1.08f), trimMat);
+                AddVisualBox("Divider_1", cabinet.transform, new Vector3(-0.94f, 0.66f, 0f), new Vector3(0.06f, 1.12f, 1.08f), trimMat);
+                AddVisualBox("Divider_2", cabinet.transform, new Vector3(0.0f, 0.66f, 0f), new Vector3(0.06f, 1.12f, 1.08f), trimMat);
+                AddVisualBox("Divider_3", cabinet.transform, new Vector3(0.94f, 0.66f, 0f), new Vector3(0.06f, 1.12f, 1.08f), trimMat);
+                // Back support posts + unified top signage backing + protective canopy trim
+                AddVisualBox("HeaderPost_Left", cabinet.transform, new Vector3(-1.86f, 1.44f, -0.24f), new Vector3(0.10f, 1.72f, 0.10f), trimMat);
+                AddVisualBox("HeaderPost_Right", cabinet.transform, new Vector3(1.86f, 1.44f, -0.24f), new Vector3(0.10f, 1.72f, 0.10f), trimMat);
+                AddVisualBox("SignBoardBacking", cabinet.transform, new Vector3(0f, 1.74f, -0.24f), new Vector3(3.82f, 0.96f, 0.08f), cabinetMat);
+                AddVisualBox("HeaderCap", cabinet.transform, new Vector3(0f, 2.26f, -0.20f), new Vector3(3.98f, 0.10f, 0.34f), trimMat);
+                AddVisualBox("SignTitleBar", cabinet.transform, new Vector3(0f, 2.02f, -0.24f), new Vector3(3.74f, 0.28f, 0.10f), trimMat);
+
+                AddTmpText("MainTitle_Ocean", cabinet.transform, "RECYCLING BIN", new Vector3(0f, 2.02f, -0.182f), 180f, new Vector2(3.6f, 0.26f), 2.15f, Color.white, titleFont);
+                AddTmpText("MainTitle_Beach", cabinet.transform, "RECYCLING BIN", new Vector3(0f, 2.02f, -0.298f), 0f, new Vector2(3.6f, 0.26f), 2.15f, Color.white, titleFont);
+
+                // 2. Four tightly-integrated sections inside the single bin
+                var lidPivots = new Transform[sections.Length];
+                for (var i = 0; i < sections.Length; i++)
+                {
+                    var s = sections[i];
+                    var secMat = EnsureLitColorMaterial(s.matPath, System.IO.Path.GetFileNameWithoutExtension(s.matPath), s.color, 0.35f);
+                    var iconMat = AssetDatabase.LoadAssetAtPath<Material>(s.iconPath);
+
+                    var secGo = new GameObject(s.name);
+                    secGo.transform.SetParent(root.transform, false);
+                    secGo.transform.localPosition = new Vector3(s.x, 0f, 0f);
+
+                    // Color-coded collar, chute recess, front & back stripes
+                    AddVisualBox("TopCollar", secGo.transform, new Vector3(0f, 1.15f, 0f), new Vector3(0.84f, 0.05f, 0.92f), secMat);
+                    AddVisualBox("ChuteRecess", secGo.transform, new Vector3(0f, 1.155f, 0.04f), new Vector3(0.72f, 0.06f, 0.68f), slotDarkMat);
+                    AddVisualBox("FrontBand", secGo.transform, new Vector3(0f, 0.92f, 0.525f), new Vector3(0.82f, 0.16f, 0.03f), secMat);
+                    AddVisualBox("BackBand", secGo.transform, new Vector3(0f, 0.92f, -0.525f), new Vector3(0.82f, 0.16f, 0.03f), secMat);
+                    AddVisualBox("FrontPlate", secGo.transform, new Vector3(0f, 0.56f, 0.525f), new Vector3(0.78f, 0.24f, 0.02f), secMat);
+                    AddVisualBox("BackPlate", secGo.transform, new Vector3(0f, 0.56f, -0.525f), new Vector3(0.78f, 0.24f, 0.02f), secMat);
+
+                    // Front & Back body section labels
+                    var darkLabel = s.bin == BinType.Plastic ? new Color(0.10f, 0.16f, 0.20f, 1f) : Color.white;
+                    AddTmpText("BodyLabel_Front", secGo.transform, s.label, new Vector3(0f, 0.56f, 0.542f), 180f, new Vector2(0.76f, 0.22f), 1.35f, darkLabel, titleFont);
+                    AddTmpText("BodyLabel_Back", secGo.transform, s.label, new Vector3(0f, 0.56f, -0.542f), 0f, new Vector2(0.76f, 0.22f), 1.35f, darkLabel, titleFont);
+
+                    // Hinged animated LidPivot (opens up cleanly around -X when sorting into this compartment)
+                    var pivotGo = new GameObject("LidPivot");
+                    pivotGo.transform.SetParent(secGo.transform, false);
+                    pivotGo.transform.localPosition = new Vector3(0f, 1.18f, -0.34f);
+                    lidPivots[i] = pivotGo.transform;
+
+                    AddVisualBox("LidPanel", pivotGo.transform, new Vector3(0f, 0.025f, 0.36f), new Vector3(0.80f, 0.05f, 0.72f), secMat);
+                    AddVisualBox("LidHandle", pivotGo.transform, new Vector3(0f, 0.065f, 0.62f), new Vector3(0.32f, 0.035f, 0.06f), trimMat);
+
+                    // Raised section sign tile (icon + clear label) facing both Beach (-Z) and Ocean (+Z)
+                    AddVisualBox("HeaderTile", secGo.transform, new Vector3(0f, 1.56f, -0.24f), new Vector3(0.82f, 0.52f, 0.10f), secMat);
+                    AddQuadIcon("Icon_Ocean", secGo.transform, new Vector3(0f, 1.65f, -0.184f), 180f, new Vector3(0.24f, 0.24f, 1f), iconMat);
+                    AddQuadIcon("Icon_Beach", secGo.transform, new Vector3(0f, 1.65f, -0.296f), 0f, new Vector3(0.24f, 0.24f, 1f), iconMat);
+                    AddTmpText("SignLabel_Ocean", secGo.transform, s.label, new Vector3(0f, 1.43f, -0.182f), 180f, new Vector2(0.78f, 0.18f), 1.25f, darkLabel, labelFont);
+                    AddTmpText("SignLabel_Beach", secGo.transform, s.label, new Vector3(0f, 1.43f, -0.298f), 0f, new Vector2(0.78f, 0.18f), 1.25f, darkLabel, labelFont);
+                }
+
+                // Wire BinLidAnimator slots explicitly
+                var soLid = new SerializedObject(lidAnim);
+                soLid.FindProperty("openDurationSeconds").floatValue = 0.9f;
+                soLid.FindProperty("openAngleDegrees").floatValue = 58f;
+                var slotsProp = soLid.FindProperty("slots");
+                slotsProp.arraySize = sections.Length;
+                for (var i = 0; i < sections.Length; i++)
+                {
+                    var el = slotsProp.GetArrayElementAtIndex(i);
+                    el.FindPropertyRelative("bin").enumValueIndex = (int)sections[i].bin;
+                    el.FindPropertyRelative("animator").objectReferenceValue = null;
+                    el.FindPropertyRelative("lidTransform").objectReferenceValue = lidPivots[i];
+                }
+                soLid.ApplyModifiedPropertiesWithoutUndo();
+
                 PrefabUtility.SaveAsPrefabAsset(root, RecyclingStationPath);
             }
             finally
@@ -1246,8 +1419,10 @@ namespace ReefRescue.Editor
                 var n = h.collider.name.ToLowerInvariant();
                 var rootName = h.collider.transform.root ? h.collider.transform.root.name.ToLowerInvariant() : n;
                 if (n.Contains("water") || n.Contains("boundary") || n.Contains("trash") ||
+                    n.Contains("recycl") || n.Contains("bin") || n.Contains("tree") || n.Contains("palm") ||
                     rootName.Contains("dock") || rootName.Contains("shophut") || rootName.Contains("lifeguard") ||
-                    rootName.Contains("saris") || rootName.Contains("barge"))
+                    rootName.Contains("saris") || rootName.Contains("barge") || rootName.Contains("recycl") ||
+                    rootName.Contains("player") || rootName.Contains("cloud"))
                     continue;
                 if (!found || h.point.y > bestY)
                 {
@@ -1314,13 +1489,17 @@ namespace ReefRescue.Editor
                 }
                 var soWb = new SerializedObject(keep);
                 soWb.FindProperty("boundsCenter").vector3Value = new Vector3(0f, -8f, 114f);
-                soWb.FindProperty("boundsSize").vector3Value = new Vector3(92f, 80f, 308f);
+                soWb.FindProperty("boundsSize").vector3Value = new Vector3(84f, 80f, 304f);
                 soWb.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(player);
             }
 
-            // 2. Disable old Zone 1 invisible GreyBox boundary walls blocking Zone 2 entrance (WallBack @ Z=85.5!)
-            foreach (var wallPath in new[] { "GreyBox/Zone1_Lagoon/WallBack", "GreyBox/Zone1_Lagoon/WallLeft", "GreyBox/Zone1_Lagoon/WallRight" })
+            // 2. Disable old Zone 1 invisible GreyBox boundary walls & legacy BinSpot placeholders
+            foreach (var wallPath in new[]
+            {
+                "GreyBox/Zone1_Lagoon/WallBack", "GreyBox/Zone1_Lagoon/WallLeft", "GreyBox/Zone1_Lagoon/WallRight",
+                "GreyBox/Beach/BinSpot1", "GreyBox/Beach/BinSpot2", "GreyBox/Beach/BinSpot3", "GreyBox/Beach/BinSpot4"
+            })
             {
                 var wallGo = GameObject.Find(wallPath);
                 if (!wallGo) continue;
@@ -1351,6 +1530,16 @@ namespace ReefRescue.Editor
             {
                 barge.transform.position = new Vector3(7.9f, -0.28f, 13.5f);
                 EditorUtility.SetDirty(barge);
+            }
+
+            // 5. Move unified P_RecyclingStation closer to shoreline between tower and dock (X=3.0, Z=-5.5)
+            var recycling = FindSceneObjectIncludingInactive("P_RecyclingStation");
+            if (recycling)
+            {
+                var ry = GroundYAt(3.0f, -5.5f, 0.48f);
+                recycling.transform.position = new Vector3(3.0f, ry, -5.5f);
+                recycling.transform.rotation = Quaternion.identity;
+                EditorUtility.SetDirty(recycling);
             }
         }
 
@@ -1636,31 +1825,31 @@ namespace ReefRescue.Editor
             AddBox("PlatformDeck", new Vector3(0f, 2.54f, 0f), new Vector3(3.64f, 0.16f, 2.74f));
             AddBox("ChairBase", new Vector3(seatLocal.x, 2.84f, seatLocal.z), new Vector3(0.95f, 0.56f, 0.95f));
 
-            // Solid deck railings/fences so player cannot phase through any fence side (leaving stairs opening Z in [-0.80..0.40])
+            // Solid deck railings/fences with clear stair entry opening (Z in [-0.89..+0.49])
             AddBox("Fence_Front", new Vector3(0f, 3.15f, 1.24f), new Vector3(3.64f, 1.12f, 0.22f));
             AddBox("Fence_Back", new Vector3(0f, 3.15f, -1.24f), new Vector3(3.64f, 1.12f, 0.22f));
             AddBox("Fence_FarSide", new Vector3(-stairsSign * 1.72f, 3.15f, 0f), new Vector3(0.22f, 1.12f, 2.64f));
-            AddBox("Fence_StairSide_Front", new Vector3(stairsSign * 1.72f, 3.15f, 0.84f), new Vector3(0.22f, 1.12f, 0.90f));
-            AddBox("Fence_StairSide_Back", new Vector3(stairsSign * 1.72f, 3.15f, -1.04f), new Vector3(0.22f, 1.12f, 0.50f));
+            AddBox("Fence_StairSide_Front", new Vector3(stairsSign * 1.72f, 3.15f, 0.89f), new Vector3(0.22f, 1.12f, 0.80f));
+            AddBox("Fence_StairSide_Back", new Vector3(stairsSign * 1.72f, 3.15f, -1.09f), new Vector3(0.22f, 1.12f, 0.40f));
 
-            // Sloped staircase handrails
+            // Sloped staircase handrails (widened cleanly for standing walk-up)
             var stairBottom = new Vector3(stairsSign * 5.20f, 0.55f, 0f);
             var stairTop = new Vector3(stairsSign * 1.75f, 3.05f, 0f);
             var stairDelta = stairTop - stairBottom;
             var stairEuler = Quaternion.LookRotation(stairDelta.normalized, Vector3.up).eulerAngles;
             var stairMid = (stairBottom + stairTop) * 0.5f;
-            AddBox("StairRail_Front", new Vector3(stairMid.x, stairMid.y + 0.42f, 0.42f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
-            AddBox("StairRail_Back", new Vector3(stairMid.x, stairMid.y + 0.42f, -0.82f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
+            AddBox("StairRail_Front", new Vector3(stairMid.x, stairMid.y + 0.42f, 0.48f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
+            AddBox("StairRail_Back", new Vector3(stairMid.x, stairMid.y + 0.42f, -0.88f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
 
-            // Upper 4 roof posts & solid hip roof colliders so player can stand cleanly on the hut roof
-            AddBox("UpperPost_FL", new Vector3(-1.44f, 3.68f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
-            AddBox("UpperPost_FR", new Vector3(1.44f, 3.68f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
-            AddBox("UpperPost_BL", new Vector3(-1.44f, 3.68f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
-            AddBox("UpperPost_BR", new Vector3(1.44f, 3.68f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
-            AddBox("RoofBase", new Vector3(0f, 4.62f, 0f), new Vector3(4.12f, 0.28f, 3.20f));
-            AddBox("RoofSlopeFront", new Vector3(0f, 5.02f, 0.78f), new Vector3(3.96f, 0.26f, 1.86f), new Vector3(28f, 0f, 0f));
-            AddBox("RoofSlopeBack", new Vector3(0f, 5.02f, -0.78f), new Vector3(3.96f, 0.26f, 1.86f), new Vector3(-28f, 0f, 0f));
-            AddBox("RoofPeak", new Vector3(0f, 5.42f, 0f), new Vector3(2.60f, 0.28f, 0.62f));
+            // Upper 4 roof posts & solid hip roof colliders (>=2.10m clear standing headroom above 2.62m deck)
+            AddBox("UpperPost_FL", new Vector3(-1.44f, 3.72f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("UpperPost_FR", new Vector3(1.44f, 3.72f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("UpperPost_BL", new Vector3(-1.44f, 3.72f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("UpperPost_BR", new Vector3(1.44f, 3.72f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("RoofBase", new Vector3(0f, 4.82f, 0f), new Vector3(4.12f, 0.20f, 3.20f));
+            AddBox("RoofSlopeFront", new Vector3(0f, 5.18f, 0.78f), new Vector3(3.96f, 0.22f, 1.72f), new Vector3(26f, 0f, 0f));
+            AddBox("RoofSlopeBack", new Vector3(0f, 5.18f, -0.78f), new Vector3(3.96f, 0.22f, 1.72f), new Vector3(-26f, 0f, 0f));
+            AddBox("RoofPeak", new Vector3(0f, 5.52f, 0f), new Vector3(2.60f, 0.26f, 0.62f));
 
             EditorUtility.SetDirty(tower);
         }

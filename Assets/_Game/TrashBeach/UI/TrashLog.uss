@@ -4,8 +4,9 @@
     right: 0;
     top: 0;
     bottom: 0;
+    align-items: center;
     justify-content: center;
-    padding-left: 78px;
+    padding: 18px 28px;
 }
 
 .log-shade {
@@ -21,31 +22,59 @@
 
 .log-panel {
     width: 1320px;
-    padding: 32px 38px 28px 38px;
+    max-width: 95%;
+    max-height: 94%;
+    padding: 24px 34px 20px 34px;
     border-radius: 16px;
     border-width: 2px;
     border-color: rgba(79, 195, 201, 0.8);
     background-color: rgba(11, 60, 93, 0.95);
+    flex-shrink: 0;
+    overflow: hidden;
     opacity: 0;
     translate: -80px 0;
     transition: opacity 0.3s ease-out, translate 0.4s ease-out-cubic;
+}
+
+.log-panel > .eyebrow {
+    flex-shrink: 0;
+    margin: 0 0 4px 0;
+}
+
+.log-panel > .station-head {
+    flex-shrink: 0;
+    min-height: 56px;
+    margin: 0 0 12px 0;
+    align-items: center;
+}
+
+.log-panel .station-title {
+    font-size: 46px;
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
 }
 
 .log-toolbar {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    margin-top: 10px;
+    margin: 0 0 4px 0;
+    min-height: 42px;
+    flex-shrink: 0;
 }
 
 .log-filter-bar {
     flex-direction: row;
     align-items: center;
+    flex-shrink: 0;
 }
 
 .log-filter-btn {
-    padding: 6px 16px;
+    padding: 6px 18px;
+    min-height: 36px;
     margin-right: 10px;
+    flex-shrink: 0;
     border-radius: 8px;
     border-width: 1px;
     border-color: rgba(79, 195, 201, 0.45);
@@ -68,6 +97,7 @@
 
 .log-progress-wrap {
     width: 340px;
+    flex-shrink: 0;
 }
 
 .log-progress-track {
@@ -86,7 +116,8 @@
 }
 
 .log-head-rule {
-    margin: 14px 0 18px 0;
+    margin: 12px 0 14px 0;
+    flex-shrink: 0;
 }
 
 .log-screen.open .log-shade,
@@ -99,18 +130,20 @@
 }
 
 .log-found {
-    font-size: 34px;
+    font-size: 28px;
     color: rgb(255, 201, 60);
+    flex-shrink: 0;
 }
 
 .log-body {
     flex-direction: row;
     align-items: flex-start;
+    flex-shrink: 1;
 }
 
 .log-grid {
-    width: 750px;
-    min-height: 555px;
+    width: 740px;
+    min-height: 492px;
     flex-direction: row;
     flex-wrap: wrap;
     align-content: flex-start;
@@ -124,10 +157,10 @@
 }
 
 .log-cell {
-    width: 140px;
-    height: 176px;
-    margin: 0 8px 10px 0;
-    padding: 8px 6px 8px 6px;
+    width: 138px;
+    height: 156px;
+    margin: 0 8px 8px 0;
+    padding: 6px 6px 6px 6px;
     align-items: center;
     border-radius: 6px;
     border-width: 1px;
@@ -206,8 +239,8 @@
 }
 
 .log-cell-image {
-    width: 82px;
-    height: 82px;
+    width: 68px;
+    height: 68px;
     -unity-background-scale-mode: scale-to-fit;
 }
 
@@ -217,8 +250,8 @@
 }
 
 .log-cell-name {
-    font-size: 17px;
-    margin: 4px 0 2px 0;
+    font-size: 16px;
+    margin: 3px 0 1px 0;
     -unity-text-align: middle-center;
     white-space: normal;
 }
@@ -256,7 +289,7 @@
 }
 
 .log-stage {
-    height: 270px;
+    height: 205px;
     border-radius: 12px;
     border-width: 1px;
     border-color: rgba(79, 195, 201, 0.6);
@@ -300,13 +333,13 @@
 
 .log-ring {
     position: absolute;
-    width: 210px;
-    height: 210px;
+    width: 175px;
+    height: 175px;
 }
 
 .log-detail-image {
-    width: 190px;
-    height: 190px;
+    width: 155px;
+    height: 155px;
     -unity-background-scale-mode: scale-to-fit;
     transition: translate 1.6s ease-in-out-sine;
 }
@@ -321,13 +354,13 @@
 }
 
 .log-detail-name {
-    font-size: 42px;
-    margin: 14px 0 2px 0;
+    font-size: 34px;
+    margin: 10px 0 2px 0;
 }
 
 .log-detail-rarity {
-    font-size: 22px;
-    margin: 0 0 8px 0;
+    font-size: 19px;
+    margin: 0 0 6px 0;
 }
 
 .log-stats-row {
@@ -350,7 +383,9 @@
 .log-footer {
     justify-content: space-between;
     align-items: center;
-    margin-top: 8px;
+    margin-top: 10px;
+    min-height: 36px;
+    flex-shrink: 0;
 }
 
 .log-footer-hint {
@@ -360,12 +395,12 @@
 .log-rule {
     height: 1px;
     background-color: rgba(79, 195, 201, 0.4);
-    margin: 12px 0 16px 0;
+    margin: 8px 0 10px 0;
 }
 
 .log-source-name {
-    font-size: 34px;
-    margin: 0 0 4px 0;
+    font-size: 26px;
+    margin: 0 0 2px 0;
 }
 
 .log-source-note {

@@ -991,10 +991,88 @@ namespace ReefRescue.Tests
                 var beachPalms = GameObject.Find("BeachDockHut/BeachPalms");
                 Assert.IsNotNull(beachPalms, "BeachPalms missing");
                 Assert.GreaterOrEqual(beachPalms.transform.childCount, 12, "Expected expanded beach trees");
+
+                var recycling = GameObject.Find("P_RecyclingStation");
+                Assert.IsNotNull(recycling, "P_RecyclingStation missing");
+                Assert.GreaterOrEqual(recycling.transform.position.z, -7.5f, "Recycling bin should be placed closer to the shoreline");
+
+                var cabinetCol = recycling.transform.Find("UnifiedBinCabinet")?.GetComponent<BoxCollider>();
+                Assert.IsNotNull(cabinetCol, "UnifiedBinCabinet collider missing");
+                Assert.LessOrEqual(cabinetCol.size.x, 4.2f, "Unified recycling bin should be one compact multi-section unit");
+
+                string[] binNames = { "Bin_Plastic", "Bin_Metal", "Bin_Glass", "Bin_Hazardous" };
+                for (var i = 0; i < binNames.Length; i++)
+                {
+                    var sec = recycling.transform.Find(binNames[i]);
+                    Assert.IsNotNull(sec, $"{binNames[i]} missing");
+                    Assert.IsNotNull(sec.Find("LidPivot"), $"{binNames[i]} LidPivot missing");
+                    var lbl = sec.Find("SignLabel_Beach")?.GetComponent("TextMeshPro");
+                    Assert.IsNotNull(lbl, $"{binNames[i]} SignLabel_Beach missing");
+                    if (i > 0)
+                    {
+                        var prev = recycling.transform.Find(binNames[i - 1]);
+                        Assert.LessOrEqual(Mathf.Abs(sec.localPosition.x - prev.localPosition.x), 1.1f, "Bin sections must sit together in one unit");
+                    }
+                }
             }
             finally
             {
                 UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+
+            var logUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/TrashLog.uss");
+            StringAssert.Contains(".log-panel > .station-head", logUss);
+            StringAssert.Contains("flex-shrink: 0;", logUss);
+        }
+
+        [Test]
+        public void LifeguardChairStandUpWithRoofColliderOverheadStaysOnDeck()
+        {
+            var towerGo = new GameObject("MockTower");
+            var roofGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            roofGo.name = "MockRoof";
+            roofGo.transform.SetParent(towerGo.transform, false);
+            roofGo.transform.position = new Vector3(0f, 4.82f, 0f);
+            roofGo.transform.localScale = new Vector3(4.5f, 0.25f, 3.5f);
+
+            var deckGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            deckGo.name = "MockDeck";
+            deckGo.transform.SetParent(towerGo.transform, false);
+            deckGo.transform.position = new Vector3(0f, 2.54f, 0f);
+            deckGo.transform.localScale = new Vector3(4.0f, 0.16f, 3.0f);
+
+            var chair = towerGo.AddComponent<LifeguardChair>();
+            var actionsPath = AssetDatabase.GUIDToAssetPath("052faaac586de48259a63d0c4782560b");
+            var actionsAsset = AssetDatabase.LoadMainAssetAtPath(actionsPath);
+
+            var playerGo = new GameObject("PlayerRoofSnapTest");
+            playerGo.SetActive(false);
+            var pivot = new GameObject("CameraPivot").transform;
+            pivot.SetParent(playerGo.transform, false);
+            pivot.localPosition = new Vector3(0f, 1.6f, 0f);
+            playerGo.AddComponent<CharacterController>();
+            var swim = playerGo.AddComponent<ReefRescue.Player.SwimController>();
+            var so = new SerializedObject(swim);
+            so.FindProperty("actions").objectReferenceValue = actionsAsset;
+            so.FindProperty("cameraPivot").objectReferenceValue = pivot;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            playerGo.SetActive(true);
+            typeof(ReefRescue.Player.SwimController)
+                .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(swim, null);
+
+            Physics.SyncTransforms();
+            try
+            {
+                Assert.IsTrue(chair.TrySit(swim, pivot));
+                chair.StandUp();
+                Assert.Less(playerGo.transform.position.y, 3.5f, "Exiting lifeguard chair must stay on deck below roof");
+                Assert.Greater(playerGo.transform.position.y, 2.4f, "Exiting lifeguard chair must remain on tower deck");
+            }
+            finally
+            {
+                Object.DestroyImmediate(playerGo);
+                Object.DestroyImmediate(towerGo);
             }
         }
     }

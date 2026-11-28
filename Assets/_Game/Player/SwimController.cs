@@ -199,34 +199,37 @@ namespace ReefRescue.Player
             if (cameraPivot) UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
         }
 
+        public static bool IsValidGroundSnapHit(float currentY, float hitY, float maxStepUp = 0.65f) =>
+            hitY <= currentY + maxStepUp;
+
         void SnapToGroundIfOnLand()
         {
             if (transform.position.y <= waterSurfaceY + 0.05f) return;
+            var curY = transform.position.y;
             var hitCount = Physics.RaycastNonAlloc(
-                transform.position + Vector3.up * 2.5f,
+                transform.position + Vector3.up * 0.85f,
                 Vector3.down,
                 groundHits,
-                8f,
+                12f,
                 ~0,
                 QueryTriggerInteraction.Ignore);
-            var bestDist = float.MaxValue;
-            var groundY = transform.position.y;
+            var bestGroundY = float.MinValue;
             var found = false;
             for (var i = 0; i < hitCount; i++)
             {
                 var hit = groundHits[i];
                 if (!hit.collider || hit.collider.transform.IsChildOf(transform) || hit.collider.transform == transform) continue;
-                if (hit.distance < bestDist)
+                if (!IsValidGroundSnapHit(curY, hit.point.y)) continue;
+                if (!found || hit.point.y > bestGroundY)
                 {
-                    bestDist = hit.distance;
-                    groundY = hit.point.y;
+                    bestGroundY = hit.point.y;
                     found = true;
                 }
             }
             if (!found) return;
             var wasEnabled = body && body.enabled;
             if (body) body.enabled = false;
-            transform.position = new Vector3(transform.position.x, groundY + 0.02f, transform.position.z);
+            transform.position = new Vector3(transform.position.x, bestGroundY + 0.02f, transform.position.z);
             if (body && wasEnabled) body.enabled = true;
         }
 

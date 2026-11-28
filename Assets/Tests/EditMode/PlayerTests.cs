@@ -737,5 +737,14 @@ namespace ReefRescue.Tests
             Assert.Greater(stoolL.z, chairL.z);
             Assert.Greater(stoolR.z, chairR.z);
         }
+
+        [Test]
+        public void GroundSnapNeverTeleportsPlayerUpOntoTowerRoof()
+        {
+            Assert.IsTrue(SwimController.IsValidGroundSnapHit(2.64f, 2.62f));
+            Assert.IsTrue(SwimController.IsValidGroundSnapHit(2.64f, 2.75f));
+            Assert.IsFalse(SwimController.IsValidGroundSnapHit(2.64f, 4.90f),
+                "Standing up on lifeguard deck must never snap up onto roof collider");
+        }
     }
 }
