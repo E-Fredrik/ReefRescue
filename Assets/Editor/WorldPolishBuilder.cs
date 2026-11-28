@@ -103,7 +103,6 @@ namespace ReefRescue.Editor
             var root = PrefabUtility.LoadPrefabContents(prefabPath);
             try
             {
-                // Remove ALL old isolated shrub-like P_Kelp instances recursively
                 var toRemove = new List<GameObject>();
                 foreach (var tf in root.GetComponentsInChildren<Transform>(true))
                 {
@@ -119,7 +118,6 @@ namespace ReefRescue.Editor
                 forestRoot = new GameObject("KelpForests").transform;
                 forestRoot.SetParent(root.transform, false);
 
-                // Gather planting spots so kelp groves never block a planting marker
                 var avoidSpots = new List<Vector3>();
                 foreach (var ps in root.GetComponentsInChildren<PlantingSpot>(true))
                     avoidSpots.Add(ps.transform.localPosition);
@@ -176,7 +174,6 @@ namespace ReefRescue.Editor
                         kelp.transform.localPosition = pos;
                         kelp.transform.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
 
-                        // Inner core stalks reach up ~5.8..7.3m near the water surface; outer stalks stair-step naturally
                         var targetWorldH = s < 2
                             ? (5.8f + (float)rng.NextDouble() * 1.5f)
                             : s < 4
@@ -222,7 +219,6 @@ namespace ReefRescue.Editor
             var seabedCols = seabed ? seabed.GetComponentsInChildren<Collider>(true) : Array.Empty<Collider>();
             Physics.SyncTransforms();
 
-            // Natural scattered reef coordinates far from the old 4x3 (x in -3.3..3.3, z in 28.2..31.5) showcase grid
             var spots = new[]
             {
                 new Vector2(-11.5f, 34.5f),
@@ -292,7 +288,6 @@ namespace ReefRescue.Editor
                     var h = hits[i];
                     if (h.collider.transform.IsChildOf(item.transform) || h.collider.GetComponentInParent<TrashItem>()) continue;
                     var colName = h.collider.name.ToLowerInvariant();
-                    // Ignore water or dock overhead if trash is intended for seafloor; hit sand/seabed/slope/rock
                     if (colName.Contains("water") || colName.Contains("boundary")) continue;
                     if (h.distance < bestDist)
                     {
@@ -341,7 +336,6 @@ namespace ReefRescue.Editor
             var b = CombinedBounds(tf.gameObject);
             if (b.size.y < 0.1f) return;
             var scaleY = targetHeight / b.size.y;
-            // Preserve healthy human width ratio if mesh is unusually lanky
             var widthRatio = Mathf.Max(b.size.x, b.size.z) / b.size.y;
             var scaleXZ = widthRatio < 0.28f ? scaleY * (0.31f / Mathf.Max(0.12f, widthRatio)) : scaleY;
             tf.localScale = new Vector3(scaleXZ, scaleY, scaleXZ);
@@ -433,7 +427,6 @@ namespace ReefRescue.Editor
             if (!anim) anim = ivan.AddComponent<Animator>();
             if (ctrl) anim.runtimeAnimatorController = ctrl;
 
-            // Ground Ivan flush onto BeachSand
             Physics.SyncTransforms();
             var p = ivan.transform.position;
             if (Physics.Raycast(new Vector3(p.x, p.y + 4f, p.z), Vector3.down, out var hit, 12f, ~0, QueryTriggerInteraction.Ignore))
@@ -448,7 +441,6 @@ namespace ReefRescue.Editor
             var cz = z1Go ? z1Go.GetComponent<CreatureZone>() : null;
             if (!cz) return;
 
-            // Ensure Zone1_Creatures has active swimming fish schools & multiple patrolling pufferfish
             var existingSchools = cz.GetComponentsInChildren<FishSchool>(true);
             if (existingSchools.Length == 0)
             {
@@ -520,7 +512,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 1. Hero Menu Camera
             var heroGo = GameObject.Find("HeroMenuCamera");
             if (!heroGo) heroGo = new GameObject("HeroMenuCamera");
             var heroCamComp = heroGo.GetComponent<Camera>();
@@ -542,7 +533,6 @@ namespace ReefRescue.Editor
             soHero.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(heroGo);
 
-            // 2. Wire GameMenus hiddenWhileMenuOpen to include ALL overlay panels (Shop, Station, TrashLog, SpillToast, Hud, Dialogue, Rescue, StoryOverlays)
             if (menus)
             {
                 var storyOverlays = UnityEngine.Object.FindAnyObjectByType<StoryOverlaysUi>(FindObjectsInactive.Include);
@@ -614,7 +604,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 3. Wire ChapterOneStory.ivan
             if (story && ivan)
             {
                 var soStory = new SerializedObject(story);
@@ -624,7 +613,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(story);
             }
 
-            // 4. TutorialGuide on Story GO
             var storyGo = story ? story.gameObject : GameObject.Find("Story");
             if (storyGo)
             {
@@ -641,7 +629,6 @@ namespace ReefRescue.Editor
                 soTut.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(storyGo);
 
-                // 5. GameSessionController
                 var session = storyGo.GetComponent<GameSessionController>();
                 if (!session) session = storyGo.AddComponent<GameSessionController>();
                 var soSes = new SerializedObject(session);
@@ -659,7 +646,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(storyGo);
             }
 
-            // 6. GameAudioManager on AudioManager GO
             var audioGo = GameObject.Find("AudioManager");
             if (!audioGo) audioGo = new GameObject("AudioManager");
             var audioMgr = audioGo.GetComponent<GameAudioManager>();

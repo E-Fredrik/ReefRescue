@@ -63,12 +63,10 @@ namespace ReefRescue.Editor
         [MenuItem("Reef Rescue/Build Complete Project")]
         public static void BuildAll()
         {
-            // 1. Expand ocean surface, islands beyond Zone 3, headlands & buoys first
             LagoonSlopeBuilder.BuildAndApply();
             BoatAndWorldBuilder.BuildAll();
             PlayerRigPolishBuilder.ApplyAll();
 
-            // 2. Build all missing data assets, volumes, controllers, and prefabs
             var tuning = EnsureStoryTuningAsset();
             UpgradeShopDataAsset();
             UpgradePlayerPrefab();
@@ -81,11 +79,9 @@ namespace ReefRescue.Editor
             BuildTouristPrefabs();
             BuildStoryOverlaysUiPrefab();
 
-            // 3. Re-run kelp / coral / NPC polish cleanly
             WorldPolishBuilder.ApplyAll();
             EnsureIvanAnimatorHasTangledState();
 
-            // 4. Open Main.unity, lay down terrain bridges, dock foundation, zones, creatures, trash & full story wiring
             var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             try
             {
@@ -101,7 +97,6 @@ namespace ReefRescue.Editor
                 GroundPlayerAndShoreSpawns();
                 WireFullStoryEndingAndSaveSystem(tuning);
 
-                // 5. Feature builders: each lives in its own file and edits the already-open scene.
                 StoryCutsceneBuilder.ApplyInScene();
                 SpeedboatBuilder.ApplyInScene();
                 AudioSettingsBuilder.ApplyInScene();
@@ -300,7 +295,6 @@ namespace ReefRescue.Editor
             var root = PrefabUtility.LoadPrefabContents(RecyclingStationPath);
             try
             {
-                // Destroy legacy spread-out bins or prior builds
                 for (var i = root.transform.childCount - 1; i >= 0; i--)
                     UnityEngine.Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
 
@@ -373,7 +367,6 @@ namespace ReefRescue.Editor
                     }
                 }
 
-                // 1. Unified single recycling cabinet housing
                 var cabinet = new GameObject("UnifiedBinCabinet");
                 cabinet.transform.SetParent(root.transform, false);
                 var solidCol = cabinet.AddComponent<BoxCollider>();
@@ -381,17 +374,13 @@ namespace ReefRescue.Editor
                 solidCol.center = new Vector3(0f, 0.72f, 0f);
                 solidCol.size = new Vector3(3.94f, 1.44f, 1.16f);
 
-                // Plinth base (sinks 0.25m below ground to avoid any slope gap)
                 AddVisualBox("BasePlinth", cabinet.transform, new Vector3(0f, -0.075f, 0f), new Vector3(3.96f, 0.35f, 1.14f), plinthMat);
-                // Continuous main bin body
                 AddVisualBox("BodyEnclosure", cabinet.transform, new Vector3(0f, 0.62f, 0f), new Vector3(3.84f, 1.06f, 1.04f), cabinetMat);
-                // Side bumpers & divider ribs between the 4 sections
                 AddVisualBox("SideWall_Left", cabinet.transform, new Vector3(-1.90f, 0.66f, 0f), new Vector3(0.08f, 1.14f, 1.08f), trimMat);
                 AddVisualBox("SideWall_Right", cabinet.transform, new Vector3(1.90f, 0.66f, 0f), new Vector3(0.08f, 1.14f, 1.08f), trimMat);
                 AddVisualBox("Divider_1", cabinet.transform, new Vector3(-0.94f, 0.66f, 0f), new Vector3(0.06f, 1.12f, 1.08f), trimMat);
                 AddVisualBox("Divider_2", cabinet.transform, new Vector3(0.0f, 0.66f, 0f), new Vector3(0.06f, 1.12f, 1.08f), trimMat);
                 AddVisualBox("Divider_3", cabinet.transform, new Vector3(0.94f, 0.66f, 0f), new Vector3(0.06f, 1.12f, 1.08f), trimMat);
-                // Back support posts + unified top signage backing + protective canopy trim
                 AddVisualBox("HeaderPost_Left", cabinet.transform, new Vector3(-1.86f, 1.44f, -0.24f), new Vector3(0.10f, 1.72f, 0.10f), trimMat);
                 AddVisualBox("HeaderPost_Right", cabinet.transform, new Vector3(1.86f, 1.44f, -0.24f), new Vector3(0.10f, 1.72f, 0.10f), trimMat);
                 AddVisualBox("SignBoardBacking", cabinet.transform, new Vector3(0f, 1.74f, -0.24f), new Vector3(3.82f, 0.96f, 0.08f), cabinetMat);
@@ -401,7 +390,6 @@ namespace ReefRescue.Editor
                 AddTmpText("MainTitle_Ocean", cabinet.transform, "RECYCLING BIN", new Vector3(0f, 2.02f, -0.182f), 180f, new Vector2(3.6f, 0.26f), 2.15f, Color.white, titleFont);
                 AddTmpText("MainTitle_Beach", cabinet.transform, "RECYCLING BIN", new Vector3(0f, 2.02f, -0.298f), 0f, new Vector2(3.6f, 0.26f), 2.15f, Color.white, titleFont);
 
-                // 2. Four tightly-integrated sections inside the single bin
                 var lidPivots = new Transform[sections.Length];
                 for (var i = 0; i < sections.Length; i++)
                 {
@@ -413,7 +401,6 @@ namespace ReefRescue.Editor
                     secGo.transform.SetParent(root.transform, false);
                     secGo.transform.localPosition = new Vector3(s.x, 0f, 0f);
 
-                    // Color-coded collar, chute recess, front & back stripes
                     AddVisualBox("TopCollar", secGo.transform, new Vector3(0f, 1.15f, 0f), new Vector3(0.84f, 0.05f, 0.92f), secMat);
                     AddVisualBox("ChuteRecess", secGo.transform, new Vector3(0f, 1.155f, 0.04f), new Vector3(0.72f, 0.06f, 0.68f), slotDarkMat);
                     AddVisualBox("FrontBand", secGo.transform, new Vector3(0f, 0.92f, 0.525f), new Vector3(0.82f, 0.16f, 0.03f), secMat);
@@ -421,12 +408,10 @@ namespace ReefRescue.Editor
                     AddVisualBox("FrontPlate", secGo.transform, new Vector3(0f, 0.56f, 0.525f), new Vector3(0.78f, 0.24f, 0.02f), secMat);
                     AddVisualBox("BackPlate", secGo.transform, new Vector3(0f, 0.56f, -0.525f), new Vector3(0.78f, 0.24f, 0.02f), secMat);
 
-                    // Front & Back body section labels
                     var darkLabel = s.bin == BinType.Plastic ? new Color(0.10f, 0.16f, 0.20f, 1f) : Color.white;
                     AddTmpText("BodyLabel_Front", secGo.transform, s.label, new Vector3(0f, 0.56f, 0.542f), 180f, new Vector2(0.76f, 0.22f), 1.35f, darkLabel, titleFont);
                     AddTmpText("BodyLabel_Back", secGo.transform, s.label, new Vector3(0f, 0.56f, -0.542f), 0f, new Vector2(0.76f, 0.22f), 1.35f, darkLabel, titleFont);
 
-                    // Hinged animated LidPivot (opens up cleanly around -X when sorting into this compartment)
                     var pivotGo = new GameObject("LidPivot");
                     pivotGo.transform.SetParent(secGo.transform, false);
                     pivotGo.transform.localPosition = new Vector3(0f, 1.18f, -0.34f);
@@ -435,7 +420,6 @@ namespace ReefRescue.Editor
                     AddVisualBox("LidPanel", pivotGo.transform, new Vector3(0f, 0.025f, 0.36f), new Vector3(0.80f, 0.05f, 0.72f), secMat);
                     AddVisualBox("LidHandle", pivotGo.transform, new Vector3(0f, 0.065f, 0.62f), new Vector3(0.32f, 0.035f, 0.06f), trimMat);
 
-                    // Raised section sign tile (icon + clear label) facing both Beach (-Z) and Ocean (+Z)
                     AddVisualBox("HeaderTile", secGo.transform, new Vector3(0f, 1.56f, -0.24f), new Vector3(0.82f, 0.52f, 0.10f), secMat);
                     AddQuadIcon("Icon_Ocean", secGo.transform, new Vector3(0f, 1.65f, -0.184f), 180f, new Vector3(0.24f, 0.24f, 1f), iconMat);
                     AddQuadIcon("Icon_Beach", secGo.transform, new Vector3(0f, 1.65f, -0.296f), 0f, new Vector3(0.24f, 0.24f, 1f), iconMat);
@@ -443,7 +427,6 @@ namespace ReefRescue.Editor
                     AddTmpText("SignLabel_Beach", secGo.transform, s.label, new Vector3(0f, 1.43f, -0.298f), 0f, new Vector2(0.78f, 0.18f), 1.25f, darkLabel, labelFont);
                 }
 
-                // Wire BinLidAnimator slots explicitly
                 var soLid = new SerializedObject(lidAnim);
                 soLid.FindProperty("openDurationSeconds").floatValue = 0.9f;
                 soLid.FindProperty("openAngleDegrees").floatValue = 58f;
@@ -599,7 +582,6 @@ namespace ReefRescue.Editor
                     soCz.ApplyModifiedPropertiesWithoutUndo();
                 }
 
-                // Scale kelp stalks up slightly less near deep dropoff ceiling
                 var kelp = root.transform.Find("KelpForests");
                 if (kelp)
                 {
@@ -979,10 +961,8 @@ namespace ReefRescue.Editor
 
                 var colRoot = new GameObject("ShopColliders");
                 colRoot.transform.SetParent(root.transform, false);
-                // Block front counter opening, side windows & interior so player cannot jump into Dive Shop
                 AddSolidBoxColliderChild(colRoot.transform, "InteriorBlock", new Vector3(0f, 1.44f, -0.04f), new Vector3(5.56f, 2.88f, 4.30f));
                 AddSolidBoxColliderChild(colRoot.transform, "FrontCounterLip", new Vector3(0f, 0.76f, 2.04f), new Vector3(5.40f, 1.52f, 0.56f));
-                // Solid gable roof colliders so player can stand/jump cleanly on top without falling through
                 AddSolidBoxColliderChild(colRoot.transform, "RoofEavesBase", new Vector3(0f, 2.60f, 0f), new Vector3(6.24f, 0.24f, 5.26f));
                 AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeFront", new Vector3(0f, 2.96f, 1.28f), new Vector3(6.24f, 0.26f, 2.90f), new Vector3(19.7f, 0f, 0f));
                 AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeBack", new Vector3(0f, 2.96f, -1.28f), new Vector3(6.24f, 0.26f, 2.90f), new Vector3(-19.7f, 0f, 0f));
@@ -1020,7 +1000,6 @@ namespace ReefRescue.Editor
                     if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
                 }
 
-                // 1. Solid interior blocker & roof geometry (stays clear of stools at Z >= 1.97)
                 var colRoot = new GameObject("ShackColliders");
                 colRoot.transform.SetParent(root.transform, false);
                 AddSolidBoxColliderChild(colRoot.transform, "InteriorBlock", new Vector3(0f, 1.40f, 0.02f), new Vector3(4.16f, 2.80f, 3.16f));
@@ -1030,7 +1009,6 @@ namespace ReefRescue.Editor
                 AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeBack", new Vector3(0f, 2.97f, -0.90f), new Vector3(4.76f, 0.26f, 2.15f), new Vector3(-21f, 0f, 0f));
                 AddSolidBoxColliderChild(colRoot.transform, "RoofPeak", new Vector3(0f, 3.28f, 0f), new Vector3(4.76f, 0.26f, 0.55f));
 
-                // 2. Clean BannerReplacement board covering broken overlapping FBX signboard text at Z = 1.844..1.870
                 var banner = new GameObject("BannerReplacement");
                 banner.transform.SetParent(root.transform, false);
 
@@ -1081,7 +1059,6 @@ namespace ReefRescue.Editor
                 AddBannerText("BannerSubtitle", "COLD DRINKS & BEACH SNACKS", new Vector3(0f, 2.205f, 1.918f), new Vector2(2.68f, 0.18f), 1.05f,
                     new Color(0.75f, 0.96f, 0.94f, 1f), subFont ? subFont : titleFont, 6f);
 
-                // 3. Three sittable counter stools out in front (X = -1.333, 0, +1.333; Y = 0.805; Z = 2.244)
                 string[] stoolNames = { "StoolSeat_Left", "StoolSeat_Center", "StoolSeat_Right" };
                 float[] stoolXs = { -1.333f, 0f, 1.333f };
                 for (var i = 0; i < stoolNames.Length; i++)
@@ -1270,7 +1247,6 @@ namespace ReefRescue.Editor
                         if (mr && timberMat) mr.sharedMaterial = timberMat;
                     }
 
-                    // Upper timber transom beam tying left & right pilings directly under dock deck
                     var upperBeam = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     upperBeam.name = $"TransomBeam_{i:00}";
                     upperBeam.transform.SetParent(foundation.transform, false);
@@ -1280,7 +1256,6 @@ namespace ReefRescue.Editor
                     var ubMr = upperBeam.GetComponent<MeshRenderer>();
                     if (ubMr && braceMat) ubMr.sharedMaterial = braceMat;
 
-                    // Submerged cross-brace for deep seaward piling pairs
                     if (topY - deepestGroundLocalY > 3.2f)
                     {
                         var lowerBeam = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1294,7 +1269,6 @@ namespace ReefRescue.Editor
                     }
                 }
 
-                // Extend ramp bottom posts solidly into the beach sand
                 var dockSteps = dockRoot.transform.Find("DockSteps");
                 if (dockSteps)
                 {
@@ -1526,7 +1500,6 @@ namespace ReefRescue.Editor
 
         static void FixWorldBarrierAndScrapBarge()
         {
-            // 1. Ensure Player has ONLY ONE WorldBoundary component with full 3-zone bounds
             var player = FindSceneObjectIncludingInactive("Player");
             if (player)
             {
@@ -1552,7 +1525,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(player);
             }
 
-            // 2. Disable old Zone 1 invisible GreyBox boundary walls & legacy BinSpot placeholders
             foreach (var wallPath in new[]
             {
                 "GreyBox/Zone1_Lagoon/WallBack", "GreyBox/Zone1_Lagoon/WallLeft", "GreyBox/Zone1_Lagoon/WallRight",
@@ -1567,7 +1539,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(wallGo);
             }
 
-            // 3. Trim old GreyBox LagoonFloor north edge so it ends cleanly at Z = 81.5 behind Zone1To2Slope
             var floor = GameObject.Find("GreyBox/Zone1_Lagoon/LagoonFloor");
             if (floor)
             {
@@ -1582,7 +1553,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 4. Relocate P_ScrapBarge seaward alongside P_Dock out of beach sand slope (Z=[10.25..16.75], water depth >2m)
             var barge = FindSceneObjectIncludingInactive("P_ScrapBarge");
             if (barge)
             {
@@ -1590,7 +1560,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(barge);
             }
 
-            // 5. Move unified P_RecyclingStation closer to shoreline between tower and dock (X=3.0, Z=-5.5)
             var recycling = FindSceneObjectIncludingInactive("P_RecyclingStation");
             if (recycling)
             {
@@ -1601,9 +1570,9 @@ namespace ReefRescue.Editor
             }
         }
 
-        static Mesh BuildMarioDrainPipeMesh()
+        static Mesh BuildStormDrainPipeMesh()
         {
-            const string meshPath = "Assets/_Game/Reef/Meshes/SM_MarioDrainPipe.asset";
+            const string meshPath = StormDrainPipeMeshPath;
             const int radialSegments = 28;
             var verts = new List<Vector3>();
             var uvs = new List<Vector2>();
@@ -1655,7 +1624,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // Section 1 (Submesh 0): Vertical concrete shaft -> smooth 90 deg elbow -> horizontal barrel
             var shaftCenters = new List<Vector3>();
             var shaftTangents = new List<Vector3>();
             var shaftRadii = new List<float>();
@@ -1679,7 +1647,6 @@ namespace ReefRescue.Editor
             shaftCenters.Add(new Vector3(0f, 1.30f, 0.18f)); shaftTangents.Add(Vector3.forward); shaftRadii.Add(0.58f);
             AddTubeStrip(shaftCenters.ToArray(), shaftTangents.ToArray(), shaftRadii.ToArray(), 0f, 0.1f, outerTris, false);
 
-            // Section 2 (Submesh 2): Flared industrial outfall collar & beveled lip (z = 0.18..0.80)
             AddTubeStrip(
                 new[] { new Vector3(0f, 1.30f, 0.18f), new Vector3(0f, 1.30f, 0.21f) },
                 new[] { Vector3.forward, Vector3.forward },
@@ -1696,7 +1663,6 @@ namespace ReefRescue.Editor
                 new[] { 0.76f, 0.73f, 0.54f, 0.50f },
                 0.80f, 0.06f, rimTris, false);
 
-            // Section 3 (Submesh 1): Deep dark wet inner bore (reverseWinding: false because sweep goes -Z, so normals point radially INWARD) + recessed back cap
             AddTubeStrip(
                 new[] { new Vector3(0f, 1.30f, 0.78f), new Vector3(0f, 1.30f, -0.28f) },
                 new[] { Vector3.forward, Vector3.forward },
@@ -1721,7 +1687,7 @@ namespace ReefRescue.Editor
                 innerTris.Add(ringStart + j);
             }
 
-            var mesh = new Mesh { name = "SM_MarioDrainPipe" };
+            var mesh = new Mesh { name = System.IO.Path.GetFileNameWithoutExtension(StormDrainPipeMeshPath) };
             mesh.SetVertices(verts);
             mesh.SetUVs(0, uvs);
             mesh.subMeshCount = 3;
@@ -1763,14 +1729,59 @@ namespace ReefRescue.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
         }
 
+        const string StormDrainPrefabPath = "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab";
+        const string StormDrainConcreteTexPath = "Assets/_Game/Reef/Textures/T_StormDrainConcrete.png";
+        const string StormDrainPipeMeshPath = "Assets/_Game/Reef/Meshes/SM_StormDrainPipe.asset";
+        const string StormDrainPipeName = "StormDrainPipe";
+        const string LegacyStormDrainPipeName = "SM_StormDrainPipe";
+
+        public static void RefreshStormDrainRim()
+        {
+            var concreteTex = AssetDatabase.LoadAssetAtPath<Texture2D>(StormDrainConcreteTexPath);
+            if (!concreteTex) throw new InvalidOperationException($"Missing {StormDrainConcreteTexPath}");
+            var rimMat = EnsureStormDrainRimMaterial(concreteTex);
+
+            var root = PrefabUtility.LoadPrefabContents(StormDrainPrefabPath);
+            try
+            {
+                var legacy = root.transform.Find(LegacyStormDrainPipeName);
+                if (legacy) UnityEngine.Object.DestroyImmediate(legacy.gameObject);
+                var pipe = root.transform.Find(StormDrainPipeName);
+                if (!pipe) throw new InvalidOperationException("P_StormDrain has no pipe child to refresh.");
+                var materials = pipe.GetComponent<MeshRenderer>().sharedMaterials;
+                materials[2] = rimMat;
+                pipe.GetComponent<MeshRenderer>().sharedMaterials = materials;
+                PrefabUtility.SaveAsPrefabAsset(root, StormDrainPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        static Material EnsureStormDrainRimMaterial(Texture2D concreteTex)
+        {
+            var mat = EnsureLitTexMaterial(
+                "Assets/_Game/Reef/Materials/M_StormDrainRim.mat",
+                "M_StormDrainRim",
+                new Color(0.80f, 0.78f, 0.64f, 1f),
+                0.14f,
+                0f,
+                concreteTex);
+            mat.SetTexture("_MainTex", concreteTex);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return mat;
+        }
+
         static void BuildStormDrainPipeBuried()
         {
-            const string drainPath = "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab";
+            const string drainPath = StormDrainPrefabPath;
             if (!AssetDatabase.IsValidFolder("Assets/_Game/Reef/Textures"))
                 AssetDatabase.CreateFolder("Assets/_Game/Reef", "Textures");
 
-            const string concreteTexPath = "Assets/_Game/Reef/Textures/T_StormDrainConcrete.png";
-            const string hazardTexPath = "Assets/_Game/Reef/Textures/T_StormDrainHazardRim.png";
+            const string concreteTexPath = StormDrainConcreteTexPath;
 
             float Hash2D(int x, int y, int seed)
             {
@@ -1791,7 +1802,6 @@ namespace ReefRescue.Editor
                 var coarse = Hash2D(x / 4, y / 4, 41);
                 var baseVal = 0.56f + (fine - 0.5f) * 0.14f + (coarse - 0.5f) * 0.10f;
 
-                // Vertical rust & marine algae streaks
                 var streakNoise = Hash2D(x / 3, 0, 93);
                 var streakWave = Mathf.Sin(u * Mathf.PI * 14f + streakNoise * 3.2f) * 0.5f + 0.5f;
                 var streakStrength = Mathf.Clamp01((streakWave - 0.58f) * 2.4f) * (0.45f + 0.55f * (1f - v));
@@ -1800,31 +1810,6 @@ namespace ReefRescue.Editor
                 var streakColor = streakNoise > 0.45f ? algaeTint : rustTint;
                 var concreteColor = new Color(baseVal, baseVal + 0.01f, baseVal, 1f);
                 return Color.Lerp(concreteColor, streakColor, streakStrength * 0.65f);
-            });
-
-            var hazardTex = SaveProceduralPng(hazardTexPath, 256, 128, (x, y) =>
-            {
-                var u = x / 256f;
-                var v = y / 128f;
-                var grit = (Hash2D(x, y, 71) - 0.5f) * 0.08f;
-                var rustNoise = Hash2D(x / 3, y / 3, 109);
-                var steel = new Color(0.18f + grit, 0.19f + grit, 0.20f + grit, 1f);
-
-                // Weathered amber/charcoal diagonal hazard collar band across outer collar (v = 0.16..0.76)
-                if (v >= 0.16f && v <= 0.76f)
-                {
-                    var stripePhase = Mathf.Repeat(u * 8f + v * 2.2f, 1f);
-                    var isAmber = stripePhase < 0.48f;
-                    var stripeCol = isAmber
-                        ? new Color(0.76f + grit, 0.51f + grit, 0.13f, 1f)
-                        : new Color(0.11f + grit, 0.12f + grit, 0.13f, 1f);
-                    // Edge wear and corrosion flecks
-                    var wear = Mathf.Clamp01((rustNoise - 0.72f) * 3.5f);
-                    return Color.Lerp(stripeCol, new Color(0.24f, 0.16f, 0.12f, 1f), wear);
-                }
-
-                var collarRust = Mathf.Clamp01((rustNoise - 0.65f) * 2.5f);
-                return Color.Lerp(steel, new Color(0.26f, 0.17f, 0.12f, 1f), collarRust * 0.7f);
             });
 
             var concreteMat = EnsureLitTexMaterial(
@@ -1840,13 +1825,7 @@ namespace ReefRescue.Editor
                 new Color(0.03f, 0.04f, 0.04f, 1f),
                 0.08f,
                 0f);
-            var rimMat = EnsureLitTexMaterial(
-                "Assets/_Game/Reef/Materials/M_StormDrainRim.mat",
-                "M_StormDrainRim",
-                new Color(0.88f, 0.86f, 0.82f, 1f),
-                0.32f,
-                0.38f,
-                hazardTex);
+            var rimMat = EnsureStormDrainRimMaterial(concreteTex);
             var rustMat = EnsureLitTexMaterial(
                 "Assets/_Game/Reef/Materials/M_StormDrainRust.mat",
                 "M_StormDrainRust",
@@ -1854,44 +1833,34 @@ namespace ReefRescue.Editor
                 0.24f,
                 0.58f);
 
-            var marioMesh = BuildMarioDrainPipeMesh();
+            var pipeMesh = BuildStormDrainPipeMesh();
 
             var root = PrefabUtility.LoadPrefabContents(drainPath);
             try
             {
-                foreach (var oldName in new[] { "BuriedPipeSleeve", "ConcreteHeadwall", "PipeEmbankmentMound", "MarioDrainPipe", "PipeGrateBar_0", "PipeGrateBar_1", "PipeGrateBar_2" })
+                foreach (var oldName in new[] { "BuriedPipeSleeve", "ConcreteHeadwall", "PipeEmbankmentMound", StormDrainPipeName, LegacyStormDrainPipeName, "PipeGrateBar_0", "PipeGrateBar_1", "PipeGrateBar_2" })
                 {
                     var old = root.transform.Find(oldName);
                     if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
                 }
 
-                // Hide the legacy grey cylinder mesh & collider while keeping hierarchy clean
-                var legacy = root.transform.Find("SM_StormDrainPipe");
-                if (legacy)
-                {
-                    foreach (var mr in legacy.GetComponentsInChildren<MeshRenderer>(true)) mr.enabled = false;
-                    foreach (var col in legacy.GetComponentsInChildren<Collider>(true)) col.enabled = false;
-                }
+                var pipeGo = new GameObject(StormDrainPipeName);
+                pipeGo.transform.SetParent(root.transform, false);
+                var pipeMf = pipeGo.AddComponent<MeshFilter>();
+                pipeMf.sharedMesh = pipeMesh;
+                var pipeMr = pipeGo.AddComponent<MeshRenderer>();
+                pipeMr.sharedMaterials = new[] { concreteMat, interiorMat, rimMat };
+                var pipeMc = pipeGo.AddComponent<MeshCollider>();
+                pipeMc.sharedMesh = pipeMesh;
+                pipeMc.convex = false;
 
-                // 1. Industrial concrete storm outfall pipe emerging vertically from the seabed and bending horizontally seaward
-                var marioGo = new GameObject("MarioDrainPipe");
-                marioGo.transform.SetParent(root.transform, false);
-                var marioMf = marioGo.AddComponent<MeshFilter>();
-                marioMf.sharedMesh = marioMesh;
-                var marioMr = marioGo.AddComponent<MeshRenderer>();
-                marioMr.sharedMaterials = new[] { concreteMat, interiorMat, rimMat };
-                var marioMc = marioGo.AddComponent<MeshCollider>();
-                marioMc.sharedMesh = marioMesh;
-                marioMc.convex = false;
-
-                // 1b. Recessed rusted iron grate bars inside the outfall mouth (visual only, no colliders)
                 float[] grateXs = { -0.24f, 0f, 0.24f };
                 float[] grateHeights = { 0.84f, 0.96f, 0.84f };
                 for (var g = 0; g < grateXs.Length; g++)
                 {
                     var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     bar.name = $"PipeGrateBar_{g}";
-                    bar.transform.SetParent(marioGo.transform, false);
+                    bar.transform.SetParent(pipeGo.transform, false);
                     bar.transform.localPosition = new Vector3(grateXs[g], 1.30f, 0.70f);
                     bar.transform.localRotation = Quaternion.identity;
                     bar.transform.localScale = new Vector3(0.045f, grateHeights[g], 0.045f);
@@ -1901,7 +1870,6 @@ namespace ReefRescue.Editor
                     if (barMr) barMr.sharedMaterial = rustMat;
                 }
 
-                // 2. Vertical buried shaft extension reaching deeper underground below seabed
                 var sleeve = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 sleeve.name = "BuriedPipeSleeve";
                 sleeve.transform.SetParent(root.transform, false);
@@ -1911,7 +1879,6 @@ namespace ReefRescue.Editor
                 var sleeveMr = sleeve.GetComponent<MeshRenderer>();
                 if (sleeveMr) sleeveMr.sharedMaterial = concreteMat;
 
-                // 3. Natural seabed sand/rock collar hugging the vertical pipe base (visual only, no inflated SphereColliders)
                 var rockMat = AssetDatabase.LoadAssetAtPath<Material>(RockDropOffMatPath) ?? concreteMat;
                 var sandMat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath) ?? rockMat;
                 var moundRoot = new GameObject("PipeEmbankmentMound");
@@ -1944,7 +1911,6 @@ namespace ReefRescue.Editor
                     if (bMr) bMr.sharedMaterial = i % 2 == 0 ? sandMat : rockMat;
                 }
 
-                // 4. Position pollution outflow stream just outside the pipe mouth so billboards never clip walls
                 var outflow = root.transform.Find("Outflow");
                 if (outflow)
                 {
@@ -1993,25 +1959,21 @@ namespace ReefRescue.Editor
             void AddBox(string boxName, Vector3 center, Vector3 size, Vector3? euler = null) =>
                 AddSolidBoxColliderChild(colRoot.transform, boxName, center, size, euler);
 
-            // 4 corner posts leaving >2.2m wide x 1.38m tall clear crouch passageways underneath the lifeguard platform
             AddBox("Post_FL", new Vector3(towerCenterX - postHalfX, 1.30f, postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
             AddBox("Post_FR", new Vector3(towerCenterX + postHalfX, 1.30f, postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
             AddBox("Post_BL", new Vector3(towerCenterX - postHalfX, 1.30f, -postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
             AddBox("Post_BR", new Vector3(towerCenterX + postHalfX, 1.30f, -postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
 
-            // Under-deck block/platform skirt: standing (1.8m) hits at 1.38m, crouching (1.0m) slips right under
             AddBox("UnderDeckBeam", new Vector3(towerCenterX, 1.98f, 0f), new Vector3(3.04f, 1.20f, 2.62f));
             AddBox("PlatformDeck", new Vector3(0f, 2.54f, 0f), new Vector3(3.64f, 0.16f, 2.74f));
             AddBox("ChairBase", new Vector3(seatLocal.x, 2.84f, seatLocal.z), new Vector3(0.95f, 0.56f, 0.95f));
 
-            // Solid deck railings/fences with clear stair entry opening (Z in [-0.89..+0.49])
             AddBox("Fence_Front", new Vector3(0f, 3.15f, 1.24f), new Vector3(3.64f, 1.12f, 0.22f));
             AddBox("Fence_Back", new Vector3(0f, 3.15f, -1.24f), new Vector3(3.64f, 1.12f, 0.22f));
             AddBox("Fence_FarSide", new Vector3(-stairsSign * 1.72f, 3.15f, 0f), new Vector3(0.22f, 1.12f, 2.64f));
             AddBox("Fence_StairSide_Front", new Vector3(stairsSign * 1.72f, 3.15f, 0.89f), new Vector3(0.22f, 1.12f, 0.80f));
             AddBox("Fence_StairSide_Back", new Vector3(stairsSign * 1.72f, 3.15f, -1.09f), new Vector3(0.22f, 1.12f, 0.40f));
 
-            // Sloped staircase handrails (widened cleanly for standing walk-up)
             var stairBottom = new Vector3(stairsSign * 5.20f, 0.55f, 0f);
             var stairTop = new Vector3(stairsSign * 1.75f, 3.05f, 0f);
             var stairDelta = stairTop - stairBottom;
@@ -2020,7 +1982,6 @@ namespace ReefRescue.Editor
             AddBox("StairRail_Front", new Vector3(stairMid.x, stairMid.y + 0.42f, 0.48f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
             AddBox("StairRail_Back", new Vector3(stairMid.x, stairMid.y + 0.42f, -0.88f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
 
-            // Upper 4 roof posts & solid hip roof colliders (>=2.10m clear standing headroom above 2.62m deck)
             AddBox("UpperPost_FL", new Vector3(-1.44f, 3.72f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
             AddBox("UpperPost_FR", new Vector3(1.44f, 3.72f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
             AddBox("UpperPost_BL", new Vector3(-1.44f, 3.72f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
@@ -2092,7 +2053,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(clinicGo);
             }
 
-            // Coastal palm & almond trees lining beach flanks and framing the clinic
             var palmsRoot = GameObject.Find("BeachPalms");
             if (palmsRoot) UnityEngine.Object.DestroyImmediate(palmsRoot);
             palmsRoot = new GameObject("BeachPalms");
@@ -2135,7 +2095,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // Place Townsfolk (Bu Sari, Pak Darto, Pak Hadi) near tower & shack
             var npcContainer = GameObject.Find("Townsfolk");
             if (npcContainer) UnityEngine.Object.DestroyImmediate(npcContainer);
             npcContainer = new GameObject("Townsfolk");
@@ -2156,7 +2115,6 @@ namespace ReefRescue.Editor
             SpawnTownsfolk("Assets/_Game/Townsfolk/Prefabs/P_PakDarto.prefab", "P_PakDarto", new Vector3(8.5f, 0.5f, -3.5f), -150f);
             SpawnTownsfolk("Assets/_Game/Townsfolk/Prefabs/P_PakHadi.prefab", "P_PakHadi", new Vector3(-9.5f, 0.5f, -11.5f), 145f);
 
-            // Place Beach Tourists unlocked by Beach Rating
             var touristsRoot = GameObject.Find("BeachTourists");
             if (touristsRoot) UnityEngine.Object.DestroyImmediate(touristsRoot);
             touristsRoot = new GameObject("BeachTourists");
@@ -2209,7 +2167,6 @@ namespace ReefRescue.Editor
             ReplaceScenePrefab("P_Zone3_DropOff", Zone3DropOffPath, new Vector3(0f, -14.5f, 178f));
             ReplaceScenePrefab("P_Zone3_Atmosphere", Zone3AtmoPath, new Vector3(0f, -14.5f, 178f));
 
-            // Pelangi Plan props placed cleanly in scene, hidden until Ending A
             var pelangiGo = GameObject.Find("PelangiPlanProps");
             if (pelangiGo) UnityEngine.Object.DestroyImmediate(pelangiGo);
             pelangiGo = new GameObject("PelangiPlanProps");
@@ -2283,7 +2240,6 @@ namespace ReefRescue.Editor
                 "Assets/_Game/Creatures/Prefabs/P_FishSchool_Butterflyfish.prefab"
             };
 
-            // Reparent loose Zone 1 jellyfish under Zone1_Creatures so JellyfishThinning receives Lagoon ZoneId
             if (z1Zone)
             {
                 foreach (var jt in UnityEngine.Object.FindObjectsByType<JellyfishThinning>(FindObjectsInactive.Include))
@@ -2352,7 +2308,6 @@ namespace ReefRescue.Editor
             BuildZoneCreatures("Zone2_Creatures", ZoneId.CoralGarden, new Vector3(0f, -10.5f, 143f), new Vector3(34f, 8f, 38f), 5, 4, -13.8f);
             BuildZoneCreatures("Zone3_Creatures", ZoneId.DropOff, new Vector3(0f, -18.5f, 232f), new Vector3(36f, 9f, 40f), 6, 5, -22.2f);
 
-            // Trapped Sea Turtle in Ghost Net at Zone 3 Deep Drop-Off
             var oldTurtle = GameObject.Find("P_TurtleGhostNet");
             if (oldTurtle) UnityEngine.Object.DestroyImmediate(oldTurtle);
             var turtlePf = AssetDatabase.LoadAssetAtPath<GameObject>(TurtlePrefabPath);
@@ -2397,7 +2352,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // Rain setback trash pouring from StormDrain (Zone 1 Lagoon, inactive until Chapter 2 Rain Night)
             string[] rainDrainItems =
             {
                 "Cup", "Straw", "PlasticBag", "Wrapper", "PlasticBottle",
@@ -2411,7 +2365,6 @@ namespace ReefRescue.Editor
                     c.position = new Vector3(c.position.x - 10f, GroundYAt(c.position.x - 10f, c.position.z, -7.85f) + 0.02f, c.position.z);
             }
 
-            // Zone 2 Coral Garden trash (24 items spanning Uncommon, Rare, plus Sari/visitor items)
             string[] z2Types =
             {
                 "GlassBottle", "FlipFlop", "FishingLine", "PlasticCrate", "GlassBottle", "FlipFlop",
@@ -2421,7 +2374,6 @@ namespace ReefRescue.Editor
             };
             SpawnZoneTrash("Zone2_Trash", ZoneId.CoralGarden, z2Types, 126f, 162f, 15.5f, -13.85f, 3307);
 
-            // Zone 3 Deep Drop-Off trash (24 items featuring Rare & Legendary items including GhostNet, UnderwaterCamera, ShoppingTrolley)
             string[] z3Types =
             {
                 "Tyre", "RustyPaintCan", "ShoppingTrolley", "GhostNet", "UnderwaterCamera", "FishingLine",
@@ -2431,7 +2383,6 @@ namespace ReefRescue.Editor
             };
             SpawnZoneTrash("Zone3_Trash", ZoneId.DropOff, z3Types, 212f, 250f, 16.5f, -22.2f, 4409);
 
-            // Ending B decorative returning trash near StormDrain & Lagoon (inactive unless Ending B plays)
             string[] endingBTypes = { "Cup", "Straw", "PlasticBag", "Wrapper", "SodaCan", "PlasticBottle", "RustyPaintCan", "Cup" };
             SpawnZoneTrash("EndingB_DriftTrash", ZoneId.Lagoon, endingBTypes, 24f, 64f, 14f, -7.85f, 5511, startActive: false);
         }
@@ -2462,7 +2413,6 @@ namespace ReefRescue.Editor
                 var insideDock = hasDockBounds && p.x >= dockBounds.min.x && p.x <= dockBounds.max.x && p.z >= dockBounds.min.z && p.z <= dockBounds.max.z;
                 if (!insideDock && p.y <= -0.35f) continue;
 
-                // Relocate any dock-overlapping or above-water trash onto the Lagoon seabed well away from the dock
                 float nx = 0f, nz = 32f, ny = -6.5f;
                 for (var attempt = 0; attempt < 20; attempt++)
                 {
@@ -2511,7 +2461,6 @@ namespace ReefRescue.Editor
                 else if (zh.Zone == ZoneId.DropOff) dropOffZone = zh;
             }
 
-            // 1. Place StoryOverlaysUI
             var oldOverlays = GameObject.Find("P_StoryOverlaysUI");
             if (oldOverlays) UnityEngine.Object.DestroyImmediate(oldOverlays);
             var overlaysPf = AssetDatabase.LoadAssetAtPath<GameObject>(StoryOverlaysUiPrefabPath);
@@ -2520,7 +2469,6 @@ namespace ReefRescue.Editor
             var overlaysUi = overlaysGo.GetComponent<StoryOverlaysUi>();
             overlaysUi.SetSwim(swim);
 
-            // Include P_StoryOverlaysUI in GameMenus hiddenWhileMenuOpen
             if (menus)
             {
                 var soMenus = new SerializedObject(menus);
@@ -2538,7 +2486,6 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 2. Build TrappedIvan at Zone 3 Drop-Off next to TrappedSeaTurtle
             GameObject oldIvanTrapped;
             while ((oldIvanTrapped = FindSceneObjectIncludingInactive("IvanTrapped")) != null)
                 UnityEngine.Object.DestroyImmediate(oldIvanTrapped);
@@ -2589,7 +2536,6 @@ namespace ReefRescue.Editor
             soTi.ApplyModifiedPropertiesWithoutUndo();
             ivanTrappedGo.SetActive(false);
 
-            // 3. Build AwardBadge + EndingFlyover
             var oldFlyover = GameObject.Find("EndingFlyover");
             if (oldFlyover) UnityEngine.Object.DestroyImmediate(oldFlyover);
             var flyGo = new GameObject("EndingFlyover");
@@ -2628,7 +2574,6 @@ namespace ReefRescue.Editor
                 atmoList,
                 zoneList);
 
-            // 4. Wire StoryManager, BeachRating, ReefProgressTracker onto Story GameObject
             var storyGo = chapterOne ? chapterOne.gameObject : GameObject.Find("Story");
             if (!storyGo) storyGo = new GameObject("Story");
 
@@ -2684,7 +2629,6 @@ namespace ReefRescue.Editor
             soSm.FindProperty("pakHadiPortrait").objectReferenceValue = Portrait("T_PakHadi_Portrait");
             soSm.ApplyModifiedPropertiesWithoutUndo();
 
-            // 5. Wire TownsfolkNpc onto Bu Sari, Pak Darto, Pak Hadi, and Ivan
             void WireNpc(GameObject go, string speaker, Texture2D portrait)
             {
                 if (!go) return;
@@ -2698,7 +2642,6 @@ namespace ReefRescue.Editor
             WireNpc(pakHadi, "Pak Hadi", Portrait("T_PakHadi_Portrait"));
             WireNpc(ivanBeach, "Ivan", Portrait("T_Ivan_Portrait"));
 
-            // 6. Wire Shop & Clinic player references cleanly
             if (shop && swim)
             {
                 var soShop = new SerializedObject(shop);
@@ -2728,7 +2671,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(collector);
             }
 
-            // 7. Wire GameSessionController for all 3 zones & full story save/restore
             var session = storyGo.GetComponent<GameSessionController>();
             if (session)
             {
@@ -2743,7 +2685,6 @@ namespace ReefRescue.Editor
                 soSes.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // 8. Wire P_Lifeguard if any scene references need confirming
             var lifeguard = UnityEngine.Object.FindAnyObjectByType<LifeguardRescue>(FindObjectsInactive.Include);
             if (lifeguard)
             {
@@ -2757,7 +2698,6 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(lifeguard);
             }
 
-            // 9. Wire TutorialGuide chapter guidance references
             var tutorial = UnityEngine.Object.FindAnyObjectByType<TutorialGuide>(FindObjectsInactive.Include);
             if (tutorial)
             {

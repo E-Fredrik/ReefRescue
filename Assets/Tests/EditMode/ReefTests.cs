@@ -655,7 +655,7 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void LagoonSlopeLightSandUvsMarioPipeAndWorldCollisionsAreConfigured()
+        public void LagoonSlopeLightSandUvsStormDrainPipeAndWorldCollisionsAreConfigured()
         {
             var slopeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_LagoonSlope.asset");
             var zoneBridgeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_Zone1To2Slope.asset");
@@ -677,20 +677,21 @@ namespace ReefRescue.Tests
             Assert.AreEqual(reefMat.GetFloat("_SpecularHighlights"), slopeMat.GetFloat("_SpecularHighlights"), 0.01f);
 
             var drainPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab");
-            var marioChild = drainPf.transform.Find("MarioDrainPipe");
-            Assert.IsNotNull(marioChild, "MarioDrainPipe missing on P_StormDrain");
-            var marioMf = marioChild.GetComponent<MeshFilter>();
-            var marioMr = marioChild.GetComponent<MeshRenderer>();
-            Assert.IsNotNull(marioMf);
-            Assert.AreEqual(3, marioMf.sharedMesh.subMeshCount);
-            Assert.GreaterOrEqual(marioMr.sharedMaterials.Length, 3);
-            Assert.AreEqual("M_StormDrainConcrete", marioMr.sharedMaterials[0].name);
-            Assert.AreEqual("M_StormDrainInterior", marioMr.sharedMaterials[1].name);
-            Assert.AreEqual("M_StormDrainRim", marioMr.sharedMaterials[2].name);
+            var pipeChild = drainPf.transform.Find("StormDrainPipe");
+            Assert.IsNotNull(pipeChild, "StormDrainPipe missing on P_StormDrain");
+            Assert.IsNull(drainPf.transform.Find("SM_StormDrainPipe"), "Legacy SM_StormDrainPipe child must be gone from P_StormDrain");
+            var pipeMf = pipeChild.GetComponent<MeshFilter>();
+            var pipeMr = pipeChild.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(pipeMf);
+            Assert.AreEqual(3, pipeMf.sharedMesh.subMeshCount);
+            Assert.GreaterOrEqual(pipeMr.sharedMaterials.Length, 3);
+            Assert.AreEqual("M_StormDrainConcrete", pipeMr.sharedMaterials[0].name);
+            Assert.AreEqual("M_StormDrainInterior", pipeMr.sharedMaterials[1].name);
+            Assert.AreEqual("M_StormDrainRim", pipeMr.sharedMaterials[2].name);
 
             // Verify Submesh 1 inner-bore normals point radially INWARD toward centerline (0, 1.30, z) and back cap points +Z
-            var pipeVerts = marioMf.sharedMesh.vertices;
-            var boreTris = marioMf.sharedMesh.GetTriangles(1);
+            var pipeVerts = pipeMf.sharedMesh.vertices;
+            var boreTris = pipeMf.sharedMesh.GetTriangles(1);
             Assert.Greater(boreTris.Length, 0);
             var boreCenterXY = new Vector2(0f, 1.30f);
             var boreTriCount = 0;
@@ -907,6 +908,146 @@ namespace ReefRescue.Tests
             {
                 CloseIfOpened(scene, openedByTest);
             }
+        }
+
+        [Test]
+        public void PerimeterBuoysAreDressedNavigationBuoys()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_NavBuoy.prefab");
+            Assert.IsNotNull(prefab, "P_NavBuoy prefab is missing");
+            var mesh = prefab.GetComponent<MeshFilter>().sharedMesh;
+            var materials = prefab.GetComponent<MeshRenderer>().sharedMaterials;
+            Assert.AreEqual(5, mesh.subMeshCount, "Buoy needs red, white, metal, lamp and foam parts");
+            Assert.AreEqual(mesh.subMeshCount, materials.Length);
+            for (var i = 0; i < mesh.subMeshCount; i++)
+            {
+                Assert.Greater(mesh.GetIndexCount(i), 0, $"Buoy part {i} is empty");
+                Assert.IsNotNull(materials[i], $"Buoy part {i} has no material");
+            }
+            Assert.Greater(mesh.vertexCount, 1500, "Buoy should be smooth, not a few primitive sides");
+            Assert.Greater(mesh.bounds.max.y, 1.6f, "Buoy needs a tower with a top mark");
+            Assert.Less(mesh.bounds.min.y, -0.3f, "Buoy float should sit below the waterline");
+            Assert.Greater(mesh.bounds.extents.x, 0.65f, "Buoy float needs a flared collar");
+            Assert.IsTrue(materials[3].IsKeywordEnabled("_EMISSION"), "Buoy lamp should glow");
+
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                var root = FindInScene(scene, "WorldBackdrop/PerimeterBuoys");
+                Assert.IsNotNull(root);
+                Assert.Greater(root.transform.childCount, 20);
+                foreach (Transform buoy in root.transform)
+                {
+                    Assert.IsNotNull(buoy.GetComponent<BoatBob>(), $"{buoy.name} should bob on the waves");
+                    Assert.AreEqual(1, buoy.childCount, $"{buoy.name} should hold only the dressed buoy");
+                    Assert.AreEqual(prefab, PrefabUtility.GetCorrespondingObjectFromSource(buoy.GetChild(0).gameObject), $"{buoy.name} is not a P_NavBuoy");
+                }
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
+
+        [Test]
+        public void IslandTreeCanopiesSitOnGroundedTrunks()
+        {
+            var atlas = new Texture2D(2, 2);
+            atlas.LoadImage(System.IO.File.ReadAllBytes("Assets/_Game/Reef/Textures/T_PelangiCoast_BaseColor.png"));
+            try
+            {
+                foreach (var name in new[] { "Broad", "Peak", "Ridge" })
+                {
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/_Game/Reef/Meshes/SM_PelangiIsland{name}_Clean.asset");
+                    Assert.IsNotNull(mesh, name);
+                    var verts = mesh.vertices;
+                    var uvs = mesh.uv;
+                    var ground = mesh.GetTriangles(0);
+                    var parts = WeldedParts(verts, mesh.GetTriangles(1));
+
+                    var canopies = new List<Bounds>();
+                    var trunks = new List<Bounds>();
+                    foreach (var part in parts)
+                    {
+                        var bounds = new Bounds(verts[part[0]], Vector3.zero);
+                        var uvSum = Vector2.zero;
+                        foreach (var v in part) { bounds.Encapsulate(verts[v]); uvSum += uvs[v]; }
+                        var tint = atlas.GetPixelBilinear(uvSum.x / part.Count, uvSum.y / part.Count);
+                        if (tint.g > tint.r * 1.3f && tint.g > tint.b * 1.1f) canopies.Add(bounds);
+                        else if (tint.r > tint.g && tint.g > tint.b) trunks.Add(bounds);
+                    }
+
+                    Assert.Greater(canopies.Count, 60, $"{name}: expected the island's tree canopies");
+                    foreach (var trunk in trunks)
+                    {
+                        var groundY = GroundHeight(verts, ground, trunk.center.x, trunk.center.z);
+                        Assert.IsTrue(groundY.HasValue, $"{name}: trunk at {trunk.center} is off the island");
+                        Assert.LessOrEqual(trunk.min.y, groundY.Value, $"{name}: trunk at {trunk.center} floats above the slope");
+                    }
+                    foreach (var canopy in canopies)
+                    {
+                        var hasTrunk = trunks.Exists(t =>
+                            Mathf.Abs(t.center.x - canopy.center.x) <= canopy.extents.x + 0.25f &&
+                            Mathf.Abs(t.center.z - canopy.center.z) <= canopy.extents.z + 0.25f &&
+                            t.max.y >= canopy.min.y && t.max.y <= canopy.max.y);
+                        Assert.IsTrue(hasTrunk, $"{name}: canopy at {canopy.center} has no trunk holding it up");
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(atlas);
+            }
+        }
+
+        static List<List<int>> WeldedParts(Vector3[] verts, int[] tris)
+        {
+            var parent = new Dictionary<Vector3Int, Vector3Int>();
+            Vector3Int Key(int v) => new Vector3Int(Mathf.RoundToInt(verts[v].x * 50f), Mathf.RoundToInt(verts[v].y * 50f), Mathf.RoundToInt(verts[v].z * 50f));
+            Vector3Int Root(Vector3Int k)
+            {
+                if (!parent.TryGetValue(k, out var p)) { parent[k] = k; return k; }
+                while (p != k) { k = p; p = parent[k]; }
+                return k;
+            }
+            for (var i = 0; i < tris.Length; i += 3)
+            {
+                var a = Root(Key(tris[i]));
+                var b = Root(Key(tris[i + 1]));
+                var c = Root(Key(tris[i + 2]));
+                if (b != a) parent[b] = a;
+                if (c != a) parent[c] = a;
+            }
+            var groups = new Dictionary<Vector3Int, HashSet<int>>();
+            foreach (var t in tris)
+            {
+                var r = Root(Key(t));
+                if (!groups.TryGetValue(r, out var set)) groups[r] = set = new HashSet<int>();
+                set.Add(t);
+            }
+            var result = new List<List<int>>();
+            foreach (var set in groups.Values) result.Add(new List<int>(set));
+            return result;
+        }
+
+        static float? GroundHeight(Vector3[] verts, int[] tris, float x, float z)
+        {
+            float? best = null;
+            for (var i = 0; i < tris.Length; i += 3)
+            {
+                var a = verts[tris[i]];
+                var b = verts[tris[i + 1]];
+                var c = verts[tris[i + 2]];
+                var d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                if (Mathf.Abs(d) < 1e-8f) continue;
+                var w1 = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+                var w2 = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+                var w3 = 1f - w1 - w2;
+                if (w1 < 0f || w2 < 0f || w3 < 0f) continue;
+                var y = w1 * a.y + w2 * b.y + w3 * c.y;
+                if (best == null || y > best) best = y;
+            }
+            return best;
         }
     }
 }
