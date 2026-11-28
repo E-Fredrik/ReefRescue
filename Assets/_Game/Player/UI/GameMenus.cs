@@ -34,6 +34,10 @@ namespace ReefRescue.Player
         VisualElement saveDrawer;
         ScrollView saveList;
         Label saveEmpty;
+        Label saveNote;
+        Label playSub;
+        Button newFileBtn;
+        string pendingDeleteId;
         Label continueSub;
         Label saveStatus;
         Label audioLabel;
@@ -56,6 +60,8 @@ namespace ReefRescue.Player
             saveDrawer = root.Q("save-drawer");
             saveList = root.Q<ScrollView>("save-list");
             saveEmpty = root.Q<Label>("save-empty");
+            saveNote = root.Q<Label>("save-note");
+            playSub = root.Q<Label>("play-sub");
             continueBtn = root.Q<Button>("continue");
             continueSub = root.Q<Label>("continue-sub");
             saveStatus = root.Q<Label>("save-status");
@@ -67,7 +73,7 @@ namespace ReefRescue.Player
             if (playBtn != null) playBtn.clicked += PlayNewGame;
             var filesBtn = root.Q<Button>("save-files");
             if (filesBtn != null) filesBtn.clicked += ToggleSaveDrawer;
-            var newFileBtn = root.Q<Button>("new-file-btn");
+            newFileBtn = root.Q<Button>("new-file-btn");
             if (newFileBtn != null) newFileBtn.clicked += PlayNewGame;
             var closeDrawerBtn = root.Q<Button>("close-drawer-btn");
             if (closeDrawerBtn != null) closeDrawerBtn.clicked += CloseSaveDrawer;
@@ -141,7 +147,6 @@ namespace ReefRescue.Player
                 if (saveDrawer != null && !saveDrawer.ClassListContains("hidden")) CloseSaveDrawer();
                 return;
             }
-            // Close active in-game panels (Gear Shop, Recycling Bins, Trash Log) before opening Pause Menu
             if (ModalUiCoordinator.TryCloseTopModal())
             {
                 PlaySfx(UiSounds.Click);
@@ -197,31 +202,28 @@ namespace ReefRescue.Player
             if (continueBtn != null)
                 continueBtn.EnableInClassList("hidden", latest == null);
             if (continueSub != null && latest != null)
-            {
-                var avgReef = Mathf.RoundToInt(((latest.zone1Health + latest.zone2Health + latest.zone3Health) / 3f) * 100f);
-                continueSub.text = $"{latest.slotName} · {latest.coins} coins · {avgReef}% reef · {Mathf.RoundToInt(latest.beachRating)} rating";
-            }
+                continueSub.text = $"{latest.slotName} · {SaveSlotRules.Summary(latest)}";
             RefreshSaveList();
         }
 
         void ToggleSaveDrawer()
         {
             if (saveDrawer == null) return;
-            var hidden = saveDrawer.ClassListContains("hidden");
-            if (hidden)
-            {
-                RefreshSaveList();
-                saveDrawer.RemoveFromClassList("hidden");
-            }
-            else
-            {
-                saveDrawer.AddToClassList("hidden");
-            }
+            if (saveDrawer.ClassListContains("hidden")) OpenSaveDrawer();
+            else CloseSaveDrawer();
             PlaySfx(UiSounds.Click);
+        }
+
+        void OpenSaveDrawer()
+        {
+            if (saveDrawer == null) return;
+            RefreshSaveList();
+            saveDrawer.RemoveFromClassList("hidden");
         }
 
         void CloseSaveDrawer()
         {
+            pendingDeleteId = null;
             if (saveDrawer != null) saveDrawer.AddToClassList("hidden");
         }
 
@@ -230,7 +232,17 @@ namespace ReefRescue.Player
             if (saveList == null) return;
             saveList.Clear();
             var slots = GameSaveSystem.ListSlots();
+            var canCreate = SaveSlotRules.CanCreateSlot(slots.Count);
             if (saveEmpty != null) saveEmpty.EnableInClassList("hidden", slots.Count > 0);
+            if (newFileBtn != null) newFileBtn.EnableInClassList("hidden", !canCreate);
+            if (saveNote != null)
+            {
+                saveNote.text = SaveSlotRules.SlotsFullMessage;
+                saveNote.EnableInClassList("hidden", canCreate);
+            }
+            if (playSub != null)
+                playSub.text = canCreate ? "Start a fresh Reef Rescue file" : SaveSlotRules.SlotsFullMessage;
+            Button focusAfterRefresh = null;
             foreach (var slot in slots)
             {
                 var row = new VisualElement();
@@ -241,25 +253,36 @@ namespace ReefRescue.Player
                 var nameLbl = new Label(slot.slotName);
                 nameLbl.AddToClassList("display");
                 nameLbl.AddToClassList("save-slot-name");
-                var avgReef = Mathf.RoundToInt(((slot.zone1Health + slot.zone2Health + slot.zone3Health) / 3f) * 100f);
-                var meta = new Label($"{slot.coins} coins · {avgReef}% reef · {Mathf.RoundToInt(slot.beachRating)} rating");
+                var id = slot.slotId;
+                var confirming = id == pendingDeleteId;
+                var meta = new Label(confirming ? "Delete this dive file for good?" : SaveSlotRules.Summary(slot));
                 meta.AddToClassList("save-slot-meta");
                 info.Add(nameLbl);
                 info.Add(meta);
-
-                var id = slot.slotId;
-                var loadBtn = new Button(() => LoadFile(id)) { text = "LOAD" };
-                loadBtn.AddToClassList("save-action-btn");
-                loadBtn.AddToClassList("primary");
-                var delBtn = new Button(() => DeleteFile(id)) { text = "DELETE" };
-                delBtn.AddToClassList("save-action-btn");
-                delBtn.AddToClassList("danger");
-
                 row.Add(info);
-                row.Add(loadBtn);
-                row.Add(delBtn);
+
+                if (confirming)
+                {
+                    row.Add(SaveActionButton("YES", "danger", () => ConfirmDeleteFile(id)));
+                    focusAfterRefresh = SaveActionButton("NO", "primary", CancelDeleteFile);
+                    row.Add(focusAfterRefresh);
+                }
+                else
+                {
+                    row.Add(SaveActionButton("LOAD", "primary", () => LoadFile(id)));
+                    row.Add(SaveActionButton("DELETE", "danger", () => AskDeleteFile(id)));
+                }
                 saveList.Add(row);
             }
+            if (focusAfterRefresh != null) focusAfterRefresh.schedule.Execute(focusAfterRefresh.Focus);
+        }
+
+        static Button SaveActionButton(string text, string style, Action onClick)
+        {
+            var button = new Button(onClick) { text = text };
+            button.AddToClassList("save-action-btn");
+            button.AddToClassList(style);
+            return button;
         }
 
         void WireHover(Button button)
@@ -281,6 +304,11 @@ namespace ReefRescue.Player
         void PlayNewGame()
         {
             PlaySfx(UiSounds.Click);
+            if (!GameSessionController.CanStartNewGame)
+            {
+                OpenSaveDrawer();
+                return;
+            }
             if (GameSessionController.Instance) GameSessionController.Instance.StartNewGame();
             else StartNewGameFromMainMenu();
         }
@@ -291,9 +319,24 @@ namespace ReefRescue.Player
             if (GameSessionController.Instance) GameSessionController.Instance.LoadSlot(slotId);
         }
 
-        void DeleteFile(string slotId)
+        void AskDeleteFile(string slotId)
         {
             PlaySfx(UiSounds.Click);
+            pendingDeleteId = slotId;
+            RefreshSaveList();
+        }
+
+        void CancelDeleteFile()
+        {
+            PlaySfx(UiSounds.Click);
+            pendingDeleteId = null;
+            RefreshSaveList();
+        }
+
+        void ConfirmDeleteFile(string slotId)
+        {
+            PlaySfx(UiSounds.Click);
+            pendingDeleteId = null;
             if (GameSessionController.Instance) GameSessionController.Instance.DeleteSlot(slotId);
             else GameSaveSystem.Delete(slotId);
             RefreshMainMenuState();

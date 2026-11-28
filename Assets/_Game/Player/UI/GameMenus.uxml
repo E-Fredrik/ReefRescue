@@ -19,7 +19,7 @@
                 <ui:Button name="play" class="menu-item delay-1">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
                         <ui:Label text="NEW GAME" class="menu-item-title" picking-mode="Ignore" />
-                        <ui:Label text="Start a fresh Reef Rescue file" class="menu-item-sub" picking-mode="Ignore" />
+                        <ui:Label name="play-sub" text="Start a fresh Reef Rescue file" class="menu-item-sub" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
@@ -46,6 +46,7 @@
                 </ui:VisualElement>
                 <ui:ScrollView name="save-list" class="save-list" />
                 <ui:Label name="save-empty" text="No saved dive files yet. Click + NEW FILE to start." class="save-empty hidden" />
+                <ui:Label name="save-note" class="save-empty hidden" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="pause-menu" class="menu-screen hidden">
