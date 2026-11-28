@@ -36,13 +36,14 @@ namespace ReefRescue.TrashBeach
             if (items.Count == 0) return;
             collector.PlaySound(TrashSounds.Spill);
             collector.RaiseBagChanged();
-            SpillPosition = Ground(where);
+            SpillPosition = Ground(where, out _, out _);
             for (var i = 0; i < items.Count; i++)
             {
                 var prefab = settings.PrefabFor(items[i]);
                 if (!prefab) continue;
-                var spot = Ground(where + SpillSettings.ScatterOffset(i, items.Count, settings.ScatterRadius));
-                var item = Instantiate(prefab, spot, Quaternion.Euler(0f, i * 137f, 0f));
+                Ground(where + SpillSettings.ScatterOffset(i, items.Count, settings.ScatterRadius), out var surfacePoint, out var surfaceNormal);
+                var item = Instantiate(prefab, surfacePoint, Quaternion.identity);
+                TrashNaturalPose.PlaceOnSurface(item.transform, surfacePoint, surfaceNormal, i + 17);
                 item.Setup(items[i], prefab.Zone, true);
                 item.Collected += OnRecovered;
                 spilled.Add(item);
@@ -60,16 +61,20 @@ namespace ReefRescue.TrashBeach
             SpillChanged?.Invoke();
         }
 
-        Vector3 Ground(Vector3 point)
+        Vector3 Ground(Vector3 point, out Vector3 surfacePoint, out Vector3 surfaceNormal)
         {
             var count = Physics.RaycastNonAlloc(point + Vector3.up, Vector3.down, hits, settings.MaxDropDistance, ~0, QueryTriggerInteraction.Ignore);
             var best = float.MaxValue;
+            surfacePoint = point;
+            surfaceNormal = Vector3.up;
             var ground = point;
             for (var i = 0; i < count; i++)
             {
                 var hit = hits[i];
                 if (hit.distance >= best || hit.collider.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<TrashItem>()) continue;
                 best = hit.distance;
+                surfacePoint = hit.point;
+                surfaceNormal = hit.normal;
                 ground = hit.point + Vector3.up * settings.GroundOffset;
             }
             return ground;

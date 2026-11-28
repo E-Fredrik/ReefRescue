@@ -71,6 +71,10 @@ MonoBehaviour:
   oxygen: {fileID: 0}
   health: {fileID: 0}
   lowOxygenPulseSeconds: 0.9
+  lowHealthFraction: 0.3
+  countUpSeconds: 0.5
+  objectiveSwapMs: 220
+  chapterHoldMs: 3800
 --- !u!1 &3584708710311657765
 GameObject:
   m_ObjectHideFlags: 0
@@ -252,7 +256,7 @@ MonoBehaviour:
   m_PanelSettings: {fileID: 11400000, guid: 3e61cbbf551bc43cc8bc0c30de86c0c3, type: 2}
   m_ParentUI: {fileID: 0}
   sourceAsset: {fileID: 9197481963319205126, guid: 9f3a5eee716ae48ae802cb4635809bce, type: 3}
-  m_SortingOrder: 1
+  m_SortingOrder: 15
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1920
@@ -325,7 +329,7 @@ MonoBehaviour:
   m_PanelSettings: {fileID: 11400000, guid: 3e61cbbf551bc43cc8bc0c30de86c0c3, type: 2}
   m_ParentUI: {fileID: 0}
   sourceAsset: {fileID: 9197481963319205126, guid: 9a979a784ab074125b80fc984d56af60, type: 3}
-  m_SortingOrder: 3
+  m_SortingOrder: 50
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1920
@@ -354,6 +358,7 @@ MonoBehaviour:
   - {fileID: 4698291913857105345}
   closeAnimationMs: 450
   hoverVolume: 0.35
+  gameUiFadeSeconds: 0.3
 --- !u!1 &8071623115367332543
 GameObject:
   m_ObjectHideFlags: 0
@@ -402,7 +407,7 @@ MonoBehaviour:
   m_PanelSettings: {fileID: 11400000, guid: 3e61cbbf551bc43cc8bc0c30de86c0c3, type: 2}
   m_ParentUI: {fileID: 0}
   sourceAsset: {fileID: 9197481963319205126, guid: 21f93787f09994247b0596e18ea56b35, type: 3}
-  m_SortingOrder: 2
+  m_SortingOrder: 25
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1920

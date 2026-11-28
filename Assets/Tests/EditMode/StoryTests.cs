@@ -110,5 +110,15 @@ namespace ReefRescue.Tests
             Assert.IsNull(script.Beat(ChapterOneStep.FirstDive));
             Object.DestroyImmediate(script);
         }
+
+        [Test]
+        public void TutorialProgressesThroughCoreGameplaySteps()
+        {
+            Assert.AreEqual(TutorialStage.CollectTrash, TutorialGuide.EvaluateStageAdvance(TutorialStage.HeadToWater, true, 0, false, false, false));
+            Assert.AreEqual(TutorialStage.SortAtBins, TutorialGuide.EvaluateStageAdvance(TutorialStage.CollectTrash, true, 1, false, false, false));
+            Assert.AreEqual(TutorialStage.CheckShop, TutorialGuide.EvaluateStageAdvance(TutorialStage.SortAtBins, false, 0, true, false, false));
+            Assert.AreEqual(TutorialStage.PlantCoral, TutorialGuide.EvaluateStageAdvance(TutorialStage.CheckShop, false, 0, true, true, false));
+            Assert.AreEqual(TutorialStage.Completed, TutorialGuide.EvaluateStageAdvance(TutorialStage.PlantCoral, true, 0, true, true, true));
+        }
     }
 }

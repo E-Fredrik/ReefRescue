@@ -52,7 +52,8 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsSpilled) GameEvents.RaiseTrashRemoved(zone);
             Collected?.Invoke(this);
-            Destroy(gameObject);
+            if (IsSpilled) Destroy(gameObject);
+            else gameObject.SetActive(false);
         }
     }
 }

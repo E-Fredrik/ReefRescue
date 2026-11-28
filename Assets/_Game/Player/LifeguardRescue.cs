@@ -22,6 +22,17 @@ namespace ReefRescue.Player
         public bool IsRescuing { get; private set; }
         public int RescueCount { get; private set; }
 
+        RescuePovController pov;
+
+        void Awake()
+        {
+            if (towCutscene)
+            {
+                pov = towCutscene.GetComponent<RescuePovController>();
+                if (!pov) pov = towCutscene.gameObject.AddComponent<RescuePovController>();
+            }
+        }
+
         void OnEnable() => GameEvents.PlayerBlackedOut += OnBlackedOut;
 
         void OnDisable() => GameEvents.PlayerBlackedOut -= OnBlackedOut;
@@ -40,17 +51,29 @@ namespace ReefRescue.Player
             yield return card.Fade(1f, settings.fadeSeconds);
 
             PlaceTow(where);
-            yield return card.Fade(0f, settings.fadeSeconds);
-            yield return new WaitForSeconds(settings.towSeconds);
+            // Eyelid blink modulation over drowned-body POV tow back to shore
+            yield return card.Fade(0.18f, settings.fadeSeconds * 0.9f);
+            var towRemaining = Mathf.Max(0.5f, settings.towSeconds);
+            var half = towRemaining * 0.48f;
+            yield return new WaitForSeconds(half * 0.5f);
+            yield return card.Fade(0.55f, half * 0.35f);
+            yield return card.Fade(0.15f, half * 0.35f);
+            yield return new WaitForSeconds(Mathf.Max(0f, towRemaining - half * 1.2f));
             yield return card.Fade(1f, settings.fadeSeconds);
-            towCutscene.Stop();
-            towCutscene.gameObject.SetActive(false);
 
-            swim.Teleport(shore.position, shore.rotation);
+            if (pov) pov.EndTow();
+            if (towCutscene)
+            {
+                towCutscene.Stop();
+                towCutscene.gameObject.SetActive(false);
+            }
+
+            if (shore) swim.Teleport(shore.position, shore.rotation);
             var charged = wallet ? wallet.Charge(settings.FeeFor(cause)) : 0;
             var spilled = spill ? spill.SpilledCount : 0;
             GameEvents.RaisePlayerRescued();
             yield return card.Fade(0f, settings.fadeSeconds);
+            if (sfx) sfx.PlayOneShot(PlayerSounds.Gasp, 0.7f);
 
             card.Show(cause, charged, spilled);
             if (sfx && charged > 0) sfx.PlayOneShot(RescueSounds.Register);
@@ -66,11 +89,14 @@ namespace ReefRescue.Player
 
         void PlaceTow(Vector3 where)
         {
-            var start = new Vector3(where.x, swim.WaterSurfaceY, where.z);
-            towCutscene.transform.SetPositionAndRotation(start, TowFacing(start, shore.position));
+            if (!towCutscene) return;
+            var start = new Vector3(where.x, swim ? swim.WaterSurfaceY : 0f, where.z);
+            var shorePos = shore ? shore.position : new Vector3(0f, 1f, -10f);
+            towCutscene.transform.SetPositionAndRotation(start, TowFacing(start, shorePos));
             towCutscene.gameObject.SetActive(true);
             towCutscene.time = 0;
             towCutscene.Play();
+            if (pov) pov.BeginTow(start, shorePos, settings.towSeconds);
         }
 
         public static Quaternion TowFacing(Vector3 from, Vector3 shorePoint)

@@ -1,6 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rr="ReefRescue.Player">
     <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
     <ui:VisualElement name="hud" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="drown-overlay" class="drown-overlay" picking-mode="Ignore" />
+        <ui:VisualElement name="water-drip-overlay" class="water-drip-overlay" picking-mode="Ignore" />
         <ui:VisualElement class="hud-column hud-left" picking-mode="Ignore">
             <ui:VisualElement name="vitals" class="panel hud-card vitals" picking-mode="Ignore">
                 <ui:VisualElement class="vital" picking-mode="Ignore">
@@ -13,7 +15,7 @@
                         <ui:VisualElement name="oxygen-fill" class="meter-fill oxygen-fill" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="vital vital-last" picking-mode="Ignore">
+                <ui:VisualElement class="vital" picking-mode="Ignore">
                     <ui:VisualElement class="vital-head" picking-mode="Ignore">
                         <rr:HudIcon name="health-icon" shape="Heart" class="hud-icon health-icon" />
                         <ui:Label text="Health" class="vital-label" picking-mode="Ignore" />
@@ -23,6 +25,15 @@
                         <ui:VisualElement name="health-fill" class="meter-fill health-fill" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:VisualElement name="stamina-row" class="vital vital-last" picking-mode="Ignore">
+                    <ui:VisualElement class="vital-head" picking-mode="Ignore">
+                        <ui:Label text="Stamina" class="vital-label stamina-label" picking-mode="Ignore" />
+                        <ui:Label name="stamina-value" text="100%" class="display vital-value stamina-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="meter-track" picking-mode="Ignore">
+                        <ui:VisualElement name="stamina-fill" class="meter-fill stamina-fill" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="objective" class="panel hud-card objective" picking-mode="Ignore">
                 <rr:HudIcon shape="Flag" class="hud-icon objective-icon" />
@@ -30,6 +41,15 @@
                     <ui:Label text="Objective" class="objective-label" picking-mode="Ignore" />
                     <ui:Label name="objective-text" class="display objective-text" picking-mode="Ignore" />
                 </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="tutorial-card" class="panel hud-card tutorial-card hidden" picking-mode="Ignore">
+                <ui:VisualElement class="tutorial-head" picking-mode="Ignore">
+                    <ui:Label name="tutorial-arrow" text="^" class="display tutorial-arrow" picking-mode="Ignore" />
+                    <ui:Label name="tutorial-title" text="" class="display tutorial-title" picking-mode="Ignore" />
+                    <ui:Label name="tutorial-dist" text="" class="display tutorial-dist" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="tutorial-hint" text="" class="tutorial-hint" picking-mode="Ignore" />
+                <ui:Label name="tutorial-keys" text="" class="tutorial-keys" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement class="hud-column hud-right" picking-mode="Ignore">
@@ -74,8 +94,8 @@
         <ui:VisualElement name="low-oxygen" class="panel warning" picking-mode="Ignore">
             <rr:HudIcon shape="Warning" class="hud-icon warning-icon" />
             <ui:VisualElement picking-mode="Ignore">
-                <ui:Label text="Low oxygen" class="display warning-title" picking-mode="Ignore" />
-                <ui:Label text="Swim to the surface" class="warning-sub" picking-mode="Ignore" />
+                <ui:Label name="warning-title" text="Low oxygen" class="display warning-title" picking-mode="Ignore" />
+                <ui:Label name="warning-sub" text="Swim to the surface" class="warning-sub" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement class="aim-area" picking-mode="Ignore">

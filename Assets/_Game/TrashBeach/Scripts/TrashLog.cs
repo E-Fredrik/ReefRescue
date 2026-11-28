@@ -24,6 +24,13 @@ namespace ReefRescue.TrashBeach
 
         public bool IsFound(TrashType type) => type && found.Contains(type);
 
+        public IEnumerable<TrashType> FoundTypes => found;
+
+        public void RestoreFound(TrashType type)
+        {
+            if (type) found.Add(type);
+        }
+
         public int Record(TrashType type)
         {
             if (!type || !found.Add(type)) return 0;

@@ -10,7 +10,7 @@ namespace ReefRescue.Player
     {
         [SerializeField] OxygenTank oxygen;
         [SerializeField] PlayerHealth health;
-        [SerializeField] float lowOxygenPulseSeconds = 0.9f;
+        [SerializeField] float lowOxygenPulseSeconds = 0.7f;
         [SerializeField] float lowHealthFraction = 0.3f;
         [SerializeField] float countUpSeconds = 0.5f;
         [SerializeField] long objectiveSwapMs = 220;
@@ -20,16 +20,21 @@ namespace ReefRescue.Player
         VisualElement oxygenFill;
         VisualElement healthFill;
         VisualElement healthIcon;
+        VisualElement staminaFill;
         VisualElement ratingFill;
         VisualElement lowOxygen;
+        VisualElement drownOverlay;
+        VisualElement waterDripOverlay;
         VisualElement crosshair;
         VisualElement prompt;
         VisualElement objective;
         VisualElement bagItem;
         VisualElement gear;
         VisualElement armorFill;
+        VisualElement tutorialCard;
         Label oxygenValue;
         Label healthValue;
+        Label staminaValue;
         Label money;
         Label bag;
         Label ratingValue;
@@ -37,14 +42,25 @@ namespace ReefRescue.Player
         Label armorStatus;
         Label promptKey;
         Label promptText;
+        Label warningTitle;
+        Label warningSub;
+        Label tutorialArrow;
+        Label tutorialTitle;
+        Label tutorialDist;
+        Label tutorialHint;
+        Label tutorialKeys;
         Armor armor;
+        SwimController swim;
+        PlayerFeedback feedback;
         int shownOxygen = -1;
         int shownHealth = -1;
+        int shownStamina = -1;
         int targetMoney;
         float countedMoney;
         int targetRating;
         float countedRating;
         bool bagWasFull;
+        float waterDripAlpha;
         string currentObjective = string.Empty;
         VisualElement chapter;
         Label chapterEyebrow;
@@ -58,16 +74,21 @@ namespace ReefRescue.Player
             oxygenFill = root.Q("oxygen-fill");
             healthFill = root.Q("health-fill");
             healthIcon = root.Q("health-icon");
+            staminaFill = root.Q("stamina-fill");
             ratingFill = root.Q("rating-fill");
             lowOxygen = root.Q("low-oxygen");
+            drownOverlay = root.Q("drown-overlay");
+            waterDripOverlay = root.Q("water-drip-overlay");
             crosshair = root.Q("crosshair");
             prompt = root.Q("prompt");
             objective = root.Q("objective");
             bagItem = root.Q("bag-item");
             gear = root.Q("gear");
             armorFill = root.Q("armor-fill");
+            tutorialCard = root.Q("tutorial-card");
             oxygenValue = root.Q<Label>("oxygen-value");
             healthValue = root.Q<Label>("health-value");
+            staminaValue = root.Q<Label>("stamina-value");
             money = root.Q<Label>("money");
             bag = root.Q<Label>("bag");
             ratingValue = root.Q<Label>("rating-value");
@@ -75,6 +96,13 @@ namespace ReefRescue.Player
             armorStatus = root.Q<Label>("armor-status");
             promptKey = root.Q<Label>("prompt-key");
             promptText = root.Q<Label>("prompt-text");
+            warningTitle = root.Q<Label>("warning-title");
+            warningSub = root.Q<Label>("warning-sub");
+            tutorialArrow = root.Q<Label>("tutorial-arrow");
+            tutorialTitle = root.Q<Label>("tutorial-title");
+            tutorialDist = root.Q<Label>("tutorial-dist");
+            tutorialHint = root.Q<Label>("tutorial-hint");
+            tutorialKeys = root.Q<Label>("tutorial-keys");
             chapter = root.Q("chapter");
             chapterEyebrow = root.Q<Label>("chapter-eyebrow");
             chapterTitle = root.Q<Label>("chapter-title");
@@ -86,9 +114,15 @@ namespace ReefRescue.Player
             GameEvents.PromptChanged += ShowPrompt;
             GameEvents.BeachRatingChanged += ShowBeachRating;
             GameEvents.ObjectiveChanged += ShowObjective;
-            health.Damaged += ShowDamage;
+            if (health) health.Damaged += ShowDamage;
 
-            armor = health.GetComponent<Armor>();
+            if (health)
+            {
+                armor = health.GetComponent<Armor>();
+                swim = health.GetComponent<SwimController>();
+                feedback = health.GetComponent<PlayerFeedback>();
+            }
+            if (swim) swim.WaterSplashed += OnWaterSplashed;
             if (armor)
             {
                 armor.Changed += ShowArmor;
@@ -105,11 +139,17 @@ namespace ReefRescue.Player
             GameEvents.BeachRatingChanged -= ShowBeachRating;
             GameEvents.ObjectiveChanged -= ShowObjective;
             if (health) health.Damaged -= ShowDamage;
+            if (swim) swim.WaterSplashed -= OnWaterSplashed;
             if (armor)
             {
                 armor.Changed -= ShowArmor;
                 armor.Blocked -= ShowArmorBlock;
             }
+        }
+
+        void OnWaterSplashed(bool enteredWater)
+        {
+            if (!enteredWater) waterDripAlpha = 0.85f;
         }
 
         public void ShowChapter(string eyebrow, string title)
@@ -122,19 +162,79 @@ namespace ReefRescue.Player
             chapterHide = chapter.schedule.Execute(() => chapter.RemoveFromClassList("show")).StartingIn(chapterHoldMs);
         }
 
+        public void ShowTutorial(string title, string hint, string keys, float distanceMeters, float signedAngleDeg, bool showDirection)
+        {
+            if (tutorialCard == null) return;
+            tutorialCard.RemoveFromClassList("hidden");
+            tutorialTitle.text = title;
+            tutorialHint.text = hint;
+            tutorialKeys.text = keys;
+            tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(keys));
+            tutorialDist.text = showDirection ? $"{Mathf.RoundToInt(distanceMeters)}m" : string.Empty;
+            if (tutorialArrow != null)
+            {
+                tutorialArrow.EnableInClassList("hidden", !showDirection);
+                tutorialArrow.style.rotate = new Rotate(signedAngleDeg);
+            }
+        }
+
+        public void HideTutorial()
+        {
+            if (tutorialCard != null) tutorialCard.AddToClassList("hidden");
+        }
+
         void Update()
         {
-            SetFill(oxygenFill, oxygen.Normalized);
-            SetFill(healthFill, health.Normalized);
-            ShowPercent(oxygenValue, oxygen.Normalized, ref shownOxygen);
-            ShowPercent(healthValue, health.Normalized, ref shownHealth);
+            if (oxygen && oxygenFill != null)
+            {
+                SetFill(oxygenFill, oxygen.Normalized);
+                ShowPercent(oxygenValue, oxygen.Normalized, ref shownOxygen);
+            }
+            if (health && healthFill != null)
+            {
+                SetFill(healthFill, health.Normalized);
+                ShowPercent(healthValue, health.Normalized, ref shownHealth);
+            }
+            if (swim && staminaFill != null)
+            {
+                SetFill(staminaFill, swim.StaminaNormalized);
+                ShowPercent(staminaValue, swim.StaminaNormalized, ref shownStamina);
+                staminaFill.EnableInClassList("exhausted", swim.IsExhausted);
+            }
 
-            var beat = Mathf.Repeat(Time.unscaledTime, lowOxygenPulseSeconds) < lowOxygenPulseSeconds * 0.5f;
-            var low = oxygen.LowAmount > 0f;
-            lowOxygen.EnableInClassList("show", low);
-            lowOxygen.EnableInClassList("pulse", low && beat);
-            oxygenFill.EnableInClassList("pulse", low && beat);
-            healthIcon.EnableInClassList("beat", health.Normalized <= lowHealthFraction && beat);
+            var low = oxygen ? oxygen.LowAmount : 0f;
+            var critical = oxygen != null && oxygen.Normalized < 0.15f;
+            var pulsePeriod = critical ? 0.36f : lowOxygenPulseSeconds;
+            var beat = Mathf.Repeat(Time.unscaledTime, pulsePeriod) < pulsePeriod * 0.5f;
+
+            if (lowOxygen != null)
+            {
+                lowOxygen.EnableInClassList("show", low > 0f);
+                lowOxygen.EnableInClassList("pulse", low > 0f && beat);
+                lowOxygen.EnableInClassList("drowning", critical);
+                lowOxygen.EnableInClassList("flash-dark", critical && beat);
+            }
+            if (warningTitle != null)
+                warningTitle.text = critical ? "DROWNING!" : "Low oxygen";
+            if (warningSub != null)
+                warningSub.text = critical ? "SURFACE NOW — OUT OF AIR" : "Swim to the surface";
+
+            if (oxygenFill != null) oxygenFill.EnableInClassList("pulse", low > 0f && beat);
+            if (healthIcon != null && health)
+                healthIcon.EnableInClassList("beat", health.Normalized <= lowHealthFraction && beat);
+
+            if (drownOverlay != null)
+            {
+                var drownAlpha = feedback ? feedback.DrowningPulseAmount * 0.42f : low * 0.35f;
+                var hitAlpha = feedback ? feedback.DamageFlashAmount * 0.36f : 0f;
+                drownOverlay.style.opacity = Mathf.Clamp01(Mathf.Max(drownAlpha, hitAlpha));
+            }
+
+            if (waterDripOverlay != null)
+            {
+                waterDripAlpha = Mathf.MoveTowards(waterDripAlpha, 0f, Time.deltaTime * 0.95f);
+                waterDripOverlay.style.opacity = waterDripAlpha * 0.28f;
+            }
 
             countedMoney = CountTowards(countedMoney, targetMoney, Time.unscaledDeltaTime, countUpSeconds);
             money.text = MoneyText(Mathf.RoundToInt(countedMoney));

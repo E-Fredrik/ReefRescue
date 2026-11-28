@@ -950,5 +950,27 @@ namespace ReefRescue.Tests
             Object.DestroyImmediate(person.gameObject);
             Assert.IsNull(Townsperson.Find("Test Removed Person"));
         }
+
+        [Test]
+        public void PufferfishSwimsPatrolAndAggrosNearPlayer()
+        {
+            var home = new Vector3(-10f, -5.5f, 52f);
+            var patrol = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, null, 5.5f, 7.5f, 1f, 2.5f);
+            Assert.IsFalse(patrol.aggro);
+            Assert.Greater(patrol.targetVelocity.magnitude, 0.5f);
+
+            var playerNear = home + new Vector3(3f, 0f, 0f);
+            var aggro = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f);
+            Assert.IsTrue(aggro.aggro);
+            Assert.Greater(aggro.targetVelocity.x, 0.9f);
+
+            var retreat = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f, retreating: true);
+            Assert.IsFalse(retreat.aggro);
+            Assert.Less(retreat.targetVelocity.x, -0.5f);
+
+            Assert.Greater(CreatureSounds.PufferPuff.samples, 0);
+            Assert.Greater(CreatureSounds.PufferHit.samples, 0);
+            Assert.Greater(CreatureSounds.JellyZap.samples, 0);
+        }
     }
 }

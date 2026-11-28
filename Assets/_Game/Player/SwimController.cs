@@ -11,19 +11,53 @@ namespace ReefRescue.Player
         [SerializeField] InputActionAsset actions;
         [SerializeField] Transform cameraPivot;
         [SerializeField] float waterSurfaceY;
-        [SerializeField] float walkSpeed = 4f;
-        [SerializeField] float swimSpeed = 3f;
-        [SerializeField] float verticalSwimSpeed = 2.5f;
+        [SerializeField] float walkSpeed = 4.2f;
+        [SerializeField] float swimSpeed = 3.2f;
+        [SerializeField] float verticalSwimSpeed = 2.6f;
         [SerializeField] float lookSensitivity = 0.1f;
-        [SerializeField] float gravity = -9.81f;
+        [SerializeField] float gravity = -14.5f;
         [SerializeField] float maxPitch = 85f;
 
+        [Header("Jump & Stamina")]
+        [SerializeField] float sprintMultiplier = 1.55f;
+        [SerializeField] float swimBoostMultiplier = 1.55f;
+        [SerializeField] float jumpSpeed = 5.4f;
+        [SerializeField] float coyoteSeconds = 0.12f;
+        [SerializeField] float jumpBufferSeconds = 0.12f;
+        [SerializeField] float maxStamina = 100f;
+        [SerializeField] float landSprintDrain = 24f;
+        [SerializeField] float swimSprintDrain = 20f;
+        [SerializeField] float staminaRegen = 18f;
+        [SerializeField] float staminaRegenDelay = 0.65f;
+        [SerializeField] float exhaustedRecoverFraction = 0.2f;
+
+        [Header("Buoyancy & Camera Feel")]
+        [SerializeField] float swimAcceleration = 7.2f;
+        [SerializeField] float waterDrag = 2.4f;
+        [SerializeField] float hoverBobAmplitude = 0.14f;
+        [SerializeField] float hoverBobFrequency = 1.35f;
+        [SerializeField] float surfaceBuoyancy = 5.5f;
+        [SerializeField] float plungeDamping = 0.65f;
+
         public event Action<bool> UnderwaterChanged;
+        public event Action Jumped;
+        public event Action Landed;
+        public event Action<bool> WaterSplashed;
 
         public bool IsSwimming { get; private set; }
         public bool IsUnderwater { get; private set; }
+        public bool IsSprinting { get; private set; }
+        public bool IsExhausted => staminaExhausted;
+        public bool IsGrounded => body && body.isGrounded;
         public float SpeedMultiplier { get; private set; } = 1f;
         public Vector2 MoveInput { get; private set; }
+        public Vector3 CurrentVelocity { get; private set; }
+        public float StaminaNormalized => maxStamina > 0f ? Mathf.Clamp01(stamina / maxStamina) : 1f;
+        public float WaterExitImpulse { get; private set; }
+        public float LandImpactImpulse { get; private set; }
+        public float WaterSurfaceY => waterSurfaceY;
+        public bool IsLocked => locks.Count > 0;
+        public float Pitch => pitch;
 
         readonly HashSet<object> locks = new HashSet<object>();
         CharacterController body;
@@ -31,34 +65,64 @@ namespace ReefRescue.Player
         InputAction look;
         InputAction up;
         InputAction down;
+        InputAction sprint;
+        Vector3 swimVelocity;
+        Vector3 knockbackVelocity;
+        Vector3 baseCameraLocalPos;
+        bool hasBaseCameraPos;
         float pitch;
         float fallSpeed;
+        float coyoteTimer;
+        float jumpBufferTimer;
+        bool wasGrounded;
+        float stamina = 100f;
+        float regenDelayTimer;
+        bool staminaExhausted;
+        float cameraTrauma;
+        float breachTimer;
+        float walkBobPhase;
+        float currentRoll;
 
         void Awake()
         {
             body = GetComponent<CharacterController>();
-            var map = actions.FindActionMap("Player", true);
-            move = map.FindAction("Move", true);
-            look = map.FindAction("Look", true);
-            up = map.FindAction("Jump", true);
-            down = map.FindAction("Crouch", true);
+            stamina = maxStamina;
+            if (cameraPivot)
+            {
+                baseCameraLocalPos = cameraPivot.localPosition;
+                hasBaseCameraPos = true;
+            }
+            if (!actions) return;
+            var map = actions.FindActionMap("Player", false);
+            if (map == null) return;
+            move = map.FindAction("Move", false);
+            look = map.FindAction("Look", false);
+            up = map.FindAction("Jump", false);
+            down = map.FindAction("Crouch", false);
+            sprint = map.FindAction("Sprint", false);
         }
 
         void OnEnable()
         {
-            actions.FindActionMap("Player", true).Enable();
+            if (actions)
+            {
+                var map = actions.FindActionMap("Player", false);
+                map?.Enable();
+            }
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
         void OnDisable()
         {
-            actions.FindActionMap("Player", true).Disable();
+            if (actions)
+            {
+                var map = actions.FindActionMap("Player", false);
+                map?.Disable();
+            }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
-
-        public bool IsLocked => locks.Count > 0;
 
         public void SetLocked(object source, bool locked)
         {
@@ -69,57 +133,265 @@ namespace ReefRescue.Player
 
         public void SetSpeedMultiplier(float multiplier) => SpeedMultiplier = Mathf.Max(0f, multiplier);
 
-        public float WaterSurfaceY => waterSurfaceY;
+        public void ApplyKnockback(Vector3 impulse)
+        {
+            knockbackVelocity += impulse;
+            if (IsSwimming) swimVelocity += impulse * 0.35f;
+            else if (impulse.y > 0.1f && body && body.isGrounded)
+                fallSpeed = Mathf.Max(fallSpeed, impulse.y);
+        }
+
+        public void AddCameraShake(float trauma) => cameraTrauma = Mathf.Clamp01(cameraTrauma + Mathf.Max(0f, trauma));
+
+        public void SetPitchAndYaw(float yaw, float targetPitch)
+        {
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            pitch = Mathf.Clamp(targetPitch, -maxPitch, maxPitch);
+            if (cameraPivot) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
 
         public void Teleport(Vector3 position, Quaternion facing)
         {
-            body.enabled = false;
+            if (body) body.enabled = false;
             transform.SetPositionAndRotation(position, Quaternion.Euler(0f, facing.eulerAngles.y, 0f));
-            body.enabled = true;
+            if (body) body.enabled = true;
             pitch = 0f;
             fallSpeed = 0f;
-            cameraPivot.localRotation = Quaternion.identity;
-            IsSwimming = IsBelowSurface(transform.position.y + body.center.y, waterSurfaceY);
-            UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
+            swimVelocity = Vector3.zero;
+            knockbackVelocity = Vector3.zero;
+            CurrentVelocity = Vector3.zero;
+            coyoteTimer = 0f;
+            jumpBufferTimer = 0f;
+            stamina = maxStamina;
+            staminaExhausted = false;
+            regenDelayTimer = 0f;
+            cameraTrauma = 0f;
+            breachTimer = 0f;
+            currentRoll = 0f;
+            if (cameraPivot)
+            {
+                cameraPivot.localRotation = Quaternion.identity;
+                if (hasBaseCameraPos) cameraPivot.localPosition = baseCameraLocalPos;
+            }
+            var bodyY = position.y + (body ? body.center.y : 0.9f);
+            IsSwimming = IsBelowSurface(bodyY, waterSurfaceY);
+            if (cameraPivot) UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
         }
 
         void Update()
         {
-            Look(look.ReadValue<Vector2>() * lookSensitivity);
-            IsSwimming = IsBelowSurface(transform.position.y + body.center.y, waterSurfaceY);
-            UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
+            var dt = Time.deltaTime;
+            if (dt <= 0f) return;
 
-            var input = MoveInput = move.ReadValue<Vector2>();
-            var vertical = (up.IsPressed() ? 1f : 0f) - (down.IsPressed() ? 1f : 0f);
-            body.Move((IsSwimming ? SwimVelocity(input, vertical) : WalkVelocity(input)) * Time.deltaTime);
+            var lookDelta = look != null ? look.ReadValue<Vector2>() * lookSensitivity : Vector2.zero;
+            Look(lookDelta);
+
+            var input = MoveInput = move != null ? move.ReadValue<Vector2>() : Vector2.zero;
+            var upPressed = up != null && up.IsPressed();
+            var upTriggered = up != null && up.WasPressedThisFrame();
+            var downPressed = down != null && down.IsPressed();
+            var wantsSprint = (sprint != null && sprint.IsPressed())
+                || (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed);
+
+            var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
+            var threshold = IsSwimming ? waterSurfaceY + 0.08f : waterSurfaceY - 0.12f;
+            var nextSwimming = IsBelowSurface(bodyY, threshold);
+            if (nextSwimming != IsSwimming)
+            {
+                IsSwimming = nextSwimming;
+                if (IsSwimming)
+                {
+                    swimVelocity = new Vector3(CurrentVelocity.x, fallSpeed * plungeDamping, CurrentVelocity.z);
+                    WaterSplashed?.Invoke(true);
+                }
+                else
+                {
+                    fallSpeed = Mathf.Max(0f, swimVelocity.y);
+                    WaterExitImpulse = 1f;
+                    breachTimer = 0.65f;
+                    WaterSplashed?.Invoke(false);
+                }
+            }
+
+            if (cameraPivot)
+            {
+                var eyePosY = hasBaseCameraPos ? transform.position.y + baseCameraLocalPos.y : cameraPivot.position.y;
+                UpdateUnderwater(IsBelowSurface(eyePosY, waterSurfaceY));
+            }
+
+            var vertical = (upPressed ? 1f : 0f) - (downPressed ? 1f : 0f);
+            var moving = input.sqrMagnitude > 0.01f || (IsSwimming && Mathf.Abs(vertical) > 0.01f);
+            IsSprinting = StepStamina(
+                ref stamina, maxStamina, wantsSprint, moving, IsSwimming, dt,
+                ref regenDelayTimer, ref staminaExhausted,
+                landSprintDrain, swimSprintDrain, staminaRegen, staminaRegenDelay, exhaustedRecoverFraction);
+
+            var vel = IsSwimming
+                ? SwimVelocity(input, vertical, upTriggered, dt)
+                : WalkVelocity(input, upTriggered, bodyY, dt);
+
+            vel += knockbackVelocity;
+            knockbackVelocity = Vector3.Lerp(knockbackVelocity, Vector3.zero, 1f - Mathf.Exp(-7f * dt));
+            CurrentVelocity = vel;
+
+            if (body && body.enabled) body.Move(vel * dt);
+            ApplyCameraMotion(input, dt);
         }
 
         void Look(Vector2 delta)
         {
             transform.Rotate(0f, delta.x, 0f);
             pitch = Mathf.Clamp(pitch - delta.y, -maxPitch, maxPitch);
-            cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
-        Vector3 WalkVelocity(Vector2 input)
+        Vector3 WalkVelocity(Vector2 input, bool jumpTriggered, float bodyY, float dt)
         {
-            fallSpeed = body.isGrounded ? -1f : fallSpeed + gravity * Time.deltaTime;
-            return PlanarVelocity(transform.rotation, input, walkSpeed * SpeedMultiplier) + Vector3.up * fallSpeed;
+            var grounded = body && body.isGrounded;
+            if (grounded)
+            {
+                if (!wasGrounded && fallSpeed < -4f)
+                {
+                    LandImpactImpulse = Mathf.Clamp01((-fallSpeed - 4f) / 10f);
+                    Landed?.Invoke();
+                }
+                coyoteTimer = coyoteSeconds;
+            }
+            else
+            {
+                coyoteTimer = Mathf.Max(0f, coyoteTimer - dt);
+            }
+            wasGrounded = grounded;
+
+            if (jumpTriggered) jumpBufferTimer = jumpBufferSeconds;
+            else jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - dt);
+
+            var jumped = false;
+            var nextFall = grounded && fallSpeed < 0f ? -1.5f : fallSpeed + gravity * dt;
+            var resolvedJump = ComputeJumpSpeed(grounded, coyoteTimer, jumpBufferTimer > 0f, nextFall, jumpSpeed);
+            if (resolvedJump > nextFall)
+            {
+                jumped = true;
+                coyoteTimer = 0f;
+                jumpBufferTimer = 0f;
+                Jumped?.Invoke();
+            }
+            fallSpeed = jumped ? resolvedJump : nextFall;
+
+            var wadingFactor = bodyY < waterSurfaceY + 0.45f ? 0.78f : 1f;
+            var speed = walkSpeed * SpeedMultiplier * wadingFactor * (IsSprinting ? sprintMultiplier : 1f);
+            return PlanarVelocity(transform.rotation, input, speed) + Vector3.up * fallSpeed;
         }
 
-        Vector3 SwimVelocity(Vector2 input, float vertical)
+        Vector3 SwimVelocity(Vector2 input, float vertical, bool jumpTriggered, float dt)
         {
             fallSpeed = 0f;
-            var bodyY = transform.position.y + body.center.y;
-            if (vertical > 0f && bodyY >= waterSurfaceY) vertical = 0f;
-            return PlanarVelocity(transform.rotation, input, swimSpeed * SpeedMultiplier)
-                + Vector3.up * (vertical * verticalSwimSpeed * SpeedMultiplier);
+            wasGrounded = false;
+            var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
+            var nearSurface = bodyY >= waterSurfaceY - 0.35f;
+
+            var boost = IsSprinting ? swimBoostMultiplier : 1f;
+            var horizontalSpeed = swimSpeed * SpeedMultiplier * boost;
+
+            // 3D look-aligned thrust underwater so looking down/up while moving forward dives/ascends naturally
+            var lookRot = cameraPivot ? Quaternion.Euler(pitch, transform.eulerAngles.y, 0f) : transform.rotation;
+            var forward3D = lookRot * Vector3.forward;
+            var right3D = transform.rotation * Vector3.right;
+            var inputLen = Mathf.Clamp01(input.magnitude);
+            var dir = inputLen > 1e-4f
+                ? (right3D * input.x + forward3D * input.y).normalized * inputLen
+                : Vector3.zero;
+
+            var desired = dir * horizontalSpeed;
+            desired.y += vertical * verticalSwimSpeed * SpeedMultiplier * boost;
+
+            if (nearSurface)
+            {
+                // Gentle surface wave buoyancy cradle + optional breach hop to climb onto dock/beach
+                var waveBobY = waterSurfaceY - 0.14f + 0.04f * Mathf.Sin(Time.time * 1.15f + transform.position.x * 0.16f);
+                if (desired.y > 0f && !jumpTriggered) desired.y = Mathf.Min(desired.y, 0.25f);
+                desired.y += (waveBobY - bodyY) * surfaceBuoyancy;
+                if (jumpTriggered && input.sqrMagnitude > 0.05f) desired.y = Mathf.Max(desired.y, 2.8f);
+            }
+            else if (Mathf.Abs(desired.y) < 0.05f && input.sqrMagnitude < 0.02f)
+            {
+                // Subtle neutral-buoyancy floating hover oscillation when idling underwater
+                desired.y += Mathf.Sin(Time.time * hoverBobFrequency) * hoverBobAmplitude;
+            }
+
+            swimVelocity = StepSwimVelocity(swimVelocity, desired, swimAcceleration, waterDrag, dt);
+            return swimVelocity;
+        }
+
+        void ApplyCameraMotion(Vector2 input, float dt)
+        {
+            if (!cameraPivot) return;
+            var localPos = hasBaseCameraPos ? baseCameraLocalPos : new Vector3(0f, 1.6f, 0f);
+            var targetRoll = 0f;
+
+            if (IsSwimming)
+            {
+                var swimBob = Mathf.Sin(Time.time * (IsSprinting ? 5.8f : 3.8f)) * (0.02f + 0.02f * input.magnitude);
+                localPos.y += swimBob;
+                targetRoll = -input.x * 2.4f;
+            }
+            else if (IsGrounded && input.sqrMagnitude > 0.01f)
+            {
+                walkBobPhase += dt * (IsSprinting ? 13.5f : 9.5f) * Mathf.Clamp01(input.magnitude);
+                localPos.y += Mathf.Sin(walkBobPhase) * (IsSprinting ? 0.055f : 0.032f);
+                localPos.x += Mathf.Cos(walkBobPhase * 0.5f) * 0.022f;
+                targetRoll = -input.x * 1.2f;
+            }
+            else
+            {
+                walkBobPhase = Mathf.MoveTowards(walkBobPhase, 0f, dt * 4f);
+            }
+
+            if (breachTimer > 0f)
+            {
+                breachTimer = Mathf.Max(0f, breachTimer - dt);
+                var p = 1f - breachTimer / 0.65f;
+                var env = Mathf.Sin(p * Mathf.PI) * (1f - p);
+                localPos.y += env * 0.14f;
+                targetRoll += Mathf.Sin(p * Mathf.PI * 3f) * (1f - p) * 3.8f;
+            }
+
+            WaterExitImpulse = Mathf.MoveTowards(WaterExitImpulse, 0f, dt * 1.6f);
+            LandImpactImpulse = Mathf.MoveTowards(LandImpactImpulse, 0f, dt * 3.5f);
+            localPos.y -= LandImpactImpulse * 0.10f;
+
+            var shakePitch = 0f;
+            var shakeYaw = 0f;
+            var shakeRoll = 0f;
+            if (cameraTrauma > 0f)
+            {
+                var shake = cameraTrauma * cameraTrauma;
+                var t = Time.unscaledTime * 34f;
+                shakePitch = (Mathf.PerlinNoise(t, 1.3f) - 0.5f) * 8f * shake;
+                shakeYaw = (Mathf.PerlinNoise(t, 7.9f) - 0.5f) * 7f * shake;
+                shakeRoll = (Mathf.PerlinNoise(t, 13.1f) - 0.5f) * 9f * shake;
+                localPos += new Vector3(
+                    (Mathf.PerlinNoise(t, 21f) - 0.5f) * 0.09f * shake,
+                    (Mathf.PerlinNoise(t, 31f) - 0.5f) * 0.09f * shake,
+                    0f);
+                cameraTrauma = Mathf.Max(0f, cameraTrauma - dt * 1.9f);
+            }
+
+            currentRoll = Mathf.Lerp(currentRoll, targetRoll, 1f - Mathf.Exp(-10f * dt));
+            cameraPivot.localPosition = Vector3.Lerp(cameraPivot.localPosition, localPos, 1f - Mathf.Exp(-16f * dt));
+            cameraPivot.localRotation = Quaternion.Euler(pitch + shakePitch, shakeYaw, currentRoll + shakeRoll);
         }
 
         void UpdateUnderwater(bool underwater)
         {
             if (underwater == IsUnderwater) return;
+            var wasUnderwater = IsUnderwater;
             IsUnderwater = underwater;
+            if (wasUnderwater && !underwater)
+            {
+                WaterExitImpulse = 1f;
+                breachTimer = 0.65f;
+                WaterSplashed?.Invoke(false);
+            }
             UnderwaterChanged?.Invoke(underwater);
         }
 
@@ -130,6 +402,63 @@ namespace ReefRescue.Player
             var direction = facing * new Vector3(input.x, 0f, input.y);
             direction.y = 0f;
             return Vector3.ClampMagnitude(direction, 1f) * speed;
+        }
+
+        public static Vector3 StepSwimVelocity(Vector3 currentVel, Vector3 targetVel, float accel, float drag, float dt)
+        {
+            if (dt <= 0f) return currentVel;
+            var hasThrust = targetVel.sqrMagnitude > 0.002f;
+            var rate = hasThrust ? Mathf.Max(0.01f, accel) : Mathf.Max(0.01f, drag);
+            return Vector3.Lerp(currentVel, targetVel, 1f - Mathf.Exp(-rate * dt));
+        }
+
+        public static float ComputeJumpSpeed(bool grounded, float coyoteRemaining, bool jumpBuffered, float currentFallSpeed, float jumpSpeed)
+        {
+            if (!jumpBuffered || (!grounded && coyoteRemaining <= 0f)) return currentFallSpeed;
+            return Mathf.Max(currentFallSpeed, jumpSpeed);
+        }
+
+        public static bool StepStamina(
+            ref float current,
+            float max,
+            bool wantsSprint,
+            bool isMoving,
+            bool isSwimming,
+            float dt,
+            ref float regenDelayTimer,
+            ref bool exhausted,
+            float landDrain,
+            float swimDrain,
+            float regen,
+            float regenDelay,
+            float recoverFraction)
+        {
+            if (max <= 0f || dt <= 0f) return false;
+            var canSprint = wantsSprint && isMoving && !exhausted && current > 0.01f;
+            if (canSprint)
+            {
+                var drain = isSwimming ? swimDrain : landDrain;
+                current = Mathf.Max(0f, current - Mathf.Max(0f, drain) * dt);
+                regenDelayTimer = Mathf.Max(0f, regenDelay);
+                if (current <= 0.001f)
+                {
+                    current = 0f;
+                    exhausted = true;
+                    return false;
+                }
+                return true;
+            }
+
+            if (regenDelayTimer > 0f)
+            {
+                regenDelayTimer = Mathf.Max(0f, regenDelayTimer - dt);
+                return false;
+            }
+
+            current = Mathf.Min(max, current + Mathf.Max(0f, regen) * dt);
+            if (exhausted && current >= max * Mathf.Clamp01(recoverFraction))
+                exhausted = false;
+            return false;
         }
     }
 }

@@ -721,3 +721,224 @@
 .chapter.show .chapter-rule {
     width: 100%;
 }
+
+
+/* Stamina, Drowning Warning, Hero Landing Menu, Save Slots & Tutorial UI */
+
+.stamina-label {
+    font-size: 18px;
+}
+
+.stamina-value {
+    font-size: 22px;
+}
+
+.stamina-fill {
+    background-color: rgb(255, 201, 60);
+}
+
+.stamina-fill.exhausted {
+    background-color: rgb(255, 110, 65);
+}
+
+.drown-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgb(110, 6, 16);
+    border-width: 28px;
+    border-color: rgba(70, 0, 10, 0.85);
+    opacity: 0;
+}
+
+.water-drip-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(165, 238, 242, 0.45);
+    border-width: 18px;
+    border-color: rgba(210, 248, 250, 0.55);
+    opacity: 0;
+}
+
+.warning.drowning {
+    background-color: rgba(128, 12, 22, 0.94);
+    border-width: 2px;
+    border-left-width: 10px;
+    border-color: rgb(255, 72, 88);
+    scale: 1.06 1.06;
+}
+
+.warning.drowning.flash-dark {
+    background-color: rgba(72, 4, 10, 0.98);
+    border-left-color: rgb(255, 195, 195);
+    scale: 1.12 1.12;
+}
+
+.hero-scrim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 680px;
+    background-color: rgba(6, 30, 48, 0.25);
+}
+
+.hero-side {
+    background-color: rgba(11, 56, 86, 0.84);
+}
+
+.hero-badge {
+    font-size: 16px;
+    letter-spacing: 3px;
+    color: rgb(255, 201, 60);
+    margin-bottom: 6px;
+}
+
+.save-drawer {
+    position: absolute;
+    left: 672px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 560px;
+    max-height: 700px;
+    padding: 24px 28px;
+    background-color: rgba(11, 56, 86, 0.95);
+    border-color: rgba(79, 195, 201, 0.7);
+}
+
+.save-drawer-head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.save-drawer-title {
+    flex-grow: 1;
+    font-size: 32px;
+}
+
+.save-list {
+    max-height: 560px;
+}
+
+.save-slot-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background-color: rgba(18, 82, 120, 0.65);
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.35);
+}
+
+.save-slot-info {
+    flex-grow: 1;
+    margin-right: 10px;
+}
+
+.save-slot-name {
+    font-size: 24px;
+}
+
+.save-slot-meta {
+    font-size: 17px;
+    color: rgb(191, 241, 238);
+}
+
+.save-action-btn {
+    border-radius: 8px;
+    padding: 8px 14px;
+    margin-left: 8px;
+    font-size: 16px;
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+    color: rgb(255, 255, 255);
+    border-width: 1px;
+}
+
+.save-action-btn.primary {
+    background-color: rgb(42, 166, 175);
+    border-color: rgb(191, 241, 238);
+}
+
+.save-action-btn.primary:hover {
+    background-color: rgb(255, 138, 61);
+}
+
+.save-action-btn.danger {
+    background-color: rgba(180, 46, 62, 0.85);
+    border-color: rgba(255, 140, 150, 0.7);
+}
+
+.save-action-btn.danger:hover {
+    background-color: rgb(235, 62, 78);
+}
+
+.save-close-btn {
+    margin-left: 8px;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color: rgba(18, 82, 120, 0.75);
+    border-width: 1px;
+    border-color: rgba(191, 241, 238, 0.45);
+    color: rgb(255, 255, 255);
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+}
+
+.save-empty {
+    font-size: 20px;
+    color: rgb(191, 241, 238);
+    padding: 18px 4px;
+}
+
+.tutorial-card {
+    padding: 12px 18px;
+    border-left-width: 5px;
+    border-left-color: rgb(255, 201, 60);
+    background-color: rgba(11, 56, 86, 0.86);
+}
+
+.tutorial-head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.tutorial-arrow {
+    font-size: 26px;
+    color: rgb(255, 201, 60);
+    margin-right: 10px;
+    width: 22px;
+    -unity-text-align: middle-center;
+}
+
+.tutorial-title {
+    flex-grow: 1;
+    font-size: 21px;
+    color: rgb(255, 224, 130);
+}
+
+.tutorial-dist {
+    font-size: 19px;
+    color: rgb(191, 241, 238);
+    margin-left: 8px;
+}
+
+.tutorial-hint {
+    font-size: 17px;
+    color: rgb(235, 249, 248);
+    white-space: normal;
+}
+
+.tutorial-keys {
+    font-size: 15px;
+    color: rgb(146, 224, 226);
+    margin-top: 5px;
+    white-space: normal;
+}
