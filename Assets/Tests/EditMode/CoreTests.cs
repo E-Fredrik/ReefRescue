@@ -208,16 +208,29 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void ObjectiveChangedReachesListenerAndTurnsNullIntoEmpty()
+        {
+            string received = null;
+            GameEvents.ObjectiveChanged += objective => received = objective;
+            GameEvents.RaiseObjectiveChanged("Collect lagoon trash");
+            Assert.AreEqual("Collect lagoon trash", received);
+            GameEvents.RaiseObjectiveChanged(null);
+            Assert.AreEqual(string.Empty, received);
+        }
+
+        [Test]
         public void ClearListenersAlsoClearsHudEvents()
         {
             var calls = 0;
             GameEvents.MoneyChanged += m => calls++;
             GameEvents.BagChanged += (c, k) => calls++;
             GameEvents.PromptChanged += p => calls++;
+            GameEvents.ObjectiveChanged += o => calls++;
             GameEvents.ClearListeners();
             GameEvents.RaiseMoneyChanged(1);
             GameEvents.RaiseBagChanged(1, 2);
             GameEvents.RaisePromptChanged("[E] Pick up");
+            GameEvents.RaiseObjectiveChanged("Dive");
             Assert.AreEqual(0, calls);
         }
     }

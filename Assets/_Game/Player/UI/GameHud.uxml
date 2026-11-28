@@ -1,7 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rr="ReefRescue.Player">
     <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
     <ui:VisualElement name="hud" class="root" picking-mode="Ignore">
-        <ui:VisualElement class="hud-column" picking-mode="Ignore">
+        <ui:VisualElement class="hud-column hud-left" picking-mode="Ignore">
             <ui:VisualElement name="vitals" class="panel hud-card vitals" picking-mode="Ignore">
                 <ui:VisualElement class="vital" picking-mode="Ignore">
                     <ui:VisualElement class="vital-head" picking-mode="Ignore">
@@ -13,9 +13,9 @@
                         <ui:VisualElement name="oxygen-fill" class="meter-fill oxygen-fill" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="vital" picking-mode="Ignore" style="margin-bottom: 0;">
+                <ui:VisualElement class="vital vital-last" picking-mode="Ignore">
                     <ui:VisualElement class="vital-head" picking-mode="Ignore">
-                        <rr:HudIcon shape="Heart" class="hud-icon health-icon" />
+                        <rr:HudIcon name="health-icon" shape="Heart" class="hud-icon health-icon" />
                         <ui:Label text="Health" class="vital-label" picking-mode="Ignore" />
                         <ui:Label name="health-value" text="100%" class="display vital-value" picking-mode="Ignore" />
                     </ui:VisualElement>
@@ -24,28 +24,56 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement class="panel hud-card stash" picking-mode="Ignore">
-                <ui:VisualElement class="stash-item" picking-mode="Ignore">
-                    <ui:VisualElement class="coin" picking-mode="Ignore" />
-                    <ui:Label name="money" text="0" class="display money" picking-mode="Ignore" />
+            <ui:VisualElement name="objective" class="panel hud-card objective" picking-mode="Ignore">
+                <rr:HudIcon shape="Flag" class="hud-icon objective-icon" />
+                <ui:VisualElement class="objective-body" picking-mode="Ignore">
+                    <ui:Label text="Objective" class="objective-label" picking-mode="Ignore" />
+                    <ui:Label name="objective-text" class="display objective-text" picking-mode="Ignore" />
                 </ui:VisualElement>
-                <ui:Label name="bag" text="Bag 0/0" class="bag" picking-mode="Ignore" />
-                <ui:VisualElement class="rating" picking-mode="Ignore">
-                    <ui:Label text="Beach" class="small" picking-mode="Ignore" />
-                    <ui:VisualElement class="meter-track" picking-mode="Ignore">
-                        <ui:VisualElement name="rating-fill" class="meter-fill rating-fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="hud-column hud-right" picking-mode="Ignore">
+            <ui:VisualElement class="panel hud-card stash" picking-mode="Ignore">
+                <ui:VisualElement class="stash-row" picking-mode="Ignore">
+                    <ui:VisualElement class="stash-item" picking-mode="Ignore">
+                        <rr:HudIcon shape="Coin" class="hud-icon coin-icon" />
+                        <ui:Label name="money" text="0" class="display money" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="bag-item" class="stash-item bag-item" picking-mode="Ignore">
+                        <rr:HudIcon shape="Bag" class="hud-icon bag-icon" />
+                        <ui:Label name="bag" text="0/0" class="display bag" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="stash-rule" picking-mode="Ignore" />
+                <ui:VisualElement class="vital-head rating-head" picking-mode="Ignore">
+                    <ui:Label text="Beach Rating" class="vital-label rating-label" picking-mode="Ignore" />
+                    <ui:Label name="rating-value" text="0/100" class="display rating-value" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="meter-track" picking-mode="Ignore">
+                    <ui:VisualElement name="rating-fill" class="meter-fill rating-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="gear" class="panel hud-card gear hidden" picking-mode="Ignore">
+                <ui:VisualElement class="gear-row" picking-mode="Ignore">
+                    <ui:VisualElement class="gear-icon armor-icon" picking-mode="Ignore" />
+                    <ui:VisualElement class="gear-body" picking-mode="Ignore">
+                        <ui:Label text="Dive armor" class="display gear-name" picking-mode="Ignore" />
+                        <ui:Label name="armor-status" text="Equipped" class="gear-status" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="meter-track gear-track" picking-mode="Ignore">
+                        <ui:VisualElement name="armor-fill" class="meter-fill armor-fill" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="low-oxygen" class="panel warning" picking-mode="Ignore">
-            <rr:HudIcon shape="Warning" class="hud-icon warning-icon" style="width: 32px; height: 32px; margin-right: 16px;" />
+            <rr:HudIcon shape="Warning" class="hud-icon warning-icon" />
             <ui:VisualElement picking-mode="Ignore">
                 <ui:Label text="Low oxygen" class="display warning-title" picking-mode="Ignore" />
                 <ui:Label text="Swim to the surface" class="warning-sub" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement picking-mode="Ignore" style="position: absolute; left: 0; right: 0; top: 50%; align-items: center; translate: 0 -5px;">
+        <ui:VisualElement class="aim-area" picking-mode="Ignore">
             <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
             <ui:VisualElement name="prompt" class="panel prompt" picking-mode="Ignore">
                 <ui:Label name="prompt-key" text="E" class="key" picking-mode="Ignore" />
