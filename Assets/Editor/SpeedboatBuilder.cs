@@ -20,6 +20,7 @@ namespace ReefRescue.Editor
         const string BeaconMatPath = MaterialsFolder + "/M_SpeedboatBeacon.mat";
         const string WakeMatPath = MaterialsFolder + "/M_SpeedboatWake.mat";
         const string BeaconRingMeshPath = MeshesFolder + "/SM_SpeedboatBeaconRing.asset";
+        const string SettingsPath = "Assets/_Game/TrashBeach/Data/SO_Speedboat.asset";
         const string InputActionsGuid = "052faaac586de48259a63d0c4782560b";
 
         [MenuItem("Reef Rescue/Build Speedboat Ferry")]
@@ -40,7 +41,6 @@ namespace ReefRescue.Editor
 
             var systemGo = new GameObject(SystemRootName);
 
-            // 1. Mainland Dock Endpoint
             var mainlandGo = new GameObject("Speedboat_MainlandDock");
             mainlandGo.transform.SetParent(systemGo.transform, false);
             mainlandGo.transform.SetPositionAndRotation(new Vector3(16.0f, 0f, 16.5f), Quaternion.identity);
@@ -56,7 +56,6 @@ namespace ReefRescue.Editor
             var mainlandEndpoint = mainlandGo.AddComponent<SpeedboatEndpoint>();
             WireEndpoint(mainlandEndpoint, isZone2: false, reach: 4.6f, aimDegrees: 54f, mainlandDisembark.transform, mainlandVisual);
 
-            // 2. Zone 2 Anchor Endpoint
             var zone2Go = new GameObject("Speedboat_Zone2Anchor");
             zone2Go.transform.SetParent(systemGo.transform, false);
             zone2Go.transform.SetPositionAndRotation(new Vector3(8.0f, 0f, 136.0f), Quaternion.Euler(0f, 180f, 0f));
@@ -82,7 +81,6 @@ namespace ReefRescue.Editor
             var zone2Endpoint = zone2Go.AddComponent<SpeedboatEndpoint>();
             WireEndpoint(zone2Endpoint, isZone2: true, reach: 6.2f, aimDegrees: 54f, zone2Disembark.transform, zone2Visual);
 
-            // 3. Transit Boat + Camera + Wake
             var transitGo = (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, systemGo.transform);
             transitGo.name = "Speedboat_Transit";
             PrefabUtility.UnpackPrefabInstance(transitGo, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
@@ -115,7 +113,6 @@ namespace ReefRescue.Editor
 
             transitGo.SetActive(false);
 
-            // 4. Wire SpeedboatFerry component
             var ferry = systemGo.AddComponent<SpeedboatFerry>();
             var swim = UnityEngine.Object.FindAnyObjectByType<SwimController>(FindObjectsInactive.Include);
             var diverArms = swim ? swim.GetComponentInChildren<DiverArms>(true) : UnityEngine.Object.FindAnyObjectByType<DiverArms>(FindObjectsInactive.Include);
@@ -153,6 +150,7 @@ namespace ReefRescue.Editor
             so.FindProperty("dialogue").objectReferenceValue = dialogue;
             so.FindProperty("menus").objectReferenceValue = menus;
             so.FindProperty("actions").objectReferenceValue = actions;
+            so.FindProperty("settings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SpeedboatSettings>(SettingsPath);
             so.FindProperty("sfx").objectReferenceValue = swim ? swim.GetComponent<AudioSource>() : null;
             so.ApplyModifiedPropertiesWithoutUndo();
 

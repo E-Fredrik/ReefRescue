@@ -26,7 +26,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private GameMenus menus;
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private AudioSource sfx;
-        [SerializeField] private float rideSeconds = 4.2f;
+        [SerializeField] private SpeedboatSettings settings;
 
         InputAction interact;
         Coroutine rideCoroutine;
@@ -52,17 +52,9 @@ namespace ReefRescue.TrashBeach
             tangent = deriv.sqrMagnitude > 1e-6f ? deriv.normalized : (end - start).normalized;
         }
 
-        public static string PromptFor(bool unlocked, bool fromZone2)
-        {
-            if (!unlocked)
-                return "[E] Speedboat locked — Heal Zone 1 Lagoon first";
-            return fromZone2
-                ? "[E] Ride speedboat to Mainland Dock"
-                : "[E] Ride speedboat to Coral Garden";
-        }
-
         void Awake()
         {
+            if (!settings) settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
             interact = actions ? actions.FindActionMap("Player", false)?.FindAction("Interact", false) : null;
         }
 
@@ -111,7 +103,7 @@ namespace ReefRescue.TrashBeach
                 storyManager && storyManager.RainNightDone,
                 (storyManager && storyManager.IsLagoonHealed) || (lagoonZone && lagoonZone.Value >= 0.999f));
 
-            PromptCoordinator.Set(this, PromptCoordinator.PrioritySpeedboat, PromptFor(unlocked, endpoint.IsZone2Endpoint));
+            PromptCoordinator.Set(this, PromptCoordinator.PrioritySpeedboat, settings.PromptFor(unlocked, endpoint.IsZone2Endpoint));
 
             var pressed = interact != null
                 ? (interact.enabled && interact.WasPressedThisFrame())
@@ -122,11 +114,10 @@ namespace ReefRescue.TrashBeach
 
             if (!unlocked)
             {
-                var vol = GameAudioSettings.ScaleSfx(0.75f);
-                if (sfx) sfx.PlayOneShot(SortingSounds.Buzz, vol);
-                else if (audioManager) audioManager.PlayOneShot(SortingSounds.Buzz, vol);
+                if (sfx) sfx.PlayOneShot(SortingSounds.Buzz, GameAudioSettings.ScaleSfx(settings.LockedBuzzVolume));
+                else if (audioManager) audioManager.PlayOneShot(SortingSounds.Buzz, settings.LockedBuzzVolume);
                 if (toast)
-                    toast.Show("Speedboat Locked", "Clean all trash and plant all coral in Zone 1 Lagoon first!", 2.8f, null, true);
+                    toast.Show(settings.LockedTitle, settings.LockedDetail, settings.LockedToastSeconds, null, true);
                 return;
             }
 
@@ -179,21 +170,21 @@ namespace ReefRescue.TrashBeach
 
             try
             {
-                if (overlays) yield return overlays.FadeRoutine(0f, 1f, 0.22f);
+                var fade = settings.FadeSeconds;
+                if (overlays) yield return overlays.FadeRoutine(0f, 1f, fade);
 
-                var eyebrow = toMainland ? "SPEEDBOAT · RETURNING TO MAINLAND" : "SPEEDBOAT · HEADING TO CORAL GARDEN";
-                if (overlays) overlays.ShowCutsceneLetterbox(true, eyebrow, "Press [Space] or Click to Skip", true);
+                if (overlays) overlays.ShowCutsceneLetterbox(true, settings.CaptionFor(toMainland), settings.SkipHint, true);
 
                 var departure = toMainland ? zone2Endpoint : mainlandEndpoint;
                 if (departure && departure.VisualRoot) departure.VisualRoot.SetActive(false);
 
-                var start = toMainland
-                    ? (zone2Endpoint ? zone2Endpoint.transform.position : new Vector3(8f, 0f, 136f))
-                    : (mainlandEndpoint ? mainlandEndpoint.transform.position : new Vector3(16f, 0f, 16.5f));
-                var end = toMainland
-                    ? (mainlandEndpoint ? mainlandEndpoint.transform.position : new Vector3(16f, 0f, 16.5f))
-                    : (zone2Endpoint ? zone2Endpoint.transform.position : new Vector3(8f, 0f, 136f));
-                var control = new Vector3(19f, 0f, 76f);
+                settings.Route(
+                    toMainland,
+                    mainlandEndpoint ? mainlandEndpoint.transform : null,
+                    zone2Endpoint ? zone2Endpoint.transform : null,
+                    out var start,
+                    out var control,
+                    out var end);
 
                 if (transitBoat)
                 {
@@ -217,42 +208,38 @@ namespace ReefRescue.TrashBeach
                 if (wakeParticles) wakeParticles.Play(true);
                 if (audioManager) audioManager.PlaySpeedboatLoop(true, 1f);
 
-                if (overlays) yield return overlays.FadeRoutine(1f, 0f, 0.22f);
+                if (overlays) yield return overlays.FadeRoutine(1f, 0f, fade);
 
-                var duration = Mathf.Max(0.5f, rideSeconds);
+                var duration = settings.RideSeconds;
                 var elapsed = 0f;
                 while (elapsed < duration)
                 {
-                    if (elapsed >= 0.5f && Time.timeScale > 0f && IsSkipPressed())
+                    if (elapsed >= settings.SkipAfterSeconds && Time.timeScale > 0f && IsSkipPressed())
                         break;
 
                     elapsed += Time.deltaTime;
                     var u = Mathf.Clamp01(elapsed / duration);
                     EvaluateRoute(start, control, end, u, out var pos, out var tangent);
-                    pos.y += Mathf.Sin(elapsed * 4.5f) * 0.06f;
+                    pos.y += settings.BobOffset(elapsed);
 
                     var flatTan = new Vector3(tangent.x, 0f, tangent.z);
                     var yawRot = flatTan.sqrMagnitude > 1e-4f
                         ? Quaternion.LookRotation(flatTan.normalized, Vector3.up)
                         : Quaternion.identity;
-                    var roll = Mathf.Sin(elapsed * 3.1f) * 3.4f;
-                    var pitch = -2.0f + Mathf.Cos(elapsed * 4.2f) * 1.4f;
                     if (transitBoat)
-                        transitBoat.transform.SetPositionAndRotation(pos, yawRot * Quaternion.Euler(pitch, 0f, roll));
+                        transitBoat.transform.SetPositionAndRotation(pos, yawRot * settings.Tilt(elapsed));
 
                     yield return null;
                 }
 
-                if (overlays) yield return overlays.FadeRoutine(0f, 1f, 0.22f);
+                if (overlays) yield return overlays.FadeRoutine(0f, 1f, fade);
 
-                var destPos = toMainland
-                    ? (mainlandEndpoint && mainlandEndpoint.DisembarkPoint ? mainlandEndpoint.DisembarkPoint.position : new Vector3(12.8f, 1.08f, 16.5f))
-                    : (zone2Endpoint && zone2Endpoint.DisembarkPoint ? zone2Endpoint.DisembarkPoint.position : new Vector3(5.2f, -1.05f, 136.0f));
-                var destRot = Quaternion.Euler(0f, toMainland ? -155f : -22f, 0f);
-                if (swim) swim.Teleport(destPos, destRot);
+                var arrival = toMainland ? mainlandEndpoint : zone2Endpoint;
+                var destPos = settings.ArrivalPosition(toMainland, arrival ? arrival.DisembarkPoint : null);
+                if (swim) swim.Teleport(destPos, settings.ArrivalRotation(toMainland));
 
                 RestoreRideVisuals();
-                if (overlays) yield return overlays.FadeRoutine(1f, 0f, 0.22f);
+                if (overlays) yield return overlays.FadeRoutine(1f, 0f, fade);
             }
             finally
             {
