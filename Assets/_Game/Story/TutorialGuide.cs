@@ -1,4 +1,5 @@
 using ReefRescue.Core;
+using ReefRescue.Creatures;
 using ReefRescue.Player;
 using ReefRescue.Reef;
 using ReefRescue.TrashBeach;
@@ -28,6 +29,18 @@ namespace ReefRescue.Story
         [SerializeField] Transform binsTarget;
         [SerializeField] Transform shopTarget;
         [SerializeField] Transform lagoonEntryTarget;
+
+        [Header("Chapter Guidance")]
+        [SerializeField] StoryManager storyManager;
+        [SerializeField] ZoneHealth lagoonZone;
+        [SerializeField] ZoneHealth gardenZone;
+        [SerializeField] ZoneHealth dropOffZone;
+        [SerializeField] TrashCollector collector;
+        [SerializeField] DiverTools diverTools;
+        [SerializeField] TrappedIvan trappedIvan;
+        [SerializeField] TrappedSeaTurtle trappedTurtle;
+        [SerializeField] Transform stormDrainTarget;
+        [SerializeField] Transform pakHadiTarget;
 
         public TutorialStage Stage { get; private set; } = TutorialStage.HeadToWater;
         public bool IsHidden { get; private set; }
@@ -158,11 +171,34 @@ namespace ReefRescue.Story
 
             if (Stage == TutorialStage.Completed)
             {
+                if (IsHidden)
+                {
+                    if (markerRoot) markerRoot.gameObject.SetActive(false);
+                    if (hud) hud.HideTutorial();
+                    return;
+                }
+
+                if (TryResolveChapterGuidance(out var chPos, out var chTitle, out var chHint, out var chKeys))
+                {
+                    Update3DWayfinder(chPos);
+                    if (hud && swim)
+                    {
+                        var chDist = Vector3.Distance(swim.transform.position, chPos);
+                        var chDir = chPos - swim.transform.position;
+                        chDir.y = 0f;
+                        var chAngle = chDir.sqrMagnitude > 0.01f
+                            ? Vector3.SignedAngle(swim.transform.forward, chDir.normalized, Vector3.up)
+                            : 0f;
+                        hud.ShowTutorial(chTitle, chHint, chKeys, chDist, chAngle, true);
+                    }
+                    return;
+                }
+
                 if (markerRoot) markerRoot.gameObject.SetActive(false);
                 if (completeHideTimer > 0f)
                 {
                     completeHideTimer -= Time.deltaTime;
-                    if (hud) hud.ShowTutorial("Tutorial Complete", "Heal all reef zones and watch the corals bloom!", "", 0f, 0f, false);
+                    if (hud) hud.ShowTutorial("Tutorial Complete", "All zones restored — explore Pelangi Bay!", "", 0f, 0f, false);
                 }
                 else if (hud)
                 {
@@ -263,7 +299,7 @@ namespace ReefRescue.Story
             }
         }
 
-        TrashItem FindNearestTrash()
+        TrashItem FindNearestTrash(ZoneId? zoneFilter = null)
         {
             if (!swim) return null;
             TrashItem best = null;
@@ -271,6 +307,7 @@ namespace ReefRescue.Story
             foreach (var item in TrashItem.Active)
             {
                 if (!item || !item.Type) continue;
+                if (zoneFilter.HasValue && item.Zone != zoneFilter.Value) continue;
                 var d = Vector3.Distance(swim.transform.position, item.transform.position);
                 if (d < bestDist)
                 {
@@ -281,11 +318,25 @@ namespace ReefRescue.Story
             return best;
         }
 
-        PlantingSpot FindNearestPlantingSpot()
+        PlantingSpot FindNearestPlantingSpot(ZoneHealth zoneFilter = null)
         {
             if (!swim) return null;
             PlantingSpot best = null;
             var bestDist = float.MaxValue;
+            if (zoneFilter != null && zoneFilter.Spots != null)
+            {
+                foreach (var spot in zoneFilter.Spots)
+                {
+                    if (!spot || spot.IsPlanted) continue;
+                    var d = Vector3.Distance(swim.transform.position, spot.transform.position);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = spot;
+                    }
+                }
+                return best;
+            }
             foreach (var spot in FindObjectsByType<PlantingSpot>(FindObjectsInactive.Exclude))
             {
                 if (spot.IsPlanted) continue;
@@ -297,6 +348,184 @@ namespace ReefRescue.Story
                 }
             }
             return best;
+        }
+
+        void EnsureGuidanceRefs()
+        {
+            if (!storyManager) storyManager = FindFirstObjectByType<StoryManager>(FindObjectsInactive.Include);
+            if (!collector && swim) collector = swim.GetComponent<TrashCollector>();
+            if (!diverTools && swim) diverTools = swim.GetComponent<DiverTools>();
+            if (!trappedIvan) trappedIvan = FindFirstObjectByType<TrappedIvan>(FindObjectsInactive.Include);
+            if (!trappedTurtle) trappedTurtle = FindFirstObjectByType<TrappedSeaTurtle>(FindObjectsInactive.Include);
+            if (!lagoonZone || !gardenZone || !dropOffZone)
+            {
+                foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+                {
+                    if (zh.Zone == ZoneId.Lagoon) lagoonZone = zh;
+                    else if (zh.Zone == ZoneId.CoralGarden) gardenZone = zh;
+                    else if (zh.Zone == ZoneId.DropOff) dropOffZone = zh;
+                }
+            }
+            if (!stormDrainTarget)
+            {
+                var sd = FindFirstObjectByType<StormDrain>(FindObjectsInactive.Include);
+                if (sd) stormDrainTarget = sd.transform;
+            }
+            if (!pakHadiTarget)
+            {
+                var go = GameObject.Find("P_PakHadi");
+                if (go) pakHadiTarget = go.transform;
+            }
+        }
+
+        bool TryResolveChapterGuidance(out Vector3 targetPos, out string title, out string hint, out string keys)
+        {
+            EnsureGuidanceRefs();
+            targetPos = Vector3.zero;
+            title = string.Empty;
+            hint = string.Empty;
+            keys = "[H] Hide Guide · [Tab] Trash Log";
+
+            if (collector && collector.Bag != null && collector.Bag.IsFull)
+            {
+                title = "Bag Full · Sort at Bins";
+                hint = "Return to the beach recycling bins to sort your bag and earn coins";
+                keys = "[E] Sort Trash at Bins · [H] Hide Guide";
+                targetPos = (binsTarget ? binsTarget.position : new Vector3(0f, 0.8f, -14f)) + Vector3.up * 2.2f;
+                return true;
+            }
+
+            var chapter = storyManager ? storyManager.CurrentChapter : StoryChapter.Chapter1_FirstDive;
+            if (chapter >= StoryChapter.EndingComplete) return false;
+
+            if (chapter == StoryChapter.TownMeetingReady)
+            {
+                title = "Finale · Town Meeting";
+                hint = "Speak with Pak Hadi or Ivan near the Lifeguard Tower to decide Pelangi Bay's future";
+                keys = "[E] Start Town Meeting · [H] Hide Guide";
+                targetPos = (pakHadiTarget ? pakHadiTarget.position : new Vector3(-5f, 1.2f, -15f)) + Vector3.up * 2.0f;
+                return true;
+            }
+
+            if (chapter == StoryChapter.Chapter3_TheGhostNet)
+            {
+                if (trappedIvan && trappedIvan.IsActive && !trappedIvan.IsFreed)
+                {
+                    if (diverTools && (!diverTools.Has(ToolKind.NetCutter) || !diverTools.Has(ToolKind.Torch)))
+                    {
+                        title = "Ch. 3 · Gear Up for Drop-Off";
+                        hint = "Buy Torch (90) & Net Cutter (110) at the Shop Hut before rescuing Ivan";
+                        keys = "[E] Open Shop Hut · [H] Hide Guide";
+                        targetPos = (shopTarget ? shopTarget.position : new Vector3(-15f, 0.8f, -25f)) + Vector3.up * 2.4f;
+                        return true;
+                    }
+                    title = "Ch. 3 · Rescue Ivan!";
+                    hint = "Follow the arrow north into Zone 3 Deep Drop-Off and cut Ivan out of the ghost net";
+                    keys = "Hold [E] Cut Ghost Net · [F] Toggle Torch";
+                    targetPos = trappedIvan.transform.position + Vector3.up * 1.4f;
+                    return true;
+                }
+
+                if (dropOffZone && dropOffZone.Value < 0.999f)
+                {
+                    if (trappedTurtle && !trappedTurtle.IsFreed)
+                    {
+                        title = "Ch. 3 · Free the Sea Turtle";
+                        hint = "Swim to the trapped Sea Turtle at the Drop-Off and cut the ghost net";
+                        keys = "Hold [E] Cut Ghost Net · [F] Toggle Torch";
+                        targetPos = trappedTurtle.transform.position + Vector3.up * 1.4f;
+                        return true;
+                    }
+                    return ResolveZoneCleanupTarget(dropOffZone, ZoneId.DropOff, "Ch. 3 · Deep Drop-Off", new Vector3(0f, -19.5f, 232f), out targetPos, out title, out hint, out keys);
+                }
+                return false;
+            }
+
+            if (chapter == StoryChapter.Chapter2_WhereItComesFrom)
+            {
+                if (lagoonZone && lagoonZone.Value < 0.999f)
+                {
+                    var drainTrash = FindNearestTrash(ZoneId.Lagoon);
+                    title = "Ch. 2 · Clean Drain Spill";
+                    hint = "Storm rain flushed trash from the western pipe — collect it to restore Zone 1";
+                    keys = "[E] Collect Trash · Follow Arrow";
+                    targetPos = (drainTrash ? drainTrash.transform.position : (stormDrainTarget ? stormDrainTarget.position : new Vector3(-16f, -6.5f, 58f))) + Vector3.up * 1.2f;
+                    return true;
+                }
+
+                if (gardenZone && gardenZone.Value < 0.999f)
+                {
+                    if (swim && swim.transform.position.z < 108f)
+                    {
+                        title = "Ch. 2 · Swim to Coral Garden";
+                        hint = "Follow the arrow north past the Lagoon down the slope into Zone 2: Coral Garden";
+                        keys = "Follow Golden Arrow · Shift Swim Fast";
+                        targetPos = new Vector3(0f, -10.5f, 130f);
+                        return true;
+                    }
+                    return ResolveZoneCleanupTarget(gardenZone, ZoneId.CoralGarden, "Ch. 2 · Coral Garden", new Vector3(0f, -12f, 143f), out targetPos, out title, out hint, out keys);
+                }
+            }
+
+            if (lagoonZone && lagoonZone.Value < 0.999f)
+                return ResolveZoneCleanupTarget(lagoonZone, ZoneId.Lagoon, "Ch. 1 · Shallow Lagoon", new Vector3(0f, -5.5f, 48f), out targetPos, out title, out hint, out keys);
+
+            return false;
+        }
+
+        bool ResolveZoneCleanupTarget(
+            ZoneHealth zone,
+            ZoneId zoneId,
+            string prefix,
+            Vector3 zoneCenter,
+            out Vector3 targetPos,
+            out string title,
+            out string hint,
+            out string keys)
+        {
+            if (zone.TrashCollectedCount < zone.TrashRequiredToHeal)
+            {
+                var item = FindNearestTrash(zoneId);
+                title = $"{prefix} · Clean Trash";
+                hint = $"Collect highlighted trash ({zone.TrashCollectedCount}/{zone.TrashRequiredToHeal}) and sort at bins";
+                keys = "[E] Collect · [Tab] Trash Log · [H] Hide Guide";
+                targetPos = (item ? item.transform.position : zoneCenter) + Vector3.up * 0.9f;
+                return true;
+            }
+
+            var spot = FindNearestPlantingSpot(zone);
+            title = $"{prefix} · Plant Coral";
+            hint = $"Plant coral on glowing spots ({zone.PlantedCount}/{zone.TotalPlantSpots}) to heal the zone";
+            keys = "[E] Plant Coral · [H] Hide Guide";
+            targetPos = (spot ? spot.transform.position : zoneCenter) + Vector3.up * 1.3f;
+            return true;
+        }
+
+        void Update3DWayfinder(Vector3 targetPos)
+        {
+            if (!markerRoot) return;
+            if (!swim) { Update3DMarker(targetPos); return; }
+
+            var delta = targetPos - (swim.transform.position + Vector3.up * 0.9f);
+            var dist = delta.magnitude;
+            if (dist <= 20f)
+            {
+                Update3DMarker(targetPos);
+                return;
+            }
+
+            // Place golden pointer ahead in fog so distant Zone 2 / Zone 3 objectives always have a clear 3D arrow
+            markerRoot.gameObject.SetActive(true);
+            var dir = delta / Mathf.Max(0.01f, dist);
+            var bob = Mathf.Sin(Time.time * 3.4f) * 0.18f;
+            markerRoot.position = swim.transform.position + Vector3.up * 0.9f + dir * 10.5f + Vector3.up * bob;
+            if (arrowMeshTf)
+                arrowMeshTf.rotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(90f, 0f, 0f);
+            if (ringMeshTf)
+            {
+                var pulse = 1.0f + 0.18f * Mathf.Sin(Time.time * 4f);
+                ringMeshTf.localScale = new Vector3(pulse, 0.04f, pulse);
+            }
         }
 
         void Update3DMarker(Vector3 targetPos)

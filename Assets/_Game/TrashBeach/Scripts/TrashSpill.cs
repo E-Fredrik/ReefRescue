@@ -71,7 +71,7 @@ namespace ReefRescue.TrashBeach
             for (var i = 0; i < count; i++)
             {
                 var hit = hits[i];
-                if (hit.distance >= best || hit.collider.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<TrashItem>()) continue;
+                if (hit.distance >= best || hit.collider.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<TrashItem>() || hit.collider.transform.root.name.Contains("Dock")) continue;
                 best = hit.distance;
                 surfacePoint = hit.point;
                 surfaceNormal = hit.normal;

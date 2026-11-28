@@ -54,7 +54,7 @@ namespace ReefRescue.TrashBeach
 
         void Update()
         {
-            var looking = eye && interact.enabled && !PanelBusy && !ReefRescue.Story.TownsfolkNpc.IsBlockingInteract;
+            var looking = eye && interact.enabled && !PanelBusy && !ReefRescue.Story.TownsfolkNpc.IsBlockingInteract && !ReefRescue.Story.DialogueBox.WasJustClosed;
             SetTarget(looking ? FindTarget() : null);
             station = looking && !target ? FindStation() : null;
             chair = looking && !target && !station ? FindChair() : null;
@@ -62,7 +62,7 @@ namespace ReefRescue.TrashBeach
                 SetPrompt(target ? PromptFor(target) : station ? StationPrompt(station) : chair.SitPrompt);
             else if (!ReefRescue.Story.TownsfolkNpc.HasActivePrompt)
                 SetPrompt(string.Empty);
-            if (!interact.WasPressedThisFrame()) return;
+            if (ReefRescue.Story.DialogueBox.WasJustClosed || !interact.WasPressedThisFrame()) return;
             if (target) TryCollect(target);
             else if (station && station.Kind == StationKind.Shop && shopPanel) shopPanel.Open();
             else if (station && Bag.Count > 0 && stationPanel) stationPanel.Open(station.Kind, this);

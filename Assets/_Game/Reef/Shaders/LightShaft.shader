@@ -54,7 +54,8 @@ Shader "Reef Rescue/Light Shaft"
                 half mask = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a;
                 float distanceToEye = -TransformWorldToView(input.positionWS).z;
                 half nearFade = saturate(distanceToEye / max(_NearFade, 0.01));
-                half3 light = _Color.rgb * mask * _Brightness * nearFade;
+                half underwaterVisibility = smoothstep(0.05, -0.2, _WorldSpaceCameraPos.y) * smoothstep(0.0, -0.35, input.positionWS.y);
+                half3 light = _Color.rgb * mask * _Brightness * nearFade * underwaterVisibility;
                 light = MixFogColor(light, half3(0, 0, 0), ComputeFogFactorZ0ToFar(distanceToEye));
                 return half4(light, 1);
             }

@@ -13,11 +13,33 @@ namespace ReefRescue.Reef
         CoralHealth[] corals;
         PlantingSpot[] spots;
         bool healedOnce;
+        int trashRemovedCount;
 
         public ZoneId Zone => zone;
         public float Value => meter.Value;
         public ZoneSettings Settings => settings;
         public IReadOnlyList<PlantingSpot> Spots => spots;
+        public int TotalPlantSpots => spots != null ? spots.Length : 0;
+
+        public int PlantedCount
+        {
+            get
+            {
+                if (spots == null) return 0;
+                var c = 0;
+                for (var i = 0; i < spots.Length; i++)
+                    if (spots[i] && spots[i].IsPlanted) c++;
+                return c;
+            }
+        }
+
+        public int TrashRequiredToHeal => settings == null
+            ? 1
+            : Mathf.Max(1, Mathf.CeilToInt(Mathf.Clamp01(1f - TotalPlantSpots * settings.PlantGain) / Mathf.Max(0.001f, settings.TrashGain)));
+
+        public int TrashCollectedCount => Value >= 0.999f
+            ? TrashRequiredToHeal
+            : Mathf.Clamp(trashRemovedCount, 0, TrashRequiredToHeal);
 
         void Awake() => Init(settings);
 
@@ -27,6 +49,7 @@ namespace ReefRescue.Reef
             corals = GetComponentsInChildren<CoralHealth>();
             spots = GetComponentsInChildren<PlantingSpot>();
             meter = new ZoneHealthMeter(settings.TrashGain, settings.PlantGain, spots.Length);
+            trashRemovedCount = 0;
             ShowOnCorals();
         }
 
@@ -39,6 +62,7 @@ namespace ReefRescue.Reef
         public void OnTrashRemoved(ZoneId trashZone)
         {
             if (trashZone != zone) return;
+            trashRemovedCount++;
             var before = Value;
             meter.RemoveTrash();
             Announce(before);
@@ -48,6 +72,8 @@ namespace ReefRescue.Reef
         {
             var before = Value;
             meter.Add(amount);
+            if (amount < 0f && settings != null)
+                trashRemovedCount = Mathf.Max(0, TrashRequiredToHeal - Mathf.CeilToInt(Mathf.Max(0f, 1f - Value) / Mathf.Max(0.001f, settings.TrashGain)));
             Announce(before);
         }
 
@@ -75,6 +101,13 @@ namespace ReefRescue.Reef
                 }
             }
             if (targetHealth > Value) meter.Add(targetHealth - Value);
+            if (settings != null)
+            {
+                var plantHealth = PlantedCount * settings.PlantGain;
+                trashRemovedCount = Mathf.Clamp(
+                    Mathf.RoundToInt(Mathf.Max(0f, Value - plantHealth) / Mathf.Max(0.001f, settings.TrashGain)),
+                    0, TrashRequiredToHeal);
+            }
             if (Value >= 0.999f) healedOnce = true;
             ShowOnCorals();
             GameEvents.RaiseZoneHealthChanged(zone, Value);

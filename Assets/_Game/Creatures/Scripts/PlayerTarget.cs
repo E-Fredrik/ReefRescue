@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 
@@ -24,7 +25,7 @@ namespace ReefRescue.Creatures
 
         public Armor Armor { get; }
 
-        public bool IsAvailable => Health != null && !Health.IsDown;
+        public bool IsAvailable => Health != null && !Health.IsDown && !CutsceneState.IsActive;
 
         public Vector3 ClosestPoint(Vector3 point)
         {

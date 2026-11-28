@@ -29,8 +29,9 @@ namespace ReefRescue.Reef
 
         void Update()
         {
-            SetTarget(eye && interact.enabled ? FindSpot() : null);
-            if (!target || !interact.WasPressedThisFrame()) return;
+            var canInteract = eye && interact.enabled && !ReefRescue.Story.DialogueBox.WasJustClosed;
+            SetTarget(canInteract ? FindSpot() : null);
+            if (!canInteract || !target || !interact.WasPressedThisFrame()) return;
             zone.Plant(target);
             SetTarget(null);
         }

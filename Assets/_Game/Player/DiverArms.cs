@@ -15,16 +15,21 @@ namespace ReefRescue.Player
         [SerializeField] float armOutwardYaw = 6.5f;
         [SerializeField] float shoreDropY = 0.045f;
         [SerializeField] float emergeDuration = 0.65f;
+        [SerializeField] float handScale = 1.24f;
 
         InputAction grab;
         Transform leftUpperArm;
         Transform rightUpperArm;
+        Transform leftHand;
+        Transform rightHand;
         Vector3 baseAnimatorLocalPos;
         Quaternion baseAnimatorLocalRot = Quaternion.identity;
         bool initializedTransforms;
         float swimPosture;
         float emergeTimer;
         float emergeSign = 1f;
+        float lastEmergeTime = -10f;
+        float suppressStrokeUntil = -10f;
         float walkCycle;
         float toolUsePitch;
 
@@ -55,6 +60,9 @@ namespace ReefRescue.Player
             baseAnimatorLocalPos = animTf.localPosition;
             baseAnimatorLocalRot = animTf.localRotation;
 
+            foreach (var smr in animTf.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                smr.updateWhenOffscreen = true;
+
             foreach (var tf in animTf.GetComponentsInChildren<Transform>(true))
             {
                 if (tf == animTf) continue;
@@ -63,16 +71,26 @@ namespace ReefRescue.Player
                     leftUpperArm = tf;
                 else if (!rightUpperArm && (n.Contains("forearm.r") || n.Contains("upperarm.r") || n.Contains("upper_arm.r") || n.Contains("shoulder.r") || n.EndsWith("arm_r") || n.EndsWith("arm.r")))
                     rightUpperArm = tf;
+
+                var isFinger = n.Contains("finger") || n.Contains("thumb") || n.Contains("index") || n.Contains("middle") || n.Contains("ring") || n.Contains("pinky") || n.Contains("tip");
+                if (!isFinger)
+                {
+                    if (!leftHand && (n.Contains("hand.l") || n.Contains("hand_l") || n.Contains("l_hand")))
+                        leftHand = tf;
+                    else if (!rightHand && (n.Contains("hand.r") || n.Contains("hand_r") || n.Contains("r_hand")))
+                        rightHand = tf;
+                }
             }
         }
 
         void OnWaterSplashed(bool enteredWater)
         {
-            if (!enteredWater)
-            {
-                emergeTimer = emergeDuration;
-                emergeSign = -emergeSign;
-            }
+            if (enteredWater) return;
+            if (Time.time - lastEmergeTime < 0.85f) return;
+            lastEmergeTime = Time.time;
+            suppressStrokeUntil = Time.time + 0.45f;
+            emergeTimer = emergeDuration;
+            emergeSign = -emergeSign;
         }
 
         void OnGrab(InputAction.CallbackContext context) => PlayGrab();
@@ -94,7 +112,7 @@ namespace ReefRescue.Player
         void Update()
         {
             if (!animator || !swim) return;
-            var stroking = IsStroking(swim.IsSwimming, swim.MoveInput);
+            var stroking = Time.time >= suppressStrokeUntil && IsStroking(swim.IsSwimming, swim.MoveInput);
             animator.SetBool(Swimming, stroking);
             animator.speed = stroking && swim.IsSprinting ? 1.45f : 1f;
         }
@@ -160,6 +178,8 @@ namespace ReefRescue.Player
                 rightUpperArm.position += spreadRight * armSpreadX;
                 rightUpperArm.rotation = Quaternion.AngleAxis(armOutwardYaw, spreadUp) * rightUpperArm.rotation;
             }
+            if (leftHand) leftHand.localScale = Vector3.one * handScale;
+            if (rightHand) rightHand.localScale = Vector3.one * handScale;
         }
 
         public static bool IsStroking(bool swimming, Vector2 moveInput) => swimming && moveInput.sqrMagnitude > 0.01f;

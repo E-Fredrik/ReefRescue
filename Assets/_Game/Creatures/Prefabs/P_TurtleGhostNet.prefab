@@ -138,7 +138,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.TrappedSeaTurtle
   ghostNet: {fileID: 240004756342589358}
-  animator: {fileID: 845429106848000070}
+  animator: {fileID: 547111540169705637}
   beaconRing: {fileID: 6384677997602289098}
   swimSpeed: 3.2
   swimDuration: 10
@@ -212,14 +212,14 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 382fbdf0b5de749a7a208eee18afdfbd, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 845429106848000070}
+      addedObject: {fileID: 547111540169705637}
   m_SourcePrefab: {fileID: 100100000, guid: 382fbdf0b5de749a7a208eee18afdfbd, type: 3}
 --- !u!1 &5028376279131084255 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 382fbdf0b5de749a7a208eee18afdfbd, type: 3}
   m_PrefabInstance: {fileID: 5262746729833752718}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &845429106848000070
+--- !u!95 &547111540169705637
 Animator:
   serializedVersion: 7
   m_ObjectHideFlags: 0

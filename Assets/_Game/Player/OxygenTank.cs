@@ -28,6 +28,7 @@ namespace ReefRescue.Player
 
         void Update()
         {
+            if (CutsceneState.IsActive || (swim && swim.IsLocked)) return;
             if (Tick(Time.deltaTime, swim.IsUnderwater))
                 GameEvents.RaisePlayerBlackedOut(transform.position, BlackoutCause.Oxygen);
         }

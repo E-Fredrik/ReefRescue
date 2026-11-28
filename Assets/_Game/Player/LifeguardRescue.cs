@@ -35,7 +35,11 @@ namespace ReefRescue.Player
 
         void OnEnable() => GameEvents.PlayerBlackedOut += OnBlackedOut;
 
-        void OnDisable() => GameEvents.PlayerBlackedOut -= OnBlackedOut;
+        void OnDisable()
+        {
+            CutsceneState.Exit(this);
+            GameEvents.PlayerBlackedOut -= OnBlackedOut;
+        }
 
         void OnBlackedOut(Vector3 where, BlackoutCause cause)
         {
@@ -46,6 +50,7 @@ namespace ReefRescue.Player
         IEnumerator Rescue(Vector3 where, BlackoutCause cause)
         {
             IsRescuing = true;
+            CutsceneState.Enter(this);
             swim.SetLocked(this, true);
             if (sfx) sfx.PlayOneShot(RescueSounds.Whistle);
             yield return card.Fade(1f, settings.fadeSeconds);
@@ -83,6 +88,7 @@ namespace ReefRescue.Player
 
             card.Hide();
             RescueCount++;
+            CutsceneState.Exit(this);
             swim.SetLocked(this, false);
             IsRescuing = false;
         }

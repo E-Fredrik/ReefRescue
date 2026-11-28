@@ -7,10 +7,32 @@ namespace ReefRescue.Reef
         [SerializeField] private ParticleSystem outflow;
         [SerializeField] private float particlesPerSecond = 14f;
         [SerializeField, Range(0f, 3f)] private float flow = 1f;
+        [SerializeField] private float waterSurfaceY = 0f;
+
+        ParticleSystemRenderer outflowRenderer;
 
         public float Flow => flow;
 
-        void OnEnable() => SetFlow(flow);
+        public static bool ShouldRenderOutflow(float cameraY, float surfaceY, float currentFlow) =>
+            cameraY < surfaceY - 0.05f && currentFlow > 0.001f;
+
+        void Awake()
+        {
+            if (outflow) outflowRenderer = outflow.GetComponent<ParticleSystemRenderer>();
+        }
+
+        void OnEnable()
+        {
+            if (!outflowRenderer && outflow) outflowRenderer = outflow.GetComponent<ParticleSystemRenderer>();
+            SetFlow(flow);
+        }
+
+        void LateUpdate()
+        {
+            if (!Application.isPlaying || !outflowRenderer) return;
+            var cam = Camera.main;
+            outflowRenderer.enabled = ShouldRenderOutflow(cam ? cam.transform.position.y : -1f, waterSurfaceY, flow);
+        }
 
         public void SetFlow(float amount)
         {

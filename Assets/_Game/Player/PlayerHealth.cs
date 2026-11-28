@@ -30,7 +30,7 @@ namespace ReefRescue.Player
 
         public void TakeDamage(float amount)
         {
-            if (amount <= 0f || IsDown) return;
+            if (CutsceneState.IsActive || amount <= 0f || IsDown) return;
             Current = Mathf.Max(0f, Current - amount);
             Damaged?.Invoke(amount);
             if (IsDown) GameEvents.RaisePlayerBlackedOut(transform.position, BlackoutCause.Health);

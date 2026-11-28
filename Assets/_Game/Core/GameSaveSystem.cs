@@ -56,7 +56,7 @@ namespace ReefRescue.Core
                 slotName = string.IsNullOrWhiteSpace(displayName) ? "Dive File" : displayName.Trim(),
                 lastPlayedUtc = DateTime.UtcNow.ToString("O"),
                 coins = 0,
-                playerPos = new Vector3(0f, 1.5f, -20f),
+                playerPos = new Vector3(0f, 0.9f, -20f),
                 playerYaw = 0f
             };
             Save(slot, directory);

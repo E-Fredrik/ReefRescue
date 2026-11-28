@@ -78,7 +78,7 @@ namespace ReefRescue.Story
         void Update()
         {
             if (!eye && Camera.main) eye = Camera.main.transform;
-            if (!eye || (swim && swim.IsLocked) || (dialogue && dialogue.IsOpen) || ModalUiCoordinator.HasOpenModal)
+            if (!eye || (swim && swim.IsLocked) || (dialogue && dialogue.IsOpen) || ModalUiCoordinator.HasOpenModal || DialogueBox.WasJustClosed)
             {
                 ClearIfActive();
                 return;
@@ -124,6 +124,11 @@ namespace ReefRescue.Story
         void TriggerConversation()
         {
             ClearIfActive();
+            if (speakerName == "Ivan" && storyManager && !storyManager.RainNightDone && storyManager.IsLagoonHealed)
+            {
+                storyManager.TriggerChapter2IfReady();
+                return;
+            }
             if (storyManager &&
                 (storyManager.CurrentChapter == StoryChapter.TownMeetingReady || storyManager.EndingChoice == 2) &&
                 (speakerName == "Pak Hadi" || speakerName == "Ivan"))

@@ -1,3 +1,5 @@
+using ReefRescue.Core;
+using ReefRescue.Reef;
 using UnityEngine;
 
 namespace ReefRescue.Creatures
@@ -10,6 +12,7 @@ namespace ReefRescue.Creatures
         [SerializeField] private float spawnRadius = 1.5f;
         [SerializeField] private int seed = 1;
         [SerializeField] private CreatureZone zone;
+        [SerializeField] private bool requireHealedZone = true;
 
         Transform[] fish;
         Animator[] animators;
@@ -18,10 +21,15 @@ namespace ReefRescue.Creatures
         Vector3[] nextVelocities;
         float[] wanderSeeds;
         float clock;
+        bool isRevealed = true;
 
         public int Count => fish == null ? 0 : fish.Length;
 
         public CreatureZone Zone => zone;
+
+        public bool IsRevealed => isRevealed;
+
+        public static bool ShouldShowFish(float zoneHealth) => zoneHealth >= 0.999f;
 
         public Vector3 PositionOf(int index) => positions[index];
 
@@ -35,17 +43,59 @@ namespace ReefRescue.Creatures
             }
         }
 
+        void OnEnable()
+        {
+            GameEvents.ZoneHealed += OnZoneHealed;
+            GameEvents.ZoneHealthChanged += OnZoneHealthChanged;
+        }
+
+        void OnDisable()
+        {
+            GameEvents.ZoneHealed -= OnZoneHealed;
+            GameEvents.ZoneHealthChanged -= OnZoneHealthChanged;
+        }
+
         void Start()
         {
             if (fish == null)
             {
                 Populate();
             }
+            if (requireHealedZone && zone != null)
+            {
+                ZoneHealth matching = null;
+                foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+                {
+                    if (zh.Zone == zone.Zone) { matching = zh; break; }
+                }
+                SetRevealed(ShouldShowFish(matching ? matching.Value : 0f));
+            }
         }
 
         void Update()
         {
+            if (!isRevealed || CutsceneState.IsActive) return;
             Step(Time.deltaTime);
+        }
+
+        public void SetRevealed(bool visible)
+        {
+            isRevealed = visible;
+            if (fish == null) return;
+            for (var i = 0; i < fish.Length; i++)
+                if (fish[i]) fish[i].gameObject.SetActive(visible);
+        }
+
+        void OnZoneHealed(ZoneId id)
+        {
+            if (zone != null && id == zone.Zone) SetRevealed(true);
+        }
+
+        void OnZoneHealthChanged(ZoneId id, float health)
+        {
+            if (!requireHealedZone || zone == null || id != zone.Zone) return;
+            if (ShouldShowFish(health)) SetRevealed(true);
+            else if (health < 0.7f) SetRevealed(false);
         }
 
         public void Populate()

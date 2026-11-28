@@ -192,7 +192,7 @@ namespace ReefRescue.Core
 
             foreach (var tr in FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
             {
-                if (!tr.gameObject.activeSelf && !tr.IsSpilled)
+                if (!tr.gameObject.activeSelf && !tr.IsSpilled && (!tr.transform.parent || tr.transform.parent.gameObject.activeInHierarchy))
                     data.collectedTrashIds.Add(StableTrashId(tr));
             }
 

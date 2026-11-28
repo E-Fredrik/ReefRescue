@@ -479,6 +479,36 @@ namespace ReefRescue.Tests
             }
         }
 
+        [Test]
+        public void StormDrainAndLightShaftsHideAboveWaterAndMainSceneIsWired()
+        {
+            Assert.IsFalse(StormDrain.ShouldRenderOutflow(1.2f, 0f, 1f));
+            Assert.IsTrue(StormDrain.ShouldRenderOutflow(-2.0f, 0f, 1f));
+            Assert.IsFalse(LightShafts.ShouldRenderShafts(1.2f, 0f));
+            Assert.IsTrue(LightShafts.ShouldRenderShafts(-2.0f, 0f));
+
+            var drainPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab");
+            Assert.IsNotNull(drainPf);
+            Assert.IsNotNull(drainPf.transform.Find("BuriedPipeSleeve"), "Storm drain rear buried pipe missing");
+            Assert.IsNotNull(drainPf.transform.Find("PipeEmbankmentMound"), "Storm drain embankment mound missing");
+
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var sm = Object.FindFirstObjectByType<ReefRescue.Story.StoryManager>(FindObjectsInactive.Include);
+                Assert.IsNotNull(sm);
+                var so = new SerializedObject(sm);
+                Assert.IsNotNull(so.FindProperty("tuning").objectReferenceValue, "StoryManager.tuning missing");
+                Assert.IsNotNull(so.FindProperty("drainSetbackTrashRoot").objectReferenceValue, "StoryManager.drainSetbackTrashRoot missing");
+                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/UnderDeckBeam"), "Crouch-passable UnderDeckBeam missing on LifeguardTower");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
         static float AppliedHealth(Renderer renderer)
         {
             var block = new MaterialPropertyBlock();

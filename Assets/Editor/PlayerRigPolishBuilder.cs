@@ -29,9 +29,33 @@ namespace ReefRescue.Editor
                 var armsTf = root.transform.Find("CameraPivot/SK_DiverArms");
                 if (!armsTf) throw new InvalidOperationException("SK_DiverArms missing in Player.prefab");
 
-                // Enlarge hands slightly & lower/offset comfortably in view
-                armsTf.localScale = new Vector3(1.18f, 1.18f, 1.18f);
-                armsTf.localPosition = new Vector3(0f, -0.135f, 0.055f);
+                // Enlarge hands slightly & bring slightly forward so near clip never cuts off arms
+                armsTf.localScale = new Vector3(1.30f, 1.30f, 1.30f);
+                armsTf.localPosition = new Vector3(0f, -0.155f, 0.135f);
+
+                var cam = root.GetComponentInChildren<Camera>(true);
+                if (cam)
+                {
+                    cam.nearClipPlane = 0.015f;
+                    EditorUtility.SetDirty(cam);
+                }
+                foreach (var smr in armsTf.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    smr.updateWhenOffscreen = true;
+                    EditorUtility.SetDirty(smr);
+                }
+
+                var swimComp = root.GetComponent<SwimController>();
+                if (swimComp)
+                {
+                    var soSwim = new SerializedObject(swimComp);
+                    soSwim.FindProperty("landSprintDrain").floatValue = 10f;
+                    soSwim.FindProperty("swimSprintDrain").floatValue = 8.5f;
+                    soSwim.FindProperty("staminaRegen").floatValue = 22f;
+                    soSwim.FindProperty("staminaRegenDelay").floatValue = 0.45f;
+                    soSwim.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(swimComp);
+                }
 
                 // Calibrate held tools inside Left & Right hand bones
                 var torch = FindChildRecursive(armsTf, "Torch");
@@ -87,18 +111,63 @@ namespace ReefRescue.Editor
                 if (!root.GetComponent<RescuePovController>())
                     root.AddComponent<RescuePovController>();
 
+                var rig = root.transform.Find("Rig");
+                if (rig)
+                {
+                    var oldBoat = rig.Find("RescueBoat");
+                    if (oldBoat) UnityEngine.Object.DestroyImmediate(oldBoat.gameObject);
+                    var oldRope = rig.Find("TowRope");
+                    if (oldRope) UnityEngine.Object.DestroyImmediate(oldRope.gameObject);
+
+                    var boatPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_FishingBoat.prefab");
+                    var boatGo = boatPrefab
+                        ? (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, rig)
+                        : GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    boatGo.name = "RescueBoat";
+                    boatGo.transform.localPosition = new Vector3(0f, -0.05f, 3.25f);
+                    boatGo.transform.localRotation = Quaternion.identity;
+                    boatGo.transform.localScale = Vector3.one;
+                    foreach (var col in boatGo.GetComponentsInChildren<Collider>(true))
+                        UnityEngine.Object.DestroyImmediate(col);
+
+                    var mr = boatGo.GetComponentsInChildren<Renderer>(true);
+                    if (mr.Length > 0)
+                    {
+                        var b = mr[0].bounds;
+                        for (var i = 1; i < mr.Length; i++) b.Encapsulate(mr[i].bounds);
+                        var horizLen = Mathf.Max(b.size.x, b.size.z);
+                        if (horizLen > 0.1f)
+                        {
+                            var scale = 3.4f / horizLen;
+                            boatGo.transform.localScale = Vector3.one * scale;
+                        }
+                        if (b.size.x > b.size.z)
+                            boatGo.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    }
+
+                    var ropeGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    ropeGo.name = "TowRope";
+                    ropeGo.transform.SetParent(rig, false);
+                    UnityEngine.Object.DestroyImmediate(ropeGo.GetComponent<Collider>());
+                    ropeGo.transform.localPosition = new Vector3(0f, 0.10f, 1.34f);
+                    ropeGo.transform.localRotation = Quaternion.Euler(70f, 0f, 0f);
+                    ropeGo.transform.localScale = new Vector3(0.04f, 0.85f, 0.04f);
+                    var ropeMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/TrashBeach/Materials/M_DockPlankLight.mat");
+                    if (ropeMat) ropeGo.GetComponent<Renderer>().sharedMaterial = ropeMat;
+                }
+
                 var cam = root.transform.Find("Rig/TowCamera");
                 if (cam)
                 {
                     cam.localPosition = new Vector3(0f, 0.08f, -0.12f);
-                    cam.localRotation = Quaternion.Euler(-16f, 8f, 0f);
+                    cam.localRotation = Quaternion.Euler(-14f, 4f, 0f);
                 }
 
                 var ivan = root.transform.Find("Rig/Ivan");
                 if (ivan)
                 {
-                    ivan.localPosition = new Vector3(0.38f, -0.18f, 1.55f);
-                    ivan.localRotation = Quaternion.Euler(14f, -155f, 0f);
+                    ivan.localPosition = new Vector3(0.08f, 0.55f, 2.25f);
+                    ivan.localRotation = Quaternion.Euler(8f, 180f, 0f);
                     ivan.localScale = Vector3.one;
                 }
 
@@ -111,7 +180,7 @@ namespace ReefRescue.Editor
 
                 EditorUtility.SetDirty(root);
                 PrefabUtility.SaveAsPrefabAsset(root, RescueTowPrefabPath);
-                Debug.Log("[PlayerRigPolishBuilder] Updated P_RescueTow with drowned-body POV RescuePovController.");
+                Debug.Log("[PlayerRigPolishBuilder] Updated P_RescueTow with Ivan rescue boat, tow rope, and drowned-body POV RescuePovController.");
             }
             finally
             {

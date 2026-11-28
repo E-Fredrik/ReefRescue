@@ -64,6 +64,13 @@ namespace ReefRescue.Story
         public bool RainNightDone => rainNightDone;
         public bool TurtleFreed => turtleFreed;
         public int EndingChoice => endingChoice;
+        public bool IsLagoonHealed => lagoonZone && lagoonZone.Value >= 0.999f;
+
+        public void TriggerChapter2IfReady()
+        {
+            if (!rainNightDone && !rainNightRunning && IsLagoonHealed)
+                StartCoroutine(RunRainNightSequence());
+        }
 
         void Awake()
         {
@@ -85,6 +92,7 @@ namespace ReefRescue.Story
 
         void OnDisable()
         {
+            CutsceneState.Exit(this);
             GameEvents.ChapterStarted -= OnChapterEvent;
             GameEvents.ZoneHealed -= OnZoneHealed;
             GameEvents.AllZonesHealed -= OnAllZonesHealed;
@@ -201,6 +209,7 @@ namespace ReefRescue.Story
             while (dialogue && dialogue.IsOpen) yield return null;
 
             CurrentChapter = StoryChapter.Chapter2_WhereItComesFrom;
+            CutsceneState.Enter(this);
             if (swim) swim.SetLocked(this, true);
             if (audioManager) audioManager.PlayRainStorm(1f);
             if (overlays) overlays.ShowRainNight(true);
@@ -252,6 +261,7 @@ namespace ReefRescue.Story
             Townsperson.StopAll();
 
             if (swim) swim.SetLocked(this, false);
+            CutsceneState.Exit(this);
             rainNightRunning = false;
             if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
         }
@@ -353,6 +363,7 @@ namespace ReefRescue.Story
         IEnumerator TownMeetingRoutine()
         {
             meetingInProgress = true;
+            CutsceneState.Enter(this);
             if (swim) swim.SetLocked(this, true);
 
             if (dropOffHealedSequence)
@@ -418,12 +429,14 @@ namespace ReefRescue.Story
                     () =>
                     {
                         meetingInProgress = false;
+                        CutsceneState.Exit(this);
                         if (swim) swim.SetLocked(this, false);
                     });
             }
             else
             {
                 meetingInProgress = false;
+                CutsceneState.Exit(this);
                 if (swim) swim.SetLocked(this, false);
             }
         }

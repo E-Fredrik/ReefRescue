@@ -9,6 +9,7 @@ namespace ReefRescue.Reef
         [SerializeField, Range(0f, 2f)] private float brightness = 0.35f;
         [SerializeField] private float driftDistance = 0.8f;
         [SerializeField] private float driftSeconds = 9f;
+        [SerializeField] private float waterSurfaceY = 0f;
 
         Renderer[] shafts;
         Vector3[] homes;
@@ -16,6 +17,8 @@ namespace ReefRescue.Reef
         Transform eye;
 
         public float Brightness => brightness;
+
+        public static bool ShouldRenderShafts(float cameraY, float surfaceY) => cameraY < surfaceY - 0.05f;
 
         void Awake()
         {
@@ -28,8 +31,12 @@ namespace ReefRescue.Reef
         void LateUpdate()
         {
             if (!eye && Camera.main) eye = Camera.main.transform;
+            var show = eye == null || ShouldRenderShafts(eye.position.y, waterSurfaceY);
             for (var i = 0; i < shafts.Length; i++)
             {
+                if (!shafts[i]) continue;
+                shafts[i].enabled = show;
+                if (!show) continue;
                 var shaft = shafts[i].transform;
                 var phase = (Time.time / driftSeconds + i * 0.37f) * Mathf.PI * 2f;
                 shaft.localPosition = homes[i] + new Vector3(Mathf.Sin(phase), 0f, Mathf.Cos(phase * 0.7f)) * driftDistance;

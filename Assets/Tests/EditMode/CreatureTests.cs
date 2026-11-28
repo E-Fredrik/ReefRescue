@@ -953,7 +953,7 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void PufferfishSwimsPatrolAndAggrosNearPlayer()
+        public void PufferfishRoamsFreelyWithoutAggroingPlayer()
         {
             var home = new Vector3(-10f, -5.5f, 52f);
             var patrol = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, null, 5.5f, 7.5f, 1f, 2.5f);
@@ -961,9 +961,8 @@ namespace ReefRescue.Tests
             Assert.Greater(patrol.targetVelocity.magnitude, 0.5f);
 
             var playerNear = home + new Vector3(3f, 0f, 0f);
-            var aggro = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f);
-            Assert.IsTrue(aggro.aggro);
-            Assert.Greater(aggro.targetVelocity.x, 0.9f);
+            var near = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f);
+            Assert.IsFalse(near.aggro, "Pufferfish should roam freely instead of aggro-chasing the player");
 
             var retreat = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f, retreating: true);
             Assert.IsFalse(retreat.aggro);
@@ -1265,6 +1264,34 @@ namespace ReefRescue.Tests
             finally
             {
                 UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void FishSchoolHidesBeforeHealAndCutsceneStateProtectsPlayer()
+        {
+            Assert.IsFalse(FishSchool.ShouldShowFish(0.5f));
+            Assert.IsTrue(FishSchool.ShouldShowFish(1f));
+
+            var stats = UnityEditor.AssetDatabase.LoadAssetAtPath<PlayerStats>("Assets/_Game/Player/Data/SO_PlayerStats.asset");
+            var go = new GameObject("CutsceneSafetyTest");
+            try
+            {
+                var health = go.AddComponent<PlayerHealth>();
+                health.Init(stats);
+                var target = new PlayerTarget(health);
+                Assert.IsTrue(target.IsAvailable);
+
+                CutsceneState.Enter(this);
+                Assert.IsFalse(target.IsAvailable);
+                var before = health.Current;
+                health.TakeDamage(25f);
+                Assert.AreEqual(before, health.Current, 0.01f);
+            }
+            finally
+            {
+                CutsceneState.Clear();
+                Object.DestroyImmediate(go);
             }
         }
     }
