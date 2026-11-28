@@ -24,3 +24,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3be7042f84e2b430b91b4f4bd7dcec5d, type: 2}
   healthLines:
   - {fileID: 11400000, guid: 9db31cdad773d42dcafd42eb943f919b, type: 2}
+  climaxLines:
+  - {fileID: 11400000, guid: c46d4fcf2af74477961dc77724cd1ce8, type: 2}
+  - {fileID: 11400000, guid: 65b7e06e49dd4a9894ef667e86d85c8d, type: 2}

@@ -83,6 +83,14 @@ namespace ReefRescue.Player
         float suppressStrokeUntil = -10f;
         float walkCycle;
         float toolUsePitch;
+        Transform heldTorch;
+        Transform heldCutter;
+
+        public void SetToolGrip(Transform torch, Transform cutter)
+        {
+            heldTorch = torch;
+            heldCutter = cutter;
+        }
 
         public bool IsSeated { get; private set; }
         public bool IsSeatedAtCounter { get; private set; }
@@ -461,8 +469,9 @@ namespace ReefRescue.Player
                 ApplyArmEuler(leftUpperArm, leftHand, seatLeftEuler * seatedBlend, spreadRight, spreadUp, spreadForward);
                 ApplyArmEuler(rightUpperArm, rightHand, seatRightEuler * seatedBlend, spreadRight, spreadUp, spreadForward);
                 var curl = seatFingerCurl * seatedBlend;
-                CurlFingerChain(leftFingers, curl, spreadRight);
-                if (!grabActive)
+                if (!heldTorch)
+                    CurlFingerChain(leftFingers, curl, spreadRight);
+                if (!grabActive && !heldCutter)
                     CurlFingerChain(rightFingers, curl, spreadRight);
             }
 
@@ -488,7 +497,8 @@ namespace ReefRescue.Player
                     EvaluateGrab(gt, out var armOff, out var handEuler, out var fingerCurl, out var thumbCurl, out var leftBrace);
                     leftArmCamOff += new Vector3(0f, -0.016f * leftBrace, -0.022f * leftBrace);
                     rightArmCamOff += armOff;
-                    ApplyGrabHandAndFingers(handEuler, fingerCurl, thumbCurl, spreadRight, spreadUp, spreadForward);
+                    if (!heldCutter)
+                        ApplyGrabHandAndFingers(handEuler, fingerCurl, thumbCurl, spreadRight, spreadUp, spreadForward);
                 }
             }
 
@@ -502,7 +512,39 @@ namespace ReefRescue.Player
 
             ReachToward(leftUpperArm, leftHand, ClampArmOffset(leftArmCamOff), spreadRight, spreadUp, spreadForward);
             ReachToward(rightUpperArm, rightHand, ClampArmOffset(rightArmCamOff), spreadRight, spreadUp, spreadForward);
+
+            var view = animator.transform.parent;
+            ApplyToolGrip(heldTorch, leftHand, leftFingers, leftThumb, 0.62f, view, spreadRight);
+            ApplyToolGrip(heldCutter, rightHand, rightFingers, rightThumb, 0.74f, view, spreadRight);
             HoldCurrentPose();
+        }
+
+        static void ApplyToolGrip(Transform tool, Transform hand, Transform[][] fingers, Transform[] thumb,
+            float curl, Transform view, Vector3 right)
+        {
+            if (!tool || !hand) return;
+            if (view)
+                hand.rotation = Quaternion.FromToRotation(tool.up, view.forward) * hand.rotation;
+
+            var middle = fingers[1];
+            if (middle[0] && middle[1] && middle[2])
+            {
+                var axis = Vector3.Cross(middle[1].position - middle[0].position, middle[2].position - middle[1].position);
+                if (axis.sqrMagnitude > 1e-8f) right = axis.normalized;
+            }
+            CurlFingerChain(fingers, curl, right);
+            if (!middle[1]) return;
+
+            var target = middle[1].position;
+            for (var i = 0; i < thumb.Length - 1; i++)
+            {
+                var joint = thumb[i];
+                var next = thumb[i + 1];
+                if (!joint || !next) continue;
+
+                var bend = Quaternion.FromToRotation(next.position - joint.position, target - joint.position);
+                joint.rotation = Quaternion.RotateTowards(Quaternion.identity, bend, 28f) * joint.rotation;
+            }
         }
 
         static void ReachToward(

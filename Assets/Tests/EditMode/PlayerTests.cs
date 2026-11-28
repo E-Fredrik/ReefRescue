@@ -2,6 +2,7 @@ using System.Linq;
 using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Player;
+using UnityEditor;
 using UnityEngine;
 
 namespace ReefRescue.Tests
@@ -271,9 +272,10 @@ namespace ReefRescue.Tests
             swim.SetLocked(menu, true);
             swim.SetLocked(dialogue, true);
             swim.SetLocked(menu, false);
-            Assert.IsFalse(swim.enabled);
+            Assert.IsTrue(swim.IsLocked);
+            Assert.IsTrue(swim.enabled, "A lock only takes the controls away; the body keeps simulating");
             swim.SetLocked(dialogue, false);
-            Assert.IsTrue(swim.enabled);
+            Assert.IsFalse(swim.IsLocked);
         }
 
         [Test]
@@ -421,6 +423,31 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void IvanCannotRespondToBlackoutsWhileTrapped()
+        {
+            var ivanObject = new GameObject("Ivan");
+            try
+            {
+                var ivan = ivanObject.AddComponent<ReefRescue.Story.TrappedIvan>();
+                Assert.IsTrue(ivan.IsAvailableForRescue);
+
+                ivan.Activate(30f);
+
+                Assert.IsFalse(ivan.IsAvailableForRescue);
+                ivan.TickAir(30f, true);
+                Assert.IsFalse(ivan.IsAvailableForRescue, "Running out of air does not free Ivan.");
+
+                ivan.RestoreState(false, true);
+
+                Assert.IsTrue(ivan.IsAvailableForRescue);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ivanObject);
+            }
+        }
+
+        [Test]
         public void RescueFeeIsHigherForHealthThanOxygen()
         {
             var settings = ScriptableObject.CreateInstance<RescueSettings>();
@@ -549,6 +576,41 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void ToolModelsFollowTheirHandsAndTheSpotlightStartsAtTheTorchLens()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Player.prefab");
+            Assert.IsNotNull(prefab);
+
+            var tools = new SerializedObject(prefab.GetComponent<DiverTools>());
+            var torch = (GameObject)tools.FindProperty("torchModel").objectReferenceValue;
+            var cutter = (GameObject)tools.FindProperty("cutterModel").objectReferenceValue;
+            var light = (Light)tools.FindProperty("torchLight").objectReferenceValue;
+
+            Assert.AreEqual("Hand.L", torch.transform.parent.name);
+            Assert.AreEqual("Hand.R", cutter.transform.parent.name);
+            Assert.AreEqual(torch.transform, light.transform.parent);
+            Assert.That(light.transform.localPosition.y, Is.GreaterThan(0.176f));
+            Assert.That(Vector3.Dot(light.transform.forward, torch.transform.up), Is.GreaterThan(0.999f));
+            Assert.IsFalse(light.enabled);
+        }
+
+        [Test]
+        public void CutterSoundsAreShortAudibleTransients()
+        {
+            foreach (var clip in new[] { ToolSounds.Snip, ToolSounds.Freed })
+            {
+                Assert.That(clip.length, Is.InRange(0.1f, 0.3f));
+                var samples = new float[clip.samples];
+                Assert.IsTrue(clip.GetData(samples, 0));
+                var peak = 0f;
+                foreach (var sample in samples)
+                    peak = Mathf.Max(peak, Mathf.Abs(sample));
+                Assert.That(peak, Is.InRange(0.025f, 0.95f));
+                Assert.That(Mathf.Abs(samples[^1]), Is.LessThan(0.001f));
+            }
+        }
+
+        [Test]
         public void StaminaDrainsExhaustsAndRecoversAfterDelay()
         {
             var stamina = 100f;
@@ -563,11 +625,9 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0f, stamina, 1e-4f);
             Assert.IsTrue(exhausted);
 
-            // Delay ticks down before recovery begins
             SwimController.StepStamina(ref stamina, 100f, false, false, false, 0.5f, ref delay, ref exhausted, 25f, 20f, 18f, 0.5f, 0.2f);
             Assert.AreEqual(0f, stamina, 1e-4f);
 
-            // Recovers above threshold clears exhaustion
             SwimController.StepStamina(ref stamina, 100f, false, false, false, 2.0f, ref delay, ref exhausted, 25f, 20f, 18f, 0.5f, 0.2f);
             Assert.GreaterOrEqual(stamina, 20f);
             Assert.IsFalse(exhausted);
@@ -741,13 +801,108 @@ namespace ReefRescue.Tests
             Assert.Greater(stoolR.z, chairR.z);
         }
 
-        [Test]
-        public void GroundSnapNeverTeleportsPlayerUpOntoTowerRoof()
+        static readonly System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        static GameObject Slab(string name, float topY, int layer = 0)
         {
-            Assert.IsTrue(SwimController.IsValidGroundSnapHit(2.64f, 2.62f));
-            Assert.IsTrue(SwimController.IsValidGroundSnapHit(2.64f, 2.75f));
-            Assert.IsFalse(SwimController.IsValidGroundSnapHit(2.64f, 4.90f),
-                "Standing up on lifeguard deck must never snap up onto roof collider");
+            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            slab.name = name;
+            slab.layer = layer;
+            slab.transform.localScale = new Vector3(8f, 0.2f, 8f);
+            slab.transform.position = new Vector3(0f, topY - 0.1f, 0f);
+            return slab;
+        }
+
+        SwimController MakeLivePlayer(Vector3 position)
+        {
+            player = new GameObject("Player", typeof(CharacterController), typeof(SwimController));
+            player.transform.position = position;
+            var capsule = player.GetComponent<CharacterController>();
+            capsule.height = 1.8f;
+            capsule.center = new Vector3(0f, 0.9f, 0f);
+            var swim = player.GetComponent<SwimController>();
+            var so = new UnityEditor.SerializedObject(swim);
+            so.FindProperty("stats").objectReferenceValue = stats;
+            so.FindProperty("waterSurfaceY").floatValue = -20f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            typeof(SwimController).GetMethod("Awake", Private).Invoke(swim, null);
+            Physics.SyncTransforms();
+            return swim;
+        }
+
+        [Test]
+        public void GroundSnapLandsOnTheNearestFloorBelowTheFeetNeverTheRoofOrAProp()
+        {
+            var floor = Slab("Sand", 0f);
+            var deck = Slab("TowerDeck", 2.6f);
+            var roof = Slab("TowerRoof", 4.9f);
+            var ivan = Slab("IvanCollider", 2.9f, 1);
+            try
+            {
+                var swim = MakeLivePlayer(new Vector3(0f, 2.64f, 0f));
+                swim.ForceGroundSnap();
+                Assert.AreEqual(2.61f, player.transform.position.y, 0.02f);
+            }
+            finally
+            {
+                foreach (var go in new[] { floor, deck, roof, ivan }) Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ALockedPlayerStillFallsToTheSand()
+        {
+            var floor = Slab("Sand", 0f);
+            try
+            {
+                var swim = MakeLivePlayer(new Vector3(0f, 3f, 0f));
+                swim.SetLocked(new object(), true);
+                var step = typeof(SwimController).GetMethod("Step", Private);
+                for (var i = 0; i < 120; i++)
+                {
+                    step.Invoke(swim, new object[] { 1f / 60f });
+                    Physics.SyncTransforms();
+                }
+                Assert.Less(player.transform.position.y, 0.2f, "Gravity keeps running while a cutscene holds the controls");
+                Assert.Greater(player.transform.position.y, -0.2f);
+                Assert.AreEqual(Vector2.zero, swim.MoveInput);
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+            }
+        }
+
+        [TestCase(-1.0f, true)]
+        [TestCase(-0.3f, true)]
+        [TestCase(-1.2f, false)]
+        public void WetSandCountsAsGroundUntilTheSwimDepth(float feetY, bool canStand) =>
+            Assert.AreEqual(canStand, SwimController.CanStandAt(feetY, 0.9f, 0f));
+
+        [Test]
+        public void WhileIvanIsTangledSomeoneElseFishesYouOut()
+        {
+            var settings = UnityEditor.AssetDatabase.LoadAssetAtPath<RescueSettings>("Assets/_Game/Player/Data/SO_Rescue.asset");
+            var climax = settings.LinesFor(BlackoutCause.Oxygen, true, true);
+            Assert.Greater(climax.Count, 0);
+            foreach (var line in climax) Assert.AreNotEqual("Ivan", line.speaker, "Tangled Ivan cannot tow you in");
+            Assert.AreSame(settings.firstRescueLines[0], settings.LinesFor(BlackoutCause.Oxygen, true, false)[0]);
+
+            var ivanGo = new GameObject("TrappedIvan");
+            try
+            {
+                var ivan = ivanGo.AddComponent<ReefRescue.Story.TrappedIvan>();
+                Assert.IsFalse(LifeguardRescue.IsMentorTrapped(ivan));
+                ivan.Activate(60f);
+                Assert.IsTrue(LifeguardRescue.IsMentorTrapped(ivan));
+                ivan.RestoreState(false, true);
+                Assert.IsFalse(LifeguardRescue.IsMentorTrapped(ivan));
+                Assert.IsFalse(LifeguardRescue.IsMentorTrapped(null));
+            }
+            finally
+            {
+                Object.DestroyImmediate(ivanGo);
+            }
         }
 
         [Test]

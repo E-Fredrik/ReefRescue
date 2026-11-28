@@ -8,5 +8,8 @@ namespace ReefRescue.Story
         public string speaker;
         public Texture2D portrait;
         [TextArea(2, 5)] public string text;
+
+        public static string FillRating(string template, float rating) =>
+            string.IsNullOrEmpty(template) ? template : template.Replace("{rating}", Mathf.RoundToInt(rating).ToString());
     }
 }

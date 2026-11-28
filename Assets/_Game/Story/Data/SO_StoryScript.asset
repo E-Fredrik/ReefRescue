@@ -1,0 +1,257 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33e9f19302c04e91909b6f105d3f00fe, type: 3}
+  m_Name: SO_StoryScript
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.StoryScript
+  chapter2Banner:
+    eyebrow: "Chapter 2 \xB7 Coral Garden"
+    title: "Where It Comes From"
+    sub: ""
+  chapter3Banner:
+    eyebrow: "Chapter 3 \xB7 Deep Drop-Off"
+    title: "The Ghost Net"
+    sub: ""
+  rainCard:
+    eyebrow: "NIGHTFALL \xB7 PELANGI BAY"
+    title: "Heavy rain sweeps down from the hills..."
+    sub: "Town runoff floods through the storm drain into the lagoon."
+  morningCard:
+    eyebrow: "NEXT MORNING"
+    title: "The storm has passed."
+    sub: "Ivan is waiting at the lifeguard tower."
+  radioWakeCard:
+    eyebrow: "THAT NIGHT \xB7 LIFEGUARD STATION"
+    title: "Your radio crackles you awake..."
+    sub: "It's Ivan, and he sounds scared."
+  backupAirCard:
+    eyebrow: "IVAN'S RADIO"
+    title: "Ivan switches to his backup air"
+    sub: "His spare bottle gives you one more chance. Hurry back to the Deep Drop-Off!"
+  seasonLaterCard:
+    eyebrow: "A SEASON LATER"
+    title: "The rain came back."
+    sub: "Cups and runoff drift into the lagoon again, and the reef's edges start to grey."
+  chapter2TalkObjective: "Talk to Bu Sari and Pak Darto about the drain spill"
+  chapter2HealObjective: "Clear the drain spill in Zone 1, then heal the Coral Garden (dock speedboat)"
+  chapter3Objective: "Equip the Torch and Net Cutter, then rescue Ivan and the turtle at Zone 3"
+  freeIvanObjective: "Cut the ghost net at the Deep Drop-Off to free Ivan!"
+  zone3Objective: "Heal the Deep Drop-Off to 100%"
+  townMeetingObjective: "Speak with Pak Hadi or Ivan at the lifeguard tower for the town meeting"
+  endingAObjective: "Pelangi Bay Reborn! Explore the restored reef."
+  endingBObjective: "Explore Pelangi Bay, or talk to Pak Hadi to replay the town meeting."
+  chapter2IvanLines:
+  - {fileID: 11400000, guid: efd164be57c741c4ab2f365c0f0819da, type: 2}
+  - {fileID: 11400000, guid: a2c5cdc066094d3eae1cc7f1fa280a96, type: 2}
+  - {fileID: 11400000, guid: 19e927b4abc84063983dfcacb1c50a27, type: 2}
+  sariChapter2Lines:
+  - {fileID: 11400000, guid: d384ec3ecbb3494ba05757c97593412f, type: 2}
+  - {fileID: 11400000, guid: 1533771ebacd48229743a746d0159e8e, type: 2}
+  - {fileID: 11400000, guid: c298a03637204f079a263848aa0df957, type: 2}
+  dartoChapter2Lines:
+  - {fileID: 11400000, guid: 68dfd8f034404c0995b4467f4a1ced2b, type: 2}
+  - {fileID: 11400000, guid: fa74b8b7415d4a41b14d456f124b962d, type: 2}
+  - {fileID: 11400000, guid: d4f3c09f64594ee2b01f122325953227, type: 2}
+  chapter3RadioLines:
+  - {fileID: 11400000, guid: 58fdf68bd7e249349ee4a9aea5665c16, type: 2}
+  - {fileID: 11400000, guid: 0e607cdd5241468386b12dc8cb17fef5, type: 2}
+  - {fileID: 11400000, guid: 30b14449edd7466282a8a40bac8cf57d, type: 2}
+  ivanFreedWithTurtleLines:
+  - {fileID: 11400000, guid: 4886f139d17b4730ba25ff485072b90c, type: 2}
+  - {fileID: 11400000, guid: 6f0ba46086e440298fa1a1a257869b02, type: 2}
+  ivanFreedAloneLines:
+  - {fileID: 11400000, guid: e0b287142aaf4ba2808adbc669276b7c, type: 2}
+  - {fileID: 11400000, guid: 6f0ba46086e440298fa1a1a257869b02, type: 2}
+  meetingOpeningLines:
+  - {fileID: 11400000, guid: 4fe339a56af44728a59e7e802286dd73, type: 2}
+  - {fileID: 11400000, guid: 45ce78a402c748a280588bef4f34f6dc, type: 2}
+  evidenceCups: {fileID: 11400000, guid: adbadb88d3924353a6fed8e42a203b75, type: 2}
+  evidenceDrain: {fileID: 11400000, guid: ac133ab49ca04537a8eba76dc138a02b, type: 2}
+  evidenceNets: {fileID: 11400000, guid: 5b28401906ba4a9c95a162fbff9afec5, type: 2}
+  evidenceTurtle: {fileID: 11400000, guid: 6438b1264b0e4f098c44055ed2e9c606, type: 2}
+  evidenceTourists: {fileID: 11400000, guid: 585ba570bc314a8ea254eab6f9cbde6c, type: 2}
+  evidenceNone: {fileID: 11400000, guid: c2bb979e37ff4b0aa8e1fc48fdbedbdb, type: 2}
+  dartoMeetingTurtleLine: {fileID: 11400000, guid: 010e32fab242499f8d6f6a1eb7a7f844, type: 2}
+  dartoMeetingLine: {fileID: 11400000, guid: 600621631fbc40f1aa28904390c01050, type: 2}
+  ivanMeetingRatingLine: {fileID: 11400000, guid: ecce627ed0794ac8914b6b2dbd6371fa, type: 2}
+  endingATownLines:
+  - {fileID: 11400000, guid: 820f452df0d8417096d6f18d955bcff4, type: 2}
+  - {fileID: 11400000, guid: 9b2e963b93bf460f852b4b9e1e3e7e96, type: 2}
+  endingABadgeLines:
+  - {fileID: 11400000, guid: 0199206ea96942d98d1ae6ed259cdd8b, type: 2}
+  - {fileID: 11400000, guid: f2329a10f1954e16b3641065baa76b39, type: 2}
+  endingBTownLines:
+  - {fileID: 11400000, guid: c77431c3e9ab49eea095516576433f59, type: 2}
+  endingBBadgeLines:
+  - {fileID: 11400000, guid: 2f9cc461128d4b78a407e9ed00d45319, type: 2}
+  - {fileID: 11400000, guid: dff9835bb72147e897cbb5a03d2a2a7c, type: 2}
+  townsfolkLines:
+  - speaker: "Bu Sari"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 1
+    needsTurtleFreed: 0
+    text: "Reusable deposit cups are flying off the counter! Tourists love a clean bay and a guilt-free drink."
+  - speaker: "Bu Sari"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 2
+    needsTurtleFreed: 0
+    text: "The plastic cups are back. Without help from the town, cheap is hard to give up."
+  - speaker: "Bu Sari"
+    minChapter: 2
+    maxChapter: 5
+    minRating: 60
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Visitors keep asking about the reef you healed. Maybe reusable cups could pay for themselves."
+  - speaker: "Bu Sari"
+    minChapter: 2
+    maxChapter: 5
+    minRating: 30
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Reusable cups cost more up front. If the town chipped in, maybe I could switch."
+  - speaker: "Bu Sari"
+    minChapter: 2
+    maxChapter: 5
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "I saw my cups in that drain spill. I don't like it, but plastic is all I can afford."
+  - speaker: "Bu Sari"
+    minChapter: 0
+    maxChapter: 1
+    minRating: 60
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Look at the visitors coming back! Everyone can see how hard you've worked."
+  - speaker: "Bu Sari"
+    minChapter: 0
+    maxChapter: 1
+    minRating: 30
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Business is warming up as the lagoon clears. Keep sorting instead of dumping at the barge!"
+  - speaker: "Bu Sari"
+    minChapter: 0
+    maxChapter: 1
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Single-use cups are cheap for the shack, but I hate seeing my logo washed up on the reef."
+  - speaker: "Pak Darto"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 1
+    needsTurtleFreed: 0
+    text: "Our boats haul every torn net straight into the dock's drop-off bin now. Fish are filling the lagoon again!"
+  - speaker: "Pak Darto"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 1
+    text: "Ivan told me how you cut that sea turtle free. You have a true lifeguard's heart, trainee."
+  - speaker: "Pak Darto"
+    minChapter: 2
+    maxChapter: 5
+    minRating: 50
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Fewer jellyfish where you've cleaned. The storms still tear our nets off at the drop-off, though."
+  - speaker: "Pak Darto"
+    minChapter: 2
+    maxChapter: 5
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Storms tear nets off our hulls by the drop-off, and the catch keeps falling."
+  - speaker: "Pak Darto"
+    minChapter: 0
+    maxChapter: 1
+    minRating: 50
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Fish are nosing back into the lagoon. Keep going, trainee."
+  - speaker: "Pak Darto"
+    minChapter: 0
+    maxChapter: 1
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Catches have shrunk every month since the coral bleached. Heal the reef and maybe our boats can thrive again."
+  - speaker: "Pak Hadi"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 1
+    needsTurtleFreed: 0
+    text: "Pelangi Bay's comeback starts with the Pelangi Plan. The station stays open, and you've earned the town's trust!"
+  - speaker: "Pak Hadi"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 60
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Your Beach Rating is {rating}/100. The council trusts you now. Heal all three zones and we'll vote on the Pelangi Plan."
+  - speaker: "Pak Hadi"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 30
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Your Beach Rating is {rating}/100. People are starting to notice. The council listens at 60."
+  - speaker: "Pak Hadi"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "The council only funds plans from someone the town trusts. Your Beach Rating is {rating}/100, and we need 60."
+  - speaker: "Ivan"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 1
+    needsTurtleFreed: 0
+    text: "The reef is glowing, tourists are snorkeling, and the station is saved. Best trainee I ever mentored."
+  - speaker: "Ivan"
+    minChapter: 2
+    maxChapter: 2
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "The storm drain pushed trash back into the lagoon. Clear it, then take the dock speedboat to the Coral Garden."
+  - speaker: "Ivan"
+    minChapter: 3
+    maxChapter: 3
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Heal the Deep Drop-Off to 100%, and Pak Hadi will call the town meeting."
+  - speaker: "Ivan"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 60
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Beach Rating {rating}/100. The town trusts you now, and that counts for more than any badge."
+  - speaker: "Ivan"
+    minChapter: 0
+    maxChapter: 5
+    minRating: 0
+    ending: 0
+    needsTurtleFreed: 0
+    text: "Check the Gear Shop for bigger tanks, armor and goggles. Keep your Beach Rating climbing ({rating}/100)!"

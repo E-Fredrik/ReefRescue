@@ -16,6 +16,11 @@ namespace ReefRescue.TrashBeach
         {
             props = planProps;
             stormDrain = drain;
+            var trap = transform.Find("DrainTrashTrap");
+            if (!stormDrain || !trap) return;
+            var outlet = stormDrain.transform;
+            trap.SetPositionAndRotation(outlet.TransformPoint(new Vector3(0f, 0.53f, 1.16f)), outlet.rotation);
+            trap.localScale = new Vector3(1f, 1.62f, 1f);
         }
 
         public void Show(bool visible) => Apply(visible);

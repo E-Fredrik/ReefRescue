@@ -44,6 +44,7 @@ namespace ReefRescue.Core
         bool hasEnteredPlay;
         bool pendingZoneSave;
         float lastSurfaceAutosaveTime = float.NegativeInfinity;
+        TrashSpill spill;
 
         public string ActiveSlotId => activeSlotId;
         public static bool CanStartNewGame => SaveSlotRules.CanCreateSlot(GameSaveSystem.ListSlots().Count);
@@ -57,7 +58,16 @@ namespace ReefRescue.Core
             Instance = null;
         }
 
-        void Awake() => Instance = this;
+        void Awake()
+        {
+            Instance = this;
+            if (collector) spill = collector.GetComponent<TrashSpill>();
+        }
+
+        public static bool CanAutosave(bool enteredPlay, string slotId, bool cutsceneActive, bool storySequenceRunning) =>
+            enteredPlay && !string.IsNullOrEmpty(slotId) && !cutsceneActive && !storySequenceRunning;
+
+        bool AutosaveAllowed => CanAutosave(hasEnteredPlay, activeSlotId, CutsceneState.IsActive, storyManager && storyManager.IsSequenceRunning);
 
         void OnEnable()
         {
@@ -98,13 +108,12 @@ namespace ReefRescue.Core
 
         void OnAutoSaveEvent(BinType b, bool ok)
         {
-            if (!hasEnteredPlay || string.IsNullOrEmpty(activeSlotId)) return;
-            SaveCurrent();
+            if (AutosaveAllowed) SaveCurrent();
         }
 
         void OnZoneAutoSave(ZoneId z)
         {
-            if (!hasEnteredPlay || string.IsNullOrEmpty(activeSlotId) || pendingZoneSave) return;
+            if (!AutosaveAllowed || pendingZoneSave) return;
             pendingZoneSave = true;
             StartCoroutine(DeferredZoneAutoSave());
         }
@@ -113,20 +122,17 @@ namespace ReefRescue.Core
         {
             yield return null;
             pendingZoneSave = false;
-            if (!hasEnteredPlay || string.IsNullOrEmpty(activeSlotId)) yield break;
-            SaveCurrent();
+            if (AutosaveAllowed) SaveCurrent();
         }
 
         void OnShopAutoSave(UpgradeKind k)
         {
-            if (!hasEnteredPlay || string.IsNullOrEmpty(activeSlotId)) return;
-            SaveCurrent();
+            if (AutosaveAllowed) SaveCurrent();
         }
 
         void OnUnderwaterChanged(bool underwater)
         {
-            if (underwater || !hasEnteredPlay || string.IsNullOrEmpty(activeSlotId)) return;
-            if (CutsceneState.IsActive || (swim && swim.IsLocked)) return;
+            if (underwater || !AutosaveAllowed || (swim && swim.IsLocked)) return;
             if (!SaveSlotRules.ShouldAutosaveOnSurface(Time.unscaledTime, lastSurfaceAutosaveTime, surfaceAutosaveCooldownSeconds)) return;
             lastSurfaceAutosaveTime = Time.unscaledTime;
             SaveCurrent();
@@ -196,6 +202,7 @@ namespace ReefRescue.Core
             hasEnteredPlay = true;
             if (menus) menus.CloseMainMenuWithoutNewIntro();
             if (heroCamera) heroCamera.TransitionToPlayer();
+            if (storyManager) storyManager.ResumeStoryAfterLoad();
         }
 
         public bool SaveCurrent()
@@ -225,16 +232,19 @@ namespace ReefRescue.Core
                 hasArmor = armor && armor.IsOwned,
                 armorDurability = armor ? armor.Durability : 0f,
                 hasDangerGoggles = goggles && goggles.IsEquipped,
-                zone1Health = lagoonZone ? lagoonZone.Value : 0f,
-                zone2Health = gardenZone ? gardenZone.Value : 0f,
-                zone3Health = dropOffZone ? dropOffZone.Value : 0f,
+                zone1Health = SavedZoneHealth(lagoonZone),
+                zone2Health = SavedZoneHealth(gardenZone),
+                zone3Health = SavedZoneHealth(dropOffZone),
                 beachRating = beachRating ? beachRating.Value : 0f,
                 storyStep = story ? story.CurrentStepIndex : 0,
                 storyChapter = storyManager ? (int)storyManager.CurrentChapter : 0,
+                pendingStoryTransition = storyManager ? (int)storyManager.PendingTransition : 0,
                 rainNightDone = storyManager && storyManager.RainNightDone,
                 turtleFreed = trappedTurtle && trappedTurtle.IsFreed,
                 ivanFreed = trappedIvan && trappedIvan.IsFreed,
                 endingChoice = storyManager ? storyManager.EndingChoice : 0,
+                sariChapter2Heard = storyManager && storyManager.SariSceneHeard,
+                dartoChapter2Heard = storyManager && storyManager.DartoSceneHeard,
                 tutorialStep = tutorial ? (int)tutorial.Stage : 0,
                 tutorialStageName = tutorial ? tutorial.Stage.ToString() : string.Empty,
                 tutorialDone = tutorial && tutorial.Stage == TutorialStage.Completed,
@@ -266,6 +276,13 @@ namespace ReefRescue.Core
 
             GameSaveSystem.Save(data);
             return true;
+        }
+
+        float SavedZoneHealth(ZoneHealth zone)
+        {
+            if (!zone) return 0f;
+            var heldBack = spill ? spill.ZoneHealthHeldBack(zone.Zone) : 0f;
+            return Mathf.Min(1f, zone.Value + heldBack);
         }
 
         static void CollectPlantedIndices(ZoneHealth zh, List<int> list)
@@ -333,7 +350,7 @@ namespace ReefRescue.Core
                         tr.gameObject.SetActive(false);
             }
 
-            var lagoonWasHealed = slot.rainNightDone || slot.storyChapter >= 2;
+            var lagoonWasHealed = slot.zone1Health >= 0.999f || slot.rainNightDone || slot.storyChapter >= 2;
             var gardenWasHealed = slot.zone2Health >= 0.999f || slot.storyChapter >= 3;
             var dropOffWasHealed = slot.zone3Health >= 0.999f || slot.storyChapter >= 4;
 
@@ -369,7 +386,7 @@ namespace ReefRescue.Core
                 beachRating.RestoreRewardedZones(rewarded, slot.turtleFreed);
             }
             if (story) story.RestoreStep(slot.storyStep);
-            if (storyManager) storyManager.RestoreStoryState(slot.storyChapter, slot.rainNightDone, slot.turtleFreed, slot.ivanFreed, slot.endingChoice);
+            if (storyManager) storyManager.RestoreStoryState(slot.storyChapter, slot.rainNightDone, slot.turtleFreed, slot.ivanFreed, slot.endingChoice, slot.sariChapter2Heard, slot.dartoChapter2Heard, (StoryStep)slot.pendingStoryTransition);
             if (tutorial) tutorial.RestoreStage(slot.tutorialStageName, slot.tutorialStep, slot.tutorialDone);
             if (swim)
             {

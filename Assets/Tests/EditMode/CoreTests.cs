@@ -502,5 +502,66 @@ namespace ReefRescue.Tests
                     System.IO.Directory.Delete(dir, true);
             }
         }
+
+        [TestCase(true, "slot", false, false, true)]
+        [TestCase(false, "slot", false, false, false)]
+        [TestCase(true, "", false, false, false)]
+        [TestCase(true, "slot", true, false, false)]
+        [TestCase(true, "slot", false, true, false)]
+        public void AutosaveWaitsUntilNoCutsceneOrStoryIsPlaying(bool enteredPlay, string slot, bool cutscene, bool story, bool expected) =>
+            Assert.AreEqual(expected, GameSessionController.CanAutosave(enteredPlay, slot, cutscene, story));
+
+        [Test]
+        public void SpilledTrashHoldsTheZoneBackUntilYouPickItUp()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var zoneGo = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            var diver = new GameObject("Diver");
+            diver.transform.position = new Vector3(0f, -4f, 30f);
+            try
+            {
+                var zone = zoneGo.GetComponent<ReefRescue.Reef.ZoneHealth>();
+                zone.Init(UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.Reef.ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+                foreach (var spot in zone.Spots) zone.Plant(spot);
+                var before = zone.Value;
+
+                var spill = diver.AddComponent<ReefRescue.TrashBeach.TrashSpill>();
+                var collector = diver.GetComponent<ReefRescue.TrashBeach.TrashCollector>();
+                var soCollector = new UnityEditor.SerializedObject(collector);
+                soCollector.FindProperty("settings").objectReferenceValue = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.BagSettings>("Assets/_Game/TrashBeach/Data/SO_Bag.asset");
+                soCollector.ApplyModifiedPropertiesWithoutUndo();
+                var soSpill = new UnityEditor.SerializedObject(spill);
+                soSpill.FindProperty("settings").objectReferenceValue = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.SpillSettings>("Assets/_Game/TrashBeach/Data/SO_Spill.asset");
+                soSpill.ApplyModifiedPropertiesWithoutUndo();
+                typeof(ReefRescue.TrashBeach.TrashCollector).GetMethod("Awake", flags).Invoke(collector, null);
+                typeof(ReefRescue.TrashBeach.TrashSpill).GetMethod("Awake", flags).Invoke(spill, null);
+                spill.RegisterZone(zone);
+
+                var bag = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.TrashType>("Assets/_Game/TrashBeach/Data/SO_TrashType_PlasticBag.asset");
+                collector.RestoreBagItems(new[] { bag, bag });
+                spill.Spill(diver.transform.position);
+                Assert.AreEqual(2, spill.SpilledCount);
+                Assert.Less(zone.Value, before);
+                Assert.AreEqual(before - zone.Value, spill.ZoneHealthHeldBack(ZoneId.Lagoon), 0.0001f);
+
+                var spilledItems = Object.FindObjectsByType<ReefRescue.TrashBeach.TrashItem>(FindObjectsInactive.Include);
+                var recover = typeof(ReefRescue.TrashBeach.TrashSpill).GetMethod("OnRecovered", flags);
+                foreach (var item in spilledItems)
+                {
+                    if (!item.IsSpilled) continue;
+                    recover.Invoke(spill, new object[] { item });
+                    Object.DestroyImmediate(item.gameObject);
+                }
+                Assert.AreEqual(before, zone.Value, 0.0001f);
+                Assert.AreEqual(0f, spill.ZoneHealthHeldBack(ZoneId.Lagoon), 0.0001f);
+            }
+            finally
+            {
+                foreach (var item in Object.FindObjectsByType<ReefRescue.TrashBeach.TrashItem>(FindObjectsInactive.Include))
+                    if (item.IsSpilled) Object.DestroyImmediate(item.gameObject);
+                Object.DestroyImmediate(diver);
+                Object.DestroyImmediate(zoneGo);
+            }
+        }
     }
 }

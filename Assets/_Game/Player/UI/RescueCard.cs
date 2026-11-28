@@ -13,6 +13,7 @@ namespace ReefRescue.Player
         VisualElement card;
         VisualElement fade;
         VisualElement heart;
+        Label title;
         Label fee;
         Label bag;
         Label spill;
@@ -24,6 +25,7 @@ namespace ReefRescue.Player
             card = root.Q("rescue-card");
             fade = root.Q("rescue-fade");
             heart = root.Q(className: "rescue-heart");
+            title = root.Q<Label>("rescue-title");
             fee = root.Q<Label>("rescue-fee");
             bag = root.Q<Label>("rescue-bag");
             spill = root.Q<Label>("rescue-spill");
@@ -45,8 +47,9 @@ namespace ReefRescue.Player
             fade.style.opacity = target;
         }
 
-        public void Show(BlackoutCause cause, int charged, int spilled)
+        public void Show(BlackoutCause cause, int charged, int spilled, bool harborCrew = false)
         {
+            if (title != null) title.text = harborCrew ? "The harbor crew brought you ashore" : "Back on shore";
             fee.text = FeeText(charged);
             bag.text = $"0/{bagCapacity}";
             spill.text = SpillText(spilled);

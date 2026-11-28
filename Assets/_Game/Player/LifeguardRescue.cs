@@ -18,14 +18,17 @@ namespace ReefRescue.Player
         [SerializeField] PlayableDirector towCutscene;
         [SerializeField] Transform shore;
         [SerializeField] AudioSource sfx;
+        [SerializeField] TrappedIvan trappedIvan;
 
         public bool IsRescuing { get; private set; }
         public int RescueCount { get; private set; }
 
         RescuePovController pov;
+        bool gaveRescueLesson;
 
         void Awake()
         {
+            if (!trappedIvan) trappedIvan = FindFirstObjectByType<TrappedIvan>(FindObjectsInactive.Include);
             if (towCutscene)
             {
                 pov = towCutscene.GetComponent<RescuePovController>();
@@ -62,23 +65,19 @@ namespace ReefRescue.Player
             LifeguardChair.StandUpAny();
             CutsceneState.Enter(this);
             if (swim) swim.SetLocked(this, true);
-            if (sfx) sfx.PlayOneShot(RescueSounds.Whistle, GameAudioSettings.ScaleSfx(1f));
+            var ivanAvailable = !trappedIvan || trappedIvan.IsAvailableForRescue;
+            var mentorTrapped = IsMentorTrapped(trappedIvan);
+            if (ivanAvailable && sfx) sfx.PlayOneShot(RescueSounds.Whistle, GameAudioSettings.ScaleSfx(1f));
             if (card) yield return card.Fade(1f, settings.fadeSeconds);
 
-            PlaceTow(where);
-            // Eyelid blink modulation over drowned-body POV tow back to shore
-            if (card) yield return card.Fade(0.18f, settings.fadeSeconds * 0.9f);
-            var towRemaining = Mathf.Max(0.5f, settings.towSeconds);
-            var half = towRemaining * 0.48f;
-            yield return new WaitForSeconds(half * 0.5f);
-            if (card) yield return card.Fade(0.55f, half * 0.35f);
-            if (card) yield return card.Fade(0.15f, half * 0.35f);
-            yield return new WaitForSeconds(Mathf.Max(0f, towRemaining - half * 1.2f));
-            if (card) yield return card.Fade(1f, settings.fadeSeconds);
-
-            if (pov) pov.EndTow();
-            if (towCutscene)
+            if (ivanAvailable && PlaceTow(where))
             {
+                var reveal = Mathf.Min(settings.fadeSeconds, settings.towSeconds * 0.25f);
+                if (card) yield return card.Fade(0.12f, reveal);
+                yield return new WaitForSeconds(Mathf.Max(0f, settings.towSeconds - 2f * reveal));
+                if (card) yield return card.Fade(1f, reveal);
+
+                pov.EndTow();
                 towCutscene.Stop();
                 towCutscene.gameObject.SetActive(false);
             }
@@ -90,9 +89,21 @@ namespace ReefRescue.Player
             if (card) yield return card.Fade(0f, settings.fadeSeconds);
             if (sfx) sfx.PlayOneShot(PlayerSounds.Gasp, GameAudioSettings.ScaleSfx(0.7f));
 
-            if (card) card.Show(cause, charged, spilled);
+            if (card) card.Show(cause, charged, spilled, !ivanAvailable);
             if (sfx && charged > 0) sfx.PlayOneShot(RescueSounds.Register, GameAudioSettings.ScaleSfx(1f));
-            if (dialogue) yield return dialogue.PlayRoutine(settings.LinesFor(cause, RescueCount == 0));
+            if (ivanAvailable && dialogue)
+            {
+                yield return dialogue.PlayRoutine(settings.LinesFor(cause, !gaveRescueLesson));
+                gaveRescueLesson = true;
+            }
+            else if (mentorTrapped && dialogue && settings.climaxLines != null && settings.climaxLines.Length > 0)
+            {
+                yield return dialogue.PlayRoutine(settings.LinesFor(cause, false, mentorTrapped));
+            }
+            else if (card)
+            {
+                yield return new WaitForSeconds(2.5f);
+            }
 
             if (card) card.Hide();
             RescueCount++;
@@ -101,16 +112,33 @@ namespace ReefRescue.Player
             IsRescuing = false;
         }
 
-        void PlaceTow(Vector3 where)
+        public static bool IsMentorTrapped(TrappedIvan ivan) => ivan && ivan.IsActive && !ivan.IsFreed;
+
+        bool PlaceTow(Vector3 where)
         {
-            if (!towCutscene) return;
-            var start = new Vector3(where.x, swim ? swim.WaterSurfaceY : 0f, where.z);
-            var shorePos = shore ? shore.position : new Vector3(0f, 1f, -10f);
-            towCutscene.transform.SetPositionAndRotation(start, TowFacing(start, shorePos));
+            if (!pov || !shore || !swim || where.y > swim.WaterSurfaceY || settings.towSeconds <= 0f) return false;
+            var start = new Vector3(where.x, swim.WaterSurfaceY, where.z);
+            var facing = TowFacing(start, shore.position);
+            var towardShore = facing * Vector3.forward;
+            var distance = Vector3.ProjectOnPlane(shore.position - start, Vector3.up).magnitude;
+            var maxTravel = Mathf.Min(distance, 3f * settings.towSeconds);
+            var travel = 0f;
+            while (travel <= maxTravel)
+            {
+                var bow = start + towardShore * (travel + 5f);
+                if (Physics.Raycast(bow + Vector3.up * 6f, Vector3.down, 6.4f, ~0, QueryTriggerInteraction.Ignore))
+                    break;
+                travel += 0.5f;
+            }
+            travel = Mathf.Min(maxTravel, Mathf.Max(0f, travel - 0.5f));
+            if (travel < 1f) return false;
+
+            towCutscene.transform.SetPositionAndRotation(start, facing);
             towCutscene.gameObject.SetActive(true);
             towCutscene.time = 0;
             towCutscene.Play();
-            if (pov) pov.BeginTow(start, shorePos, settings.towSeconds);
+            pov.BeginTow(start, start + towardShore * travel, settings.towSeconds);
+            return true;
         }
 
         public static Quaternion TowFacing(Vector3 from, Vector3 shorePoint)

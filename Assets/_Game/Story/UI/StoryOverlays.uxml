@@ -5,7 +5,7 @@
 
         <ui:VisualElement name="rain-screen" class="story-overlay hidden" picking-mode="Ignore">
             <ui:VisualElement class="rain-backdrop" picking-mode="Ignore">
-                <ui:Label text="NIGHTFALL · PELANGI BAY" class="eyebrow rain-eyebrow" picking-mode="Ignore" />
+                <ui:Label name="rain-eyebrow" text="NIGHTFALL · PELANGI BAY" class="eyebrow rain-eyebrow" picking-mode="Ignore" />
                 <ui:Label name="rain-title" text="Heavy storm rains sweep down the hills..." class="display rain-title" picking-mode="Ignore" />
                 <ui:Label name="rain-sub" text="Town runoff floods through the storm drain into the shallow lagoon." class="rain-sub" picking-mode="Ignore" />
             </ui:VisualElement>

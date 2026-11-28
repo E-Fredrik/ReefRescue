@@ -21,6 +21,8 @@ MonoBehaviour:
   - step: 0
     objective: Dive into the lagoon past the dock
     lines:
+    - {fileID: 11400000, guid: e04bd741c8dd4b9ea0186c158ee81e95, type: 2}
+    - {fileID: 11400000, guid: d3c39b22d25444d09516efe8497bbf2d, type: 2}
     - {fileID: 11400000, guid: 22731812bb9ab4bbb9d4cd98177b39b3, type: 2}
     - {fileID: 11400000, guid: f328c7db88f0841149ff0ea8dd12a5b4, type: 2}
     - {fileID: 11400000, guid: 8b7fb5bc8126a47a7a82774fbfe25ab1, type: 2}

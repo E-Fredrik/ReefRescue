@@ -313,12 +313,13 @@ namespace ReefRescue.Player
                 staminaFill.EnableInClassList("exhausted", swim.IsExhausted);
             }
 
-            var low = oxygen ? oxygen.LowAmount : 0f;
-            var critical = oxygen != null && oxygen.Normalized < 0.15f;
+            var showWarnings = !CutsceneState.IsActive;
+            var low = showWarnings && oxygen ? oxygen.LowAmount : 0f;
+            var critical = showWarnings && oxygen && oxygen.Normalized < 0.15f;
             var pulsePeriod = critical ? 0.36f : lowOxygenPulseSeconds;
             var beat = Mathf.Repeat(Time.unscaledTime, pulsePeriod) < pulsePeriod * 0.5f;
 
-            var lowHealth = health && health.IsLow;
+            var lowHealth = showWarnings && health && health.IsLow;
             var warn = low > 0f || lowHealth;
             if (lowOxygen != null)
             {
@@ -347,7 +348,7 @@ namespace ReefRescue.Player
             {
                 var drownAlpha = feedback ? feedback.DrowningPulseAmount * 0.42f : low * 0.35f;
                 var hitAlpha = feedback ? feedback.DamageFlashAmount * 0.36f : 0f;
-                drownOverlay.style.opacity = Mathf.Clamp01(Mathf.Max(drownAlpha, hitAlpha));
+                drownOverlay.style.opacity = showWarnings ? Mathf.Clamp01(Mathf.Max(drownAlpha, hitAlpha)) : 0f;
             }
 
             if (waterDripOverlay != null)

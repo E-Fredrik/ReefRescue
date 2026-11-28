@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
-using ReefRescue.Townsfolk;
 using UnityEngine;
 
 namespace ReefRescue.Story
@@ -20,7 +19,6 @@ namespace ReefRescue.Story
 
         readonly ChapterOneProgress progress = new ChapterOneProgress();
         readonly Queue<DialogueLine[]> pending = new Queue<DialogueLine[]>();
-        readonly List<DialogueLine> runtimeLines = new List<DialogueLine>();
         int bagCount;
         bool introPlayed;
 
@@ -29,8 +27,8 @@ namespace ReefRescue.Story
 
         void Awake()
         {
-            if (!storyManager)
-                storyManager = GetComponent<StoryManager>() ?? FindFirstObjectByType<StoryManager>(FindObjectsInactive.Include);
+            if (!storyManager) storyManager = GetComponent<StoryManager>();
+            if (!storyManager) storyManager = FindAnyObjectByType<StoryManager>(FindObjectsInactive.Include);
             if (!heroCamera)
                 heroCamera = FindFirstObjectByType<MainMenuHeroCamera>(FindObjectsInactive.Include);
         }
@@ -53,13 +51,6 @@ namespace ReefRescue.Story
             if (menus) menus.Started -= Begin;
         }
 
-        void OnDestroy()
-        {
-            foreach (var line in runtimeLines)
-                if (line) Destroy(line);
-            runtimeLines.Clear();
-        }
-
         void Start()
         {
             if (GameSessionController.HasPendingSession) return;
@@ -77,10 +68,7 @@ namespace ReefRescue.Story
                 (!menus || (!menus.IsMenuOpen && !menus.IsTransitioning)) &&
                 (!heroCamera || !heroCamera.IsBlending) &&
                 (!storyManager || !storyManager.IsSequenceRunning))
-            {
-                Townsperson.TalkOnly("Ivan");
-                dialogue.Play(pending.Dequeue(), () => Townsperson.StopAll());
-            }
+                dialogue.Play(pending.Dequeue());
         }
 
         public void RestoreStep(int stepIndex)
@@ -104,24 +92,13 @@ namespace ReefRescue.Story
             if (hud && script) hud.ShowChapter(script.PrologueEyebrow, script.PrologueTitle);
         }
 
-        public DialogueLine[] GetPrologueLines()
-        {
-            var beat = script ? script.Beat(ChapterOneStep.Prologue) : null;
-            var ivanPortrait = beat != null && beat.lines != null && beat.lines.Length > 0 ? beat.lines[0].portrait : null;
-            var lines = new List<DialogueLine>
-            {
-                MakeStoryLine("Pelangi Bay", ivanPortrait,
-                    "Summer tourism keeps Pelangi Bay alive, yet storms and runaway beach litter have left the lagoon bleached and silent."),
-                MakeStoryLine("Pelangi Bay", ivanPortrait,
-                    "As the station's last trainee lifeguard, your job starts today: dive in, recover the trash, and help the reef bloom again.")
-            };
-            if (beat != null && beat.lines != null) lines.AddRange(beat.lines);
-            return lines.ToArray();
-        }
+        public DialogueLine[] GetPrologueLines() => BeatLines(ChapterOneStep.Prologue);
 
-        public DialogueLine[] GetLagoonHealedLines()
+        public DialogueLine[] GetLagoonHealedLines() => BeatLines(ChapterOneStep.LagoonHealed);
+
+        DialogueLine[] BeatLines(ChapterOneStep step)
         {
-            var beat = script ? script.Beat(ChapterOneStep.LagoonHealed) : null;
+            var beat = script ? script.Beat(step) : null;
             return beat != null && beat.lines != null ? beat.lines : System.Array.Empty<DialogueLine>();
         }
 
@@ -137,7 +114,6 @@ namespace ReefRescue.Story
                 return;
             }
 
-            // Face Ivan briefly on beach when starting new dive
             if (swim && ivan)
             {
                 var toIvan = ivan.position - swim.transform.position;
@@ -152,16 +128,6 @@ namespace ReefRescue.Story
             ShowPrologueBanner();
             GameEvents.RaiseChapterStarted(0);
             pending.Enqueue(GetPrologueLines());
-        }
-
-        DialogueLine MakeStoryLine(string speakerName, Texture2D portraitTexture, string lineText)
-        {
-            var asset = ScriptableObject.CreateInstance<DialogueLine>();
-            asset.speaker = speakerName;
-            asset.portrait = portraitTexture;
-            asset.text = lineText;
-            runtimeLines.Add(asset);
-            return asset;
         }
 
         void OnUnderwaterChanged(bool underwater)
