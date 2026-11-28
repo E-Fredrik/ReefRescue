@@ -79,7 +79,7 @@ namespace ReefRescue.Creatures
                     Stung?.Invoke(closest);
                     if (Application.isPlaying)
                     {
-                        AudioSource.PlayClipAtPoint(CreatureSounds.JellyZap, centre, 0.75f);
+                        AudioSource.PlayClipAtPoint(CreatureSounds.JellyZap, centre, GameAudioSettings.ScaleSfx(0.75f));
                         if (target)
                         {
                             var playerSwim = target.GetComponent<SwimController>();

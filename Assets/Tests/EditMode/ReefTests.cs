@@ -470,7 +470,6 @@ namespace ReefRescue.Tests
                     Assert.LessOrEqual(bestDist, 0.005f, $"Shore vertex {bw} is not stitched to Slope (nearest={bestDist:F4})");
                 }
 
-                // Verify smooth C1 transition at top crest and bottom seabed toe
                 Physics.SyncTransforms();
                 Assert.IsTrue(slopeMc.Raycast(new Ray(new Vector3(0f, 5f, maxZ + 0.1f), Vector3.down), out var hitCrest0, 20f));
                 Assert.IsTrue(slopeMc.Raycast(new Ray(new Vector3(0f, 5f, maxZ + 0.6f), Vector3.down), out var hitCrest1, 20f));
@@ -490,7 +489,6 @@ namespace ReefRescue.Tests
                         Assert.GreaterOrEqual(p.y, hit.point.y - 0.05f, $"Trash {item.name} buried below slope at {p}");
                 }
 
-                // Verify scene corals were spread naturally instead of clustered in the old z=[28..32] grid
                 if (coralsRoot && coralsRoot.childCount > 0)
                 {
                     var spreadOutCount = 0;
@@ -688,7 +686,6 @@ namespace ReefRescue.Tests
             Assert.AreEqual("M_StormDrainInterior", marioMr.sharedMaterials[1].name);
             Assert.AreEqual("M_StormDrainRim", marioMr.sharedMaterials[2].name);
 
-            // Verify Submesh 1 inner-bore normals point radially INWARD toward centerline (0, 1.30, z) and back cap points +Z
             var pipeVerts = marioMf.sharedMesh.vertices;
             var boreTris = marioMf.sharedMesh.GetTriangles(1);
             Assert.Greater(boreTris.Length, 0);

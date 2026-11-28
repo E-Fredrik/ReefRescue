@@ -587,6 +587,7 @@ namespace ReefRescue.Player
 
         void Quit()
         {
+            GameAudioSettings.Save();
             PlaySfx(UiSounds.Click);
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;

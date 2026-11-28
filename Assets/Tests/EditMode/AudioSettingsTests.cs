@@ -72,12 +72,30 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0.6f, store.Values[GameAudioSettings.MusicKey], 0.0001f);
             Assert.AreEqual(0.25f, store.Values[GameAudioSettings.SfxKey], 0.0001f);
 
-            // Reset in-memory state with the same backing store and verify reload
             GameAudioSettings.SetStoreForTest(store);
             GameAudioSettings.Initialize();
             Assert.AreEqual(0.45f, GameAudioSettings.MasterVolume, 0.0001f);
             Assert.AreEqual(0.6f, GameAudioSettings.MusicVolume, 0.0001f);
             Assert.AreEqual(0.25f, GameAudioSettings.SfxVolume, 0.0001f);
+        }
+
+        [Test]
+        public void SliderChangesReachTheStoreWithoutAnExplicitSave()
+        {
+            GameAudioSettings.Initialize();
+            GameAudioSettings.SetMaster(0.3f);
+            GameAudioSettings.SetMusic(0.4f);
+            GameAudioSettings.SetSfx(0.5f);
+
+            Assert.AreEqual(0, store.SaveCount);
+            Assert.AreEqual(0.3f, store.Values[GameAudioSettings.MasterKey], 0.0001f);
+            Assert.AreEqual(0.4f, store.Values[GameAudioSettings.MusicKey], 0.0001f);
+            Assert.AreEqual(0.5f, store.Values[GameAudioSettings.SfxKey], 0.0001f);
+
+            GameAudioSettings.SetStoreForTest(store);
+            Assert.AreEqual(0.3f, GameAudioSettings.MasterVolume, 0.0001f);
+            Assert.AreEqual(0.4f, GameAudioSettings.MusicVolume, 0.0001f);
+            Assert.AreEqual(0.5f, GameAudioSettings.SfxVolume, 0.0001f);
         }
 
         [Test]
@@ -130,7 +148,7 @@ namespace ReefRescue.Tests
             GameAudioSettings.Changed += OnChanged;
             try
             {
-                GameAudioSettings.SetMaster(1f); // already 1f
+                GameAudioSettings.SetMaster(1f);
                 Assert.AreEqual(0, calls);
                 GameAudioSettings.SetMaster(0.8f);
                 GameAudioSettings.SetMusic(0.7f);

@@ -408,7 +408,6 @@ namespace ReefRescue.Tests
             {
                 ModalUiCoordinator.Register(first, () => closed.Add("first"));
                 ModalUiCoordinator.Register(second, () => closed.Add("second"));
-                // Re-registering first should move it to the top of the stack
                 ModalUiCoordinator.Register(first, () => closed.Add("first_v2"));
                 Assert.AreEqual(2, ModalUiCoordinator.OpenCount);
 
@@ -416,7 +415,6 @@ namespace ReefRescue.Tests
                 Object.DestroyImmediate(deadGo);
                 deadGo = null;
 
-                // Dead UnityEngine.Object owner is pruned automatically
                 Assert.AreEqual(2, ModalUiCoordinator.OpenCount);
                 Assert.IsTrue(ModalUiCoordinator.HasOpenModal);
 
@@ -492,7 +490,6 @@ namespace ReefRescue.Tests
                 Assert.IsNull(GameSaveSystem.Load("///", dir));
                 Assert.IsFalse(GameSaveSystem.Delete("///", dir));
 
-                // Malformed JSON or empty slotId in file should return null on Load
                 System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "bad_id.json"), "{\"slotName\":\"Broken\"}");
                 Assert.IsNull(GameSaveSystem.Load("bad_id", dir));
 
