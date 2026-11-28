@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ReefRescue.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,7 +18,7 @@ namespace ReefRescue.Player
         {
             public Vector3 localPosition;
             public Quaternion localRotation;
-            public bool valid;
+            public Vector3 localScale;
         }
 
         [SerializeField] SwimController swim;
@@ -55,26 +56,9 @@ namespace ReefRescue.Player
             new Transform[3]
         };
         readonly Transform[] leftThumb = new Transform[3];
-        BonePose leftUpperArmPose;
-        BonePose rightUpperArmPose;
-        BonePose leftHandPose;
-        BonePose rightHandPose;
-        readonly BonePose[][] rightFingerPoses =
-        {
-            new BonePose[3],
-            new BonePose[3],
-            new BonePose[3],
-            new BonePose[3]
-        };
-        readonly BonePose[] rightThumbPoses = new BonePose[3];
-        readonly BonePose[][] leftFingerPoses =
-        {
-            new BonePose[3],
-            new BonePose[3],
-            new BonePose[3],
-            new BonePose[3]
-        };
-        readonly BonePose[] leftThumbPoses = new BonePose[3];
+        readonly List<Transform> drivenBones = new List<Transform>();
+        readonly List<BonePose> restPoses = new List<BonePose>();
+        readonly List<BonePose> heldPoses = new List<BonePose>();
         Vector3 baseAnimatorLocalPos;
         Quaternion baseAnimatorLocalRot = Quaternion.identity;
         bool initializedTransforms;
@@ -150,12 +134,12 @@ namespace ReefRescue.Player
                 if (!leftUpperArm && (n.Contains("forearm.l") || n.Contains("upperarm.l") || n.Contains("upper_arm.l") || n.Contains("shoulder.l") || n.EndsWith("arm_l") || n.EndsWith("arm.l")))
                 {
                     leftUpperArm = tf;
-                    leftUpperArmPose = CapturePose(tf);
+                    Drive(tf);
                 }
                 else if (!rightUpperArm && (n.Contains("forearm.r") || n.Contains("upperarm.r") || n.Contains("upper_arm.r") || n.Contains("shoulder.r") || n.EndsWith("arm_r") || n.EndsWith("arm.r")))
                 {
                     rightUpperArm = tf;
-                    rightUpperArmPose = CapturePose(tf);
+                    Drive(tf);
                 }
 
                 var isFinger = n.Contains("finger") || n.Contains("thumb") || n.Contains("index") || n.Contains("middle") || n.Contains("ring") || n.Contains("pinky") || n.Contains("tip");
@@ -164,64 +148,54 @@ namespace ReefRescue.Player
                     if (!leftHand && (n.Contains("hand.l") || n.Contains("hand_l") || n.Contains("l_hand")))
                     {
                         leftHand = tf;
-                        leftHandPose = CapturePose(tf);
+                        Drive(tf);
                     }
                     else if (!rightHand && (n.Contains("hand.r") || n.Contains("hand_r") || n.Contains("r_hand")))
                     {
                         rightHand = tf;
-                        rightHandPose = CapturePose(tf);
+                        Drive(tf);
                     }
                 }
                 else if (n.EndsWith(".r") || n.EndsWith("_r"))
                 {
-                    CacheFingerBone(n, tf, rightFingers, rightThumb, rightFingerPoses, rightThumbPoses);
+                    CacheFingerBone(n, tf, rightFingers, rightThumb);
                 }
                 else if (n.EndsWith(".l") || n.EndsWith("_l"))
                 {
-                    CacheFingerBone(n, tf, leftFingers, leftThumb, leftFingerPoses, leftThumbPoses);
+                    CacheFingerBone(n, tf, leftFingers, leftThumb);
                 }
             }
+        }
+
+        void Drive(Transform tf)
+        {
+            drivenBones.Add(tf);
+            restPoses.Add(CapturePose(tf));
         }
 
         static BonePose CapturePose(Transform tf) =>
-            new BonePose { localPosition = tf.localPosition, localRotation = tf.localRotation, valid = true };
+            new BonePose { localPosition = tf.localPosition, localRotation = tf.localRotation, localScale = tf.localScale };
 
-        static void RestorePose(Transform tf, BonePose pose)
+        void ApplyPoses(List<BonePose> poses)
         {
-            if (!tf || !pose.valid) return;
-            tf.localPosition = pose.localPosition;
-            tf.localRotation = pose.localRotation;
-        }
-
-        void RestoreCachedBonePoses()
-        {
-            if (!initializedTransforms) return;
-            RestorePose(leftUpperArm, leftUpperArmPose);
-            RestorePose(rightUpperArm, rightUpperArmPose);
-            RestorePose(leftHand, leftHandPose);
-            RestorePose(rightHand, rightHandPose);
-            for (var f = 0; f < 4; f++)
+            for (var i = 0; i < poses.Count; i++)
             {
-                for (var j = 0; j < 3; j++)
-                {
-                    RestorePose(rightFingers[f][j], rightFingerPoses[f][j]);
-                    RestorePose(leftFingers[f][j], leftFingerPoses[f][j]);
-                }
-            }
-            for (var j = 0; j < 3; j++)
-            {
-                RestorePose(rightThumb[j], rightThumbPoses[j]);
-                RestorePose(leftThumb[j], leftThumbPoses[j]);
+                var tf = drivenBones[i];
+                if (!tf) continue;
+                tf.localPosition = poses[i].localPosition;
+                tf.localRotation = poses[i].localRotation;
+                tf.localScale = poses[i].localScale;
             }
         }
 
-        static void CacheFingerBone(
-            string lowerName,
-            Transform tf,
-            Transform[][] fingers,
-            Transform[] thumb,
-            BonePose[][] fingerPoses,
-            BonePose[] thumbPoses)
+        void HoldCurrentPose()
+        {
+            heldPoses.Clear();
+            for (var i = 0; i < drivenBones.Count; i++)
+                heldPoses.Add(drivenBones[i] ? CapturePose(drivenBones[i]) : default);
+        }
+
+        void CacheFingerBone(string lowerName, Transform tf, Transform[][] fingers, Transform[] thumb)
         {
             for (var f = 0; f < FingerNames.Length; f++)
             {
@@ -231,7 +205,7 @@ namespace ReefRescue.Player
                     if (lowerName.StartsWith(prefix))
                     {
                         fingers[f][j] = tf;
-                        fingerPoses[f][j] = CapturePose(tf);
+                        Drive(tf);
                     }
                 }
             }
@@ -240,7 +214,7 @@ namespace ReefRescue.Player
                 if (lowerName.StartsWith($"thumb{j + 1}"))
                 {
                     thumb[j] = tf;
-                    thumbPoses[j] = CapturePose(tf);
+                    Drive(tf);
                 }
             }
         }
@@ -296,7 +270,8 @@ namespace ReefRescue.Player
             seatedBlend = 0f;
             airborneBlend = 0f;
             walkBobBlend = 0f;
-            RestoreCachedBonePoses();
+            heldPoses.Clear();
+            ApplyPoses(restPoses);
             if (initializedTransforms && animator)
             {
                 animator.transform.localPosition = baseAnimatorLocalPos;
@@ -317,18 +292,23 @@ namespace ReefRescue.Player
             if (!animator || !swim) return;
             CacheRigTransforms();
             if (Time.deltaTime > 0f)
-                RestoreCachedBonePoses();
+                ApplyPoses(restPoses);
             var stroking = !IsSeated && Time.time >= suppressStrokeUntil && IsStrokingUnderwater(swim.IsSwimming, swim.IsUnderwater, swim.MoveInput);
             animator.SetBool(Swimming, stroking);
             animator.speed = stroking && swim.IsSprinting ? 1.45f : 1f;
         }
 
-        void LateUpdate()
+        void LateUpdate() => Tick(Time.deltaTime);
+
+        public void Tick(float dt)
         {
             if (!animator || !swim) return;
             CacheRigTransforms();
-            var dt = Time.deltaTime;
-            if (dt <= 0f) return;
+            if (dt <= 0f)
+            {
+                ApplyPoses(heldPoses);
+                return;
+            }
 
             var moving = swim.MoveInput.sqrMagnitude > 0.01f;
             var surfaceActive = !IsSeated && IsSurfaceSwimming(swim.IsSwimming, swim.IsUnderwater);
@@ -370,7 +350,6 @@ namespace ReefRescue.Player
                     targetRotEuler.z += Mathf.Sin(walkCycle * 0.5f) * 2.0f * walkBobBlend;
                 }
 
-                // Continuous air-to-ground blend so landing never snaps arms down onto idle walk pose
                 targetPos.y += airborneBlend * (0.024f - airVelY * 0.016f);
                 targetRotEuler.x += airborneBlend * (-3.5f + airVelY * 2.5f);
             }
@@ -455,7 +434,6 @@ namespace ReefRescue.Player
             animator.transform.localPosition = baseAnimatorLocalPos + currentOffsetPos;
             animator.transform.localRotation = baseAnimatorLocalRot * Quaternion.Euler(currentOffsetRotEuler);
 
-            // Spread left and right arms outward laterally in animator/camera space (invariant to bone roll)
             var spreadRight = animator.transform.right;
             var spreadUp = animator.transform.up;
             var spreadForward = animator.transform.forward;
@@ -522,12 +500,23 @@ namespace ReefRescue.Player
                 grabElapsed = 0f;
             }
 
-            leftArmCamOff = ClampArmOffset(leftArmCamOff);
-            rightArmCamOff = ClampArmOffset(rightArmCamOff);
-            if (leftUpperArm && leftArmCamOff.sqrMagnitude > 1e-8f)
-                leftUpperArm.position += spreadRight * leftArmCamOff.x + spreadUp * leftArmCamOff.y + spreadForward * leftArmCamOff.z;
-            if (rightUpperArm && rightArmCamOff.sqrMagnitude > 1e-8f)
-                rightUpperArm.position += spreadRight * rightArmCamOff.x + spreadUp * rightArmCamOff.y + spreadForward * rightArmCamOff.z;
+            ReachToward(leftUpperArm, leftHand, ClampArmOffset(leftArmCamOff), spreadRight, spreadUp, spreadForward);
+            ReachToward(rightUpperArm, rightHand, ClampArmOffset(rightArmCamOff), spreadRight, spreadUp, spreadForward);
+            HoldCurrentPose();
+        }
+
+        static void ReachToward(
+            Transform arm,
+            Transform hand,
+            Vector3 offsetCamSpace,
+            Vector3 spreadRight,
+            Vector3 spreadUp,
+            Vector3 spreadForward)
+        {
+            if (!arm || !hand || offsetCamSpace.sqrMagnitude < 1e-8f) return;
+            var reach = hand.position - arm.position;
+            var target = reach + spreadRight * offsetCamSpace.x + spreadUp * offsetCamSpace.y + spreadForward * offsetCamSpace.z;
+            arm.rotation = Quaternion.FromToRotation(reach, target) * arm.rotation;
         }
 
         static void ApplyArmEuler(
@@ -595,7 +584,6 @@ namespace ReefRescue.Player
                 rightHand.rotation = handDelta * rightHand.rotation;
             }
 
-            // Geometric knuckle curl axis across Index1.R -> Pinky1.R
             var indexBase = rightFingers[0][0];
             var pinkyBase = rightFingers[3][0];
             var knuckleAxis = spreadRight;

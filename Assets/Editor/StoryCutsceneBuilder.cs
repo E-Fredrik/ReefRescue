@@ -7,7 +7,6 @@ using UnityEngine.Rendering.Universal;
 
 namespace ReefRescue.Editor
 {
-    // Scene wiring for the new-game intro cutscene and the Chapter 2 transition.
     public static class StoryCutsceneBuilder
     {
         public static void ApplyInScene()

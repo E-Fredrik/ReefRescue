@@ -65,7 +65,6 @@ namespace ReefRescue.Core
             var fadeSamples = (int)(0.05f * SampleRate);
             var extended = new float[len + fadeSamples];
 
-            // Warm coastal marimba/kalimba melody over 4-bar C maj7 -> A min7 -> F maj7 -> G6 loop
             float[] rootHz = { 130.81f, 110.00f, 87.31f, 98.00f };
             float[][] chordHz =
             {
@@ -77,7 +76,6 @@ namespace ReefRescue.Core
             float[] melody = { 523.25f, 659.25f, 783.99f, 659.25f, 587.33f, 523.25f, 440.00f, 392.00f,
                                349.23f, 440.00f, 523.25f, 659.25f, 587.33f, 493.88f, 440.00f, 392.00f };
 
-            // Warm soft pad across all 16s + crossfade tail
             for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
@@ -90,7 +88,6 @@ namespace ReefRescue.Core
                 extended[i] += pad;
             }
 
-            // Plucked marimba notes (32 eighth notes across 16s)
             for (var n = 0; n < 32; n++)
             {
                 var startSample = (int)(n * 0.5f * SampleRate);
@@ -119,7 +116,6 @@ namespace ReefRescue.Core
             var fadeSamples = (int)(0.05f * SampleRate);
             var extended = new float[len + fadeSamples];
 
-            // Serene deep aquatic pentatonic harp arpeggios + warm sine pad
             float[] notes = { 293.66f, 349.23f, 440.00f, 523.25f, 659.25f, 523.25f, 440.00f, 349.23f };
             float[] drone = { 146.83f, 220.00f, 261.63f };
 
@@ -166,7 +162,6 @@ namespace ReefRescue.Core
                 var t = (float)i / SampleRate;
                 seed = seed * 1664525u + 1013904223u;
                 var white = ((seed >> 8) / 16777216f) * 2f - 1f;
-                // Slow wave surge envelope matching 1 cycle per 4s
                 var wave = 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * t / 4f);
                 var alpha = Mathf.Lerp(0.035f, 0.14f, wave);
                 lp += alpha * (white - lp);
@@ -192,7 +187,6 @@ namespace ReefRescue.Core
                 var rumble = Mathf.Sin(2f * Mathf.PI * 42f * t) * 0.02f;
                 extended[i] = Mathf.Clamp(lp * 0.22f + rumble, -0.5f, 0.5f);
             }
-            // Sprinkle soft gentle ambient bubbles
             for (var b = 0; b < 7; b++)
             {
                 var s0 = (int)((b * 1.12f + 0.3f) * SampleRate);
@@ -219,7 +213,6 @@ namespace ReefRescue.Core
             var fadeSamples = (int)(0.06f * SampleRate);
             var extended = new float[len + fadeSamples];
 
-            // Warm fuller major-9th aquatic palette as reef zones heal
             float[] notes = { 523.25f, 659.25f, 783.99f, 987.77f, 1174.66f, 987.77f, 783.99f, 659.25f };
             float[] padFreqs = { 130.81f, 196.00f, 261.63f, 329.63f, 392.00f, 587.33f };
 
@@ -336,7 +329,6 @@ namespace ReefRescue.Core
                 var t = (float)i / SampleRate;
                 seed = seed * 1664525u + 1013904223u;
                 var white = ((seed >> 8) / 16777216f) * 2f - 1f;
-                // Warm outboard motor rumble + hull water spray
                 var lfo = 1f + 0.04f * Mathf.Sin(2f * Mathf.PI * 3.5f * t);
                 motorPhase += 2f * Mathf.PI * (58f * lfo) / SampleRate;
                 var motor = Mathf.Sin(motorPhase) * 0.14f

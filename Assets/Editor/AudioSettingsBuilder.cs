@@ -7,7 +7,6 @@ using UnityEngine.UIElements;
 
 namespace ReefRescue.Editor
 {
-    // Scene wiring for the audio settings tab (master / music / SFX volume) and HUD/menu links.
     public static class AudioSettingsBuilder
     {
         public static void ApplyInScene()

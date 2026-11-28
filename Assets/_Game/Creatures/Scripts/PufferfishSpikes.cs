@@ -78,7 +78,7 @@ namespace ReefRescue.Creatures
             {
                 Puffed?.Invoke();
                 if (Application.isPlaying && audioSource)
-                    audioSource.PlayOneShot(CreatureSounds.PufferPuff, 0.7f);
+                    audioSource.PlayOneShot(CreatureSounds.PufferPuff, GameAudioSettings.ScaleSfx(0.7f));
             }
             inflate.SetInflated(puff);
 
@@ -93,7 +93,7 @@ namespace ReefRescue.Creatures
                 Spiked?.Invoke(closest);
                 if (Application.isPlaying)
                 {
-                    if (audioSource) audioSource.PlayOneShot(CreatureSounds.PufferHit, 0.9f);
+                    if (audioSource) audioSource.PlayOneShot(CreatureSounds.PufferHit, GameAudioSettings.ScaleSfx(0.9f));
                     if (swimAnim) swimAnim.TriggerHitAnimation();
                     if (target)
                     {
