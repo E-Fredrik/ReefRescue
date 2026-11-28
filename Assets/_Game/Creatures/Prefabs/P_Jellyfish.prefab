@@ -682,6 +682,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 6fbe247954f7c4345867bae0fc68f687, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7438079742296376151}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 6fbe247954f7c4345867bae0fc68f687, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5072499024502829784}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 6fbe247954f7c4345867bae0fc68f687, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1441943983868054346}
   m_SourcePrefab: {fileID: 100100000, guid: 6fbe247954f7c4345867bae0fc68f687, type: 3}
 --- !u!1 &1141729497391675489 stripped
 GameObject:
@@ -717,3 +723,30 @@ MonoBehaviour:
   stats: {fileID: 11400000, guid: 385860874eda9bf4fb3191b5bfdf21aa, type: 2}
   stingCentreOffset: {x: 0, y: -0.2, z: 0}
   target: {fileID: 0}
+--- !u!114 &5072499024502829784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1141729497391675489}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb41ff92742feee449bbd45bd7dcb082, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.JellyfishThinning
+  stats: {fileID: 11400000, guid: 385860874eda9bf4fb3191b5bfdf21aa, type: 2}
+  leaveOrder: -1
+--- !u!114 &1441943983868054346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1141729497391675489}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c619b26932f7aa24faeb904a16be16ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.DangerOutline
+  outlineMaterial: {fileID: 2100000, guid: 490a1e22213a2424a9284fbc751769c3, type: 2}
