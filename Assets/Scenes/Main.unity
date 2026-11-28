@@ -19372,6 +19372,7 @@ MonoBehaviour:
   trappedTurtle: {fileID: 663631111}
   stormDrainTarget: {fileID: 1501330895}
   pakHadiTarget: {fileID: 1075328072}
+  tuning: {fileID: 11400000, guid: 80440a9bbd8d21144b2fcd9ac5c85c69, type: 2}
 --- !u!114 &951916492
 MonoBehaviour:
   m_ObjectHideFlags: 0

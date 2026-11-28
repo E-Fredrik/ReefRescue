@@ -14,6 +14,8 @@ namespace ReefRescue.Player
         public float Current { get; private set; }
         public float Normalized => Max > 0f ? Current / Max : 0f;
         public bool IsDown => Current <= 0f;
+        public float LowFraction => stats ? stats.lowHealthFraction : 0f;
+        public bool IsLow => !IsDown && Normalized <= LowFraction;
 
         void Awake() => Init(stats);
 

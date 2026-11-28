@@ -110,6 +110,42 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void SprintingUnderwaterDrainsOxygenFaster()
+        {
+            stats.sprintOxygenDrainMultiplier = 2f;
+            var tank = NewTank();
+            tank.Tick(2f, true, true);
+            Assert.AreEqual(6f, tank.Current, 1e-4f);
+            tank.Tick(1f, true);
+            Assert.AreEqual(5f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void SprintingAtTheSurfaceStillRefillsOxygen()
+        {
+            stats.sprintOxygenDrainMultiplier = 2f;
+            var tank = NewTank();
+            tank.Tick(4f, true);
+            tank.Tick(0.5f, false, true);
+            Assert.AreEqual(8.5f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void DefaultStaminaLetsYouSprintOnLandForTenSeconds()
+        {
+            var defaults = ScriptableObject.CreateInstance<PlayerStats>();
+            var stamina = defaults.maxStamina;
+            var delay = 0f;
+            var exhausted = false;
+            Assert.IsTrue(SwimController.StepStamina(ref stamina, defaults.maxStamina, true, true, false, 9.9f, ref delay, ref exhausted,
+                defaults.landSprintDrain, defaults.swimSprintDrain, defaults.staminaRegen, defaults.staminaRegenDelay, defaults.exhaustedRecoverFraction));
+            Assert.IsFalse(SwimController.StepStamina(ref stamina, defaults.maxStamina, true, true, false, 0.2f, ref delay, ref exhausted,
+                defaults.landSprintDrain, defaults.swimSprintDrain, defaults.staminaRegen, defaults.staminaRegenDelay, defaults.exhaustedRecoverFraction));
+            Assert.IsTrue(exhausted);
+            Object.DestroyImmediate(defaults);
+        }
+
+        [Test]
         public void OxygenRefillsAtTheSurfaceUpToCapacity()
         {
             var tank = NewTank();
@@ -261,6 +297,68 @@ namespace ReefRescue.Tests
         public void HudMoneyUsesThousandsSeparators(int amount, string expected)
         {
             Assert.AreEqual(expected, GameHud.MoneyText(amount));
+        }
+
+        [TestCase(0f, ZoneId.Lagoon)]
+        [TestCase(108f, ZoneId.Lagoon)]
+        [TestCase(108.5f, ZoneId.CoralGarden)]
+        [TestCase(191.9f, ZoneId.CoralGarden)]
+        [TestCase(192f, ZoneId.DropOff)]
+        public void CleanSeaBarFollowsTheZoneThePlayerIsIn(float z, ZoneId expected)
+        {
+            Assert.AreEqual(expected, GameHud.ZoneAt(z));
+        }
+
+        [TestCase(ZoneId.Lagoon, "ZONE 1 · LAGOON")]
+        [TestCase(ZoneId.CoralGarden, "ZONE 2 · CORAL GARDEN")]
+        [TestCase(ZoneId.DropOff, "ZONE 3 · DEEP DROP-OFF")]
+        public void CleanSeaBarNamesTheZone(ZoneId zone, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.ZoneTitle(zone));
+        }
+
+        [TestCase(0f, "0% clean")]
+        [TestCase(0.456f, "46% clean")]
+        [TestCase(1.4f, "100% clean")]
+        public void CleanSeaBarShowsAClampedPercent(float normalized, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.CleanlinessText(normalized));
+        }
+
+        [Test]
+        public void HealthIsLowOnlyBelowTheStatsThreshold()
+        {
+            stats.lowHealthFraction = 0.3f;
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            Assert.IsFalse(health.IsLow);
+            health.TakeDamage(69f);
+            Assert.IsFalse(health.IsLow);
+            health.TakeDamage(2f);
+            Assert.IsTrue(health.IsLow);
+            health.Heal(50f);
+            Assert.IsFalse(health.IsLow);
+            health.TakeDamage(100f);
+            Assert.IsFalse(health.IsLow);
+        }
+
+        [TestCase(false, false, "Low oxygen")]
+        [TestCase(false, true, "Low health")]
+        [TestCase(true, true, "DROWNING!")]
+        [TestCase(true, false, "DROWNING!")]
+        public void HudWarningPutsDrowningFirstThenLowHealth(bool drowning, bool lowHealth, string expectedTitle)
+        {
+            Assert.AreEqual(expectedTitle, GameHud.WarningText(drowning, lowHealth).title);
+        }
+
+        [Test]
+        public void ArmFlinchJoltsThenSettles()
+        {
+            Assert.AreEqual(0f, DiverArms.FlinchAmount(0f));
+            Assert.AreEqual(0f, DiverArms.FlinchAmount(1f));
+            Assert.AreEqual(1f, DiverArms.FlinchAmount(0.25f), 1e-4f);
+            Assert.Greater(DiverArms.FlinchAmount(0.25f), DiverArms.FlinchAmount(0.8f));
+            Assert.Greater(DiverArms.FlinchAmount(0.8f), 0f);
         }
 
         [Test]

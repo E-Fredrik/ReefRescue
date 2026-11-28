@@ -19,8 +19,12 @@ namespace ReefRescue.Player
         [SerializeField] float emergeDuration = 0.65f;
         [SerializeField] float grabDuration = 0.44f;
         [SerializeField] float handScale = 1.24f;
+        [SerializeField] float flinchDuration = 0.32f;
 
         InputAction grab;
+        PlayerHealth health;
+        float flinchTimer;
+        float flinchSign = 1f;
         Transform leftUpperArm;
         Transform rightUpperArm;
         Transform leftHand;
@@ -77,6 +81,7 @@ namespace ReefRescue.Player
         {
             if (actions)
                 grab = actions.FindActionMap("Player", false)?.FindAction("Attack", false);
+            if (swim) health = swim.GetComponent<PlayerHealth>();
             CacheRigTransforms();
         }
 
@@ -84,12 +89,14 @@ namespace ReefRescue.Player
         {
             if (grab != null) grab.performed += OnGrab;
             if (swim) swim.WaterSplashed += OnWaterSplashed;
+            if (health) health.Damaged += OnDamaged;
         }
 
         void OnDisable()
         {
             if (grab != null) grab.performed -= OnGrab;
             if (swim) swim.WaterSplashed -= OnWaterSplashed;
+            if (health) health.Damaged -= OnDamaged;
         }
 
         void CacheRigTransforms()
@@ -158,6 +165,12 @@ namespace ReefRescue.Player
         }
 
         void OnGrab(InputAction.CallbackContext context) => PlayGrab();
+
+        void OnDamaged(float amount)
+        {
+            flinchTimer = flinchDuration;
+            flinchSign = -flinchSign;
+        }
 
         public void PlayGrab()
         {
@@ -283,6 +296,16 @@ namespace ReefRescue.Player
                 targetPos.z += lift * 0.04f;
                 targetRotEuler.x -= lift * 12f;
                 targetRotEuler.z += shake * 10f * emergeSign;
+            }
+
+            if (flinchTimer > 0f)
+            {
+                flinchTimer = Mathf.Max(0f, flinchTimer - dt);
+                var flinch = FlinchAmount(1f - flinchTimer / Mathf.Max(0.01f, flinchDuration));
+                targetPos.y -= flinch * 0.05f;
+                targetPos.z -= flinch * 0.07f;
+                targetRotEuler.x += flinch * 14f;
+                targetRotEuler.z += flinch * 6f * flinchSign;
             }
 
             if (!hasSmoothedOffset)
@@ -526,6 +549,9 @@ namespace ReefRescue.Player
                 leftBrace = Mathf.Lerp(0.45f, 0f, u);
             }
         }
+
+        public static float FlinchAmount(float progress) =>
+            progress <= 0f || progress >= 1f ? 0f : Mathf.Sin(Mathf.Sqrt(progress) * Mathf.PI);
 
         public static bool IsStroking(bool swimming, Vector2 moveInput) => swimming && moveInput.sqrMagnitude > 0.01f;
 

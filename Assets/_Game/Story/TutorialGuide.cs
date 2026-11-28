@@ -1,3 +1,4 @@
+using System;
 using ReefRescue.Core;
 using ReefRescue.Creatures;
 using ReefRescue.Player;
@@ -10,13 +11,17 @@ namespace ReefRescue.Story
 {
     public enum TutorialStage
     {
-        HeadToWater = 0,
-        DiveUnderwater = 1,
-        CollectTrash = 2,
-        SortAtBins = 3,
-        CheckShop = 4,
-        PlantCoral = 5,
-        Completed = 6
+        LookAround = 0,
+        Walk = 1,
+        Jump = 2,
+        Sprint = 3,
+        HeadToWater = 4,
+        DiveUnderwater = 5,
+        CollectTrash = 6,
+        SortAtBins = 7,
+        CheckShop = 8,
+        PlantCoral = 9,
+        Completed = 10
     }
 
     public class TutorialGuide : MonoBehaviour
@@ -41,8 +46,9 @@ namespace ReefRescue.Story
         [SerializeField] TrappedSeaTurtle trappedTurtle;
         [SerializeField] Transform stormDrainTarget;
         [SerializeField] Transform pakHadiTarget;
+        [SerializeField] StoryTuning tuning;
 
-        public TutorialStage Stage { get; private set; } = TutorialStage.HeadToWater;
+        public TutorialStage Stage { get; private set; } = TutorialStage.LookAround;
         public bool IsHidden { get; private set; }
 
         Transform markerRoot;
@@ -53,6 +59,14 @@ namespace ReefRescue.Story
         InputAction toggleHintKey;
         float completeHideTimer;
         int bagCount;
+        float warmupLookDegrees;
+        float warmupWalkMeters;
+        float warmupSprintSeconds;
+        bool warmupJumped;
+        bool hasWarmupSample;
+        float lastYaw;
+        float lastPitch;
+        Vector3 lastPosition;
 
         void Awake()
         {
@@ -69,7 +83,9 @@ namespace ReefRescue.Story
             GameEvents.TrashSorted += OnTrashSorted;
             GameEvents.TrashDumped += OnTrashDumped;
             if (swim) swim.UnderwaterChanged += OnUnderwaterChanged;
+            if (swim) swim.Jumped += OnJumped;
             if (shopPanel) shopPanel.Opened += OnShopOpened;
+            if (menus) menus.SkipTutorialRequested += Skip;
         }
 
         void OnDisable()
@@ -79,7 +95,9 @@ namespace ReefRescue.Story
             GameEvents.TrashSorted -= OnTrashSorted;
             GameEvents.TrashDumped -= OnTrashDumped;
             if (swim) swim.UnderwaterChanged -= OnUnderwaterChanged;
+            if (swim) swim.Jumped -= OnJumped;
             if (shopPanel) shopPanel.Opened -= OnShopOpened;
+            if (menus) menus.SkipTutorialRequested -= Skip;
         }
 
         void OnDestroy()
@@ -90,10 +108,47 @@ namespace ReefRescue.Story
             if (markerRoot) Destroy(markerRoot.gameObject);
         }
 
-        public void RestoreStage(int stageIndex, bool completed)
+        public void RestoreStage(string stageName, int legacyStageIndex, bool completed)
         {
-            Stage = completed ? TutorialStage.Completed : (TutorialStage)Mathf.Clamp(stageIndex, 0, (int)TutorialStage.Completed);
+            Stage = StageFromSave(stageName, legacyStageIndex, completed);
+            ResetWarmup();
             if (Stage == TutorialStage.Completed && hud) hud.HideTutorial();
+        }
+
+        public void Skip()
+        {
+            Stage = TutorialStage.Completed;
+            completeHideTimer = 0f;
+            if (markerRoot) markerRoot.gameObject.SetActive(false);
+            if (hud) hud.HideTutorial();
+        }
+
+        public static TutorialStage StageFromSave(string stageName, int legacyStageIndex, bool completed)
+        {
+            if (completed) return TutorialStage.Completed;
+            if (Enum.TryParse(stageName, out TutorialStage named) && Enum.IsDefined(typeof(TutorialStage), named)) return named;
+            if (legacyStageIndex <= 0) return TutorialStage.LookAround;
+            return (TutorialStage)Mathf.Min((int)TutorialStage.HeadToWater + legacyStageIndex, (int)TutorialStage.Completed);
+        }
+
+        public static TutorialStage EvaluateWarmupAdvance(
+            TutorialStage current,
+            float lookDegrees,
+            float walkMeters,
+            bool jumped,
+            float sprintSeconds,
+            float lookGoal,
+            float walkGoal,
+            float sprintGoal)
+        {
+            return current switch
+            {
+                TutorialStage.LookAround => lookDegrees >= lookGoal ? TutorialStage.Walk : current,
+                TutorialStage.Walk => walkMeters >= walkGoal ? TutorialStage.Jump : current,
+                TutorialStage.Jump => jumped ? TutorialStage.Sprint : current,
+                TutorialStage.Sprint => sprintSeconds >= sprintGoal ? TutorialStage.HeadToWater : current,
+                _ => current
+            };
         }
 
         public static TutorialStage EvaluateStageAdvance(
@@ -104,6 +159,8 @@ namespace ReefRescue.Story
             bool shopOpened,
             bool anyCoralPlanted)
         {
+            if (current < TutorialStage.HeadToWater)
+                return isUnderwater ? TutorialStage.CollectTrash : current;
             return current switch
             {
                 TutorialStage.HeadToWater => isUnderwater ? TutorialStage.CollectTrash : current,
@@ -118,8 +175,13 @@ namespace ReefRescue.Story
 
         void OnUnderwaterChanged(bool underwater)
         {
-            if (underwater && (Stage == TutorialStage.HeadToWater || Stage == TutorialStage.DiveUnderwater))
+            if (underwater && Stage <= TutorialStage.DiveUnderwater)
                 AdvanceTo(TutorialStage.CollectTrash);
+        }
+
+        void OnJumped()
+        {
+            if (Stage == TutorialStage.Jump) warmupJumped = true;
         }
 
         void OnBagChanged(int count, int capacity)
@@ -148,14 +210,61 @@ namespace ReefRescue.Story
         {
             if (next <= Stage) return;
             Stage = next;
+            ResetWarmup();
             if (Stage == TutorialStage.Completed)
                 completeHideTimer = 3.5f;
         }
 
+        void ResetWarmup()
+        {
+            warmupLookDegrees = 0f;
+            warmupWalkMeters = 0f;
+            warmupSprintSeconds = 0f;
+            warmupJumped = false;
+            hasWarmupSample = false;
+        }
+
+        void TrackWarmup()
+        {
+            if (!swim || Stage > TutorialStage.Sprint) return;
+            if (swim.IsLocked)
+            {
+                hasWarmupSample = false;
+                return;
+            }
+
+            var yaw = swim.transform.eulerAngles.y;
+            var position = swim.transform.position;
+            if (hasWarmupSample)
+            {
+                warmupLookDegrees += Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw)) + Mathf.Abs(swim.Pitch - lastPitch);
+                if (swim.MoveInput.sqrMagnitude > 0.01f)
+                {
+                    var step = position - lastPosition;
+                    step.y = 0f;
+                    warmupWalkMeters += step.magnitude;
+                }
+            }
+            if (swim.IsSprinting) warmupSprintSeconds += Time.deltaTime;
+            lastYaw = yaw;
+            lastPitch = swim.Pitch;
+            lastPosition = position;
+            hasWarmupSample = true;
+
+            AdvanceTo(EvaluateWarmupAdvance(
+                Stage, warmupLookDegrees, warmupWalkMeters, warmupJumped, warmupSprintSeconds,
+                tuning ? tuning.TutorialLookDegrees : 90f,
+                tuning ? tuning.TutorialWalkMeters : 4f,
+                tuning ? tuning.TutorialSprintSeconds : 1.5f));
+        }
+
         void Update()
         {
+            if (menus) menus.CanSkipTutorial = Stage != TutorialStage.Completed;
+
             if (menus && (menus.IsMenuOpen || menus.IsTransitioning))
             {
+                hasWarmupSample = false;
                 if (markerRoot) markerRoot.gameObject.SetActive(false);
                 if (hud) hud.HideTutorial();
                 return;
@@ -163,10 +272,12 @@ namespace ReefRescue.Story
 
             if (dialogue && dialogue.IsOpen)
             {
+                hasWarmupSample = false;
                 if (markerRoot) markerRoot.gameObject.SetActive(false);
                 return;
             }
 
+            TrackWarmup();
             CheckContextualProgression();
 
             if (Stage == TutorialStage.Completed)
@@ -232,13 +343,10 @@ namespace ReefRescue.Story
         void CheckContextualProgression()
         {
             if (!swim) return;
-            if (Stage == TutorialStage.HeadToWater)
-            {
-                if (swim.IsSwimming || swim.IsUnderwater)
-                    AdvanceTo(TutorialStage.CollectTrash);
-                else if (swim.transform.position.z > 2.5f && swim.transform.position.y < 1.2f)
-                    AdvanceTo(TutorialStage.DiveUnderwater);
-            }
+            if (Stage <= TutorialStage.HeadToWater && (swim.IsSwimming || swim.IsUnderwater))
+                AdvanceTo(TutorialStage.CollectTrash);
+            else if (Stage == TutorialStage.HeadToWater && swim.transform.position.z > 2.5f && swim.transform.position.y < 1.2f)
+                AdvanceTo(TutorialStage.DiveUnderwater);
             if (Stage == TutorialStage.DiveUnderwater && swim.IsUnderwater)
                 AdvanceTo(TutorialStage.CollectTrash);
 
@@ -257,41 +365,66 @@ namespace ReefRescue.Story
 
         Vector3 ResolveTargetPosition(out string title, out string hint, out string keys)
         {
+            var lagoonEntry = lagoonEntryTarget ? lagoonEntryTarget.position : new Vector3(0f, 0.8f, 3f);
             switch (Stage)
             {
+                case TutorialStage.LookAround:
+                    title = "Step 1 · Look Around";
+                    hint = "Move the mouse to look around the beach";
+                    keys = "Mouse Look";
+                    return lagoonEntry;
+
+                case TutorialStage.Walk:
+                    title = "Step 2 · Take a Walk";
+                    hint = "Walk a few steps along the sand";
+                    keys = "WASD Move";
+                    return lagoonEntry;
+
+                case TutorialStage.Jump:
+                    title = "Step 3 · Jump";
+                    hint = "Hop once to stretch your legs";
+                    keys = "Space Jump";
+                    return lagoonEntry;
+
+                case TutorialStage.Sprint:
+                    title = "Step 4 · Sprint";
+                    hint = "Hold Shift while you walk to run";
+                    keys = "Shift + WASD Sprint";
+                    return lagoonEntry;
+
                 case TutorialStage.HeadToWater:
-                    title = "Step 1 · Reach the Lagoon";
+                    title = "Step 5 · Reach the Lagoon";
                     hint = "Walk down the sandy shore or out along the dock into the sea";
                     keys = "WASD Move · Shift Sprint · Space Jump";
-                    return lagoonEntryTarget ? lagoonEntryTarget.position : new Vector3(0f, 0.8f, 3f);
+                    return lagoonEntry;
 
                 case TutorialStage.DiveUnderwater:
-                    title = "Step 2 · Dive Beneath the Surface";
+                    title = "Step 6 · Dive Beneath the Surface";
                     hint = "Look down and swim forward or hold Crouch to dive down";
                     keys = "C / Ctrl Dive · Space Rise · Shift Swim Fast";
                     return new Vector3(0f, -2.5f, 14f);
 
                 case TutorialStage.CollectTrash:
-                    title = "Step 3 · Collect Glowing Trash";
+                    title = "Step 7 · Collect Glowing Trash";
                     hint = "Aim at highlighted trash on the slope or seabed and pick it up";
                     keys = "[E] Collect · Tab Trash Log · [H] Hide Guide";
                     var bestTrash = FindNearestTrash();
                     return bestTrash ? bestTrash.transform.position + Vector3.up * 0.85f : new Vector3(0f, -4f, 18f);
 
                 case TutorialStage.SortAtBins:
-                    title = "Step 4 · Recycle for Coins";
+                    title = "Step 8 · Recycle for Coins";
                     hint = "Return to the beach and sort your bag into the 4 colored bins";
                     keys = "[E] Use Recycling Bins (or Scrap Barge)";
                     return (binsTarget ? binsTarget.position : new Vector3(0f, 0.8f, -14f)) + Vector3.up * 2.2f;
 
                 case TutorialStage.CheckShop:
-                    title = "Step 5 · Gear Shop Upgrade";
+                    title = "Step 9 · Gear Shop Upgrade";
                     hint = "Visit the Shop Hut to check Tank, Bag, and Fins upgrades";
                     keys = "[E] Open Gear Shop";
                     return (shopTarget ? shopTarget.position : new Vector3(-15f, 0.8f, -25f)) + Vector3.up * 2.4f;
 
                 default:
-                    title = "Step 6 · Plant New Coral";
+                    title = "Step 10 · Plant New Coral";
                     hint = "Dive into the lagoon reef and plant a coral fragment on a glowing marker";
                     keys = "[E] Plant Coral · [H] Hide Guide";
                     var spot = FindNearestPlantingSpot();
@@ -514,7 +647,6 @@ namespace ReefRescue.Story
                 return;
             }
 
-            // Place golden pointer ahead in fog so distant Zone 2 / Zone 3 objectives always have a clear 3D arrow
             markerRoot.gameObject.SetActive(true);
             var dir = delta / Mathf.Max(0.01f, dist);
             var bob = Mathf.Sin(Time.time * 3.4f) * 0.18f;
@@ -560,7 +692,6 @@ namespace ReefRescue.Story
             if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", cyan);
             if (ringMat.HasProperty("_Color")) ringMat.SetColor("_Color", cyan);
 
-            // Stylized downward chevron arrow (pyramid tip + shaft)
             var arrowGo = new GameObject("Arrow");
             arrowGo.transform.SetParent(markerRoot, false);
             arrowMeshTf = arrowGo.transform;

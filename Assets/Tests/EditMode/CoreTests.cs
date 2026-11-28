@@ -336,5 +336,63 @@ namespace ReefRescue.Tests
                     System.IO.Directory.Delete(dir, true);
             }
         }
+
+        [Test]
+        public void SaveSlotsStopAtThreeFiles()
+        {
+            Assert.IsTrue(SaveSlotRules.CanCreateSlot(0));
+            Assert.IsTrue(SaveSlotRules.CanCreateSlot(2));
+            Assert.IsFalse(SaveSlotRules.CanCreateSlot(3));
+            Assert.IsFalse(SaveSlotRules.CanCreateSlot(4));
+        }
+
+        [Test]
+        public void NewSaveSlotReusesTheFreedDiveName()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ReefRescueSaveTest_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                Assert.AreEqual("Dive 1", GameSaveSystem.NextDefaultSlotName(dir));
+                var first = GameSaveSystem.CreateSlot(GameSaveSystem.NextDefaultSlotName(dir), dir);
+                GameSaveSystem.CreateSlot(GameSaveSystem.NextDefaultSlotName(dir), dir);
+                GameSaveSystem.CreateSlot(GameSaveSystem.NextDefaultSlotName(dir), dir);
+                Assert.IsFalse(SaveSlotRules.CanCreateSlot(GameSaveSystem.ListSlots(dir).Count));
+
+                GameSaveSystem.Delete(first.slotId, dir);
+                Assert.IsTrue(SaveSlotRules.CanCreateSlot(GameSaveSystem.ListSlots(dir).Count));
+                Assert.AreEqual("Dive 1", GameSaveSystem.NextDefaultSlotName(dir));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir))
+                    System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void SaveSlotSummaryShowsChapterCoinsReefAndRating()
+        {
+            var slot = new SaveSlotData
+            {
+                storyChapter = 2,
+                coins = 140,
+                zone1Health = 1f,
+                zone2Health = 0.5f,
+                zone3Health = 0f,
+                beachRating = 61.6f
+            };
+            Assert.AreEqual("Chapter 2 · 140 coins · 50% reef · 62 rating", SaveSlotRules.Summary(slot));
+            Assert.AreEqual("Prologue", SaveSlotRules.ChapterName(0));
+            Assert.AreEqual("Town meeting", SaveSlotRules.ChapterName(4));
+            Assert.AreEqual("Ending", SaveSlotRules.ChapterName(5));
+        }
+
+        [Test]
+        public void SurfaceAutosaveWaitsForTheCooldown()
+        {
+            Assert.IsTrue(SaveSlotRules.ShouldAutosaveOnSurface(5f, float.NegativeInfinity, 30f));
+            Assert.IsFalse(SaveSlotRules.ShouldAutosaveOnSurface(20f, 5f, 30f));
+            Assert.IsTrue(SaveSlotRules.ShouldAutosaveOnSurface(35f, 5f, 30f));
+        }
     }
 }

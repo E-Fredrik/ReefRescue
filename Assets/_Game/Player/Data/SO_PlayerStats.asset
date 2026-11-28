@@ -17,4 +17,14 @@ MonoBehaviour:
   oxygenRefillPerSecond: 15
   lowOxygenFraction: 0.25
   maxHealth: 100
+  lowHealthFraction: 0.3
   damageFlashSeconds: 0.35
+  maxStamina: 100
+  landSprintDrain: 10
+  swimSprintDrain: 8.5
+  staminaRegen: 22
+  staminaRegenDelay: 0.45
+  exhaustedRecoverFraction: 0.2
+  sprintMultiplier: 1.55
+  swimBoostMultiplier: 1.55
+  sprintOxygenDrainMultiplier: 1.6

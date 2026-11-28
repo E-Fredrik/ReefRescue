@@ -8,6 +8,7 @@ namespace ReefRescue.Player
     [RequireComponent(typeof(CharacterController))]
     public class SwimController : MonoBehaviour
     {
+        [SerializeField] PlayerStats stats;
         [SerializeField] InputActionAsset actions;
         [SerializeField] Transform cameraPivot;
         [SerializeField] float waterSurfaceY;
@@ -18,19 +19,11 @@ namespace ReefRescue.Player
         [SerializeField] float gravity = -24f;
         [SerializeField] float maxPitch = 85f;
 
-        [Header("Jump & Stamina")]
-        [SerializeField] float sprintMultiplier = 1.55f;
-        [SerializeField] float swimBoostMultiplier = 1.55f;
+        [Header("Jump")]
         [SerializeField] float jumpSpeed = 9.0f;
         [SerializeField] float fallGravityMultiplier = 1.25f;
         [SerializeField] float coyoteSeconds = 0.12f;
         [SerializeField] float jumpBufferSeconds = 0.12f;
-        [SerializeField] float maxStamina = 100f;
-        [SerializeField] float landSprintDrain = 10f;
-        [SerializeField] float swimSprintDrain = 8.5f;
-        [SerializeField] float staminaRegen = 22f;
-        [SerializeField] float staminaRegenDelay = 0.45f;
-        [SerializeField] float exhaustedRecoverFraction = 0.2f;
 
         [Header("Land Crouch")]
         [SerializeField] float standHeight = 1.8f;
@@ -60,7 +53,7 @@ namespace ReefRescue.Player
         public float SpeedMultiplier { get; private set; } = 1f;
         public Vector2 MoveInput { get; private set; }
         public Vector3 CurrentVelocity { get; private set; }
-        public float StaminaNormalized => maxStamina > 0f ? Mathf.Clamp01(stamina / maxStamina) : 1f;
+        public float StaminaNormalized => stats && stats.maxStamina > 0f ? Mathf.Clamp01(stamina / stats.maxStamina) : 1f;
         public float WaterExitImpulse { get; private set; }
         public float LandImpactImpulse { get; private set; }
         public float WaterSurfaceY => waterSurfaceY;
@@ -99,7 +92,8 @@ namespace ReefRescue.Player
         void Awake()
         {
             body = GetComponent<CharacterController>();
-            stamina = maxStamina;
+            if (!stats) stats = ScriptableObject.CreateInstance<PlayerStats>();
+            stamina = stats.maxStamina;
             if (body) standHeight = Mathf.Max(1.4f, body.height);
             if (cameraPivot)
             {
@@ -186,7 +180,7 @@ namespace ReefRescue.Player
             CurrentVelocity = Vector3.zero;
             coyoteTimer = 0f;
             jumpBufferTimer = 0f;
-            stamina = maxStamina;
+            stamina = stats.maxStamina;
             staminaExhausted = false;
             regenDelayTimer = 0f;
             cameraTrauma = 0f;
@@ -304,9 +298,9 @@ namespace ReefRescue.Player
             var vertical = (upPressed ? 1f : 0f) - (downPressed ? 1f : 0f);
             var moving = input.sqrMagnitude > 0.01f || (IsSwimming && Mathf.Abs(vertical) > 0.01f);
             IsSprinting = StepStamina(
-                ref stamina, maxStamina, wantsSprint && !IsCrouching, moving, IsSwimming, dt,
+                ref stamina, stats.maxStamina, wantsSprint && !IsCrouching, moving, IsSwimming, dt,
                 ref regenDelayTimer, ref staminaExhausted,
-                landSprintDrain, swimSprintDrain, staminaRegen, staminaRegenDelay, exhaustedRecoverFraction);
+                stats.landSprintDrain, stats.swimSprintDrain, stats.staminaRegen, stats.staminaRegenDelay, stats.exhaustedRecoverFraction);
 
             var vel = IsSwimming
                 ? SwimVelocity(input, vertical, upTriggered, dt)
@@ -388,7 +382,7 @@ namespace ReefRescue.Player
 
             var wadingFactor = bodyY < waterSurfaceY + 0.45f ? 0.78f : 1f;
             var crouchFactor = IsCrouching ? crouchSpeedMultiplier : 1f;
-            var speed = walkSpeed * SpeedMultiplier * wadingFactor * crouchFactor * (IsSprinting ? sprintMultiplier : 1f);
+            var speed = walkSpeed * SpeedMultiplier * wadingFactor * crouchFactor * (IsSprinting ? stats.sprintMultiplier : 1f);
             return PlanarVelocity(transform.rotation, input, speed) + Vector3.up * fallSpeed;
         }
 
@@ -399,7 +393,7 @@ namespace ReefRescue.Player
             var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
             var nearSurface = bodyY >= waterSurfaceY - 0.35f;
 
-            var boost = IsSprinting ? swimBoostMultiplier : 1f;
+            var boost = IsSprinting ? stats.swimBoostMultiplier : 1f;
             var horizontalSpeed = swimSpeed * SpeedMultiplier * boost;
 
             // 3D look-aligned thrust underwater so looking down/up while moving forward dives/ascends naturally
