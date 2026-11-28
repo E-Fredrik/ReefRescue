@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -18,6 +19,9 @@ namespace ReefRescue.Player
 
         public bool IsFrozen { get; private set; }
         public bool IsMenuOpen => openMenu != null;
+        public bool HasStarted { get; private set; }
+
+        public event Action Started;
 
         VisualElement mainMenu;
         VisualElement pauseMenu;
@@ -57,6 +61,7 @@ namespace ReefRescue.Player
         void Start()
         {
             if (showMainMenuOnStart) Open(mainMenu);
+            else HasStarted = true;
         }
 
         void OnPausePressed(InputAction.CallbackContext context)
@@ -88,7 +93,13 @@ namespace ReefRescue.Player
             });
         }
 
-        void Play() => Close(mainMenu);
+        void Play()
+        {
+            Close(mainMenu);
+            if (HasStarted) return;
+            HasStarted = true;
+            Started?.Invoke();
+        }
 
         void Resume() => Close(pauseMenu);
 

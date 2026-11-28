@@ -66,6 +66,11 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="chapter" class="panel chapter" picking-mode="Ignore">
+            <ui:Label name="chapter-eyebrow" class="chapter-eyebrow" picking-mode="Ignore" />
+            <ui:Label name="chapter-title" class="display chapter-title" picking-mode="Ignore" />
+            <ui:VisualElement class="chapter-rule" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="low-oxygen" class="panel warning" picking-mode="Ignore">
             <rr:HudIcon shape="Warning" class="hud-icon warning-icon" />
             <ui:VisualElement picking-mode="Ignore">

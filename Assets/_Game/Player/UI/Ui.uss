@@ -680,3 +680,44 @@
     font-size: 18px;
     margin-right: 8px;
 }
+
+.chapter {
+    position: absolute;
+    top: 16%;
+    left: 50%;
+    min-width: 520px;
+    padding: 22px 40px 26px 40px;
+    opacity: 0;
+    translate: -50% -32px;
+    scale: 0.96 0.96;
+    transition: translate 0.5s ease-out-back, opacity 0.4s ease-out, scale 0.5s ease-out-back;
+}
+
+.chapter.show {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1 1;
+}
+
+.chapter-eyebrow {
+    font-size: 24px;
+    color: rgb(191, 241, 238);
+}
+
+.chapter-title {
+    font-size: 72px;
+    margin-top: -6px;
+}
+
+.chapter-rule {
+    height: 4px;
+    width: 0;
+    margin-top: 10px;
+    border-radius: 2px;
+    background-color: rgb(79, 195, 201);
+    transition: width 0.9s ease-out 0.35s;
+}
+
+.chapter.show .chapter-rule {
+    width: 100%;
+}
