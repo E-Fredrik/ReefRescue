@@ -33,6 +33,7 @@ namespace ReefRescue.Core
         public int endingChoice;
         public int tutorialStep;
         public bool tutorialDone;
+        public string tutorialStageName;
         public Vector3 playerPos;
         public float playerYaw;
         public List<string> bagTrashNames = new List<string>();

@@ -77,6 +77,13 @@
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
+                <ui:Button name="skip-tutorial" class="menu-item delay-1 hidden">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="SKIP TUTORIAL" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Hide the step-by-step guide" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="toggle-audio" class="menu-item delay-2">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
                         <ui:Label name="audio-label" text="SOUND: ON" class="menu-item-title" picking-mode="Ignore" />

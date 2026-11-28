@@ -193,6 +193,7 @@ namespace ReefRescue.Core
                 ivanFreed = trappedIvan && trappedIvan.IsFreed,
                 endingChoice = storyManager ? storyManager.EndingChoice : 0,
                 tutorialStep = tutorial ? (int)tutorial.Stage : 0,
+                tutorialStageName = tutorial ? tutorial.Stage.ToString() : string.Empty,
                 tutorialDone = tutorial && tutorial.Stage == TutorialStage.Completed,
                 playerPos = swim ? swim.transform.position : new Vector3(0f, 1.5f, -20f),
                 playerYaw = swim ? swim.transform.eulerAngles.y : 0f
@@ -290,7 +291,7 @@ namespace ReefRescue.Core
             if (beachRating) beachRating.Restore(slot.beachRating);
             if (story) story.RestoreStep(slot.storyStep);
             if (storyManager) storyManager.RestoreStoryState(slot.storyChapter, slot.rainNightDone, slot.turtleFreed, slot.ivanFreed, slot.endingChoice);
-            if (tutorial) tutorial.RestoreStage(slot.tutorialStep, slot.tutorialDone);
+            if (tutorial) tutorial.RestoreStage(slot.tutorialStageName, slot.tutorialStep, slot.tutorialDone);
             if (swim) swim.Teleport(slot.playerPos, Quaternion.Euler(0f, slot.playerYaw, 0f));
         }
 

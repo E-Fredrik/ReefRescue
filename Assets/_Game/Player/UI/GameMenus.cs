@@ -25,8 +25,10 @@ namespace ReefRescue.Player
         public bool IsMainMenuOpen => openMenu != null && openMenu == mainMenu;
         public bool IsTransitioning { get; private set; }
         public bool HasStarted { get; private set; }
+        public bool CanSkipTutorial { get; set; }
 
         public event Action Started;
+        public event Action SkipTutorialRequested;
 
         VisualElement mainMenu;
         VisualElement pauseMenu;
@@ -43,6 +45,7 @@ namespace ReefRescue.Player
         Label audioLabel;
         Label pauseIndexSub;
         Button continueBtn;
+        Button skipTutorialBtn;
         InputAction pause;
 
         void Awake()
@@ -83,6 +86,8 @@ namespace ReefRescue.Player
             if (pauseIndexBtn != null) pauseIndexBtn.clicked += OpenTrashIndexFromPause;
             var saveGameBtn = root.Q<Button>("save-game");
             if (saveGameBtn != null) saveGameBtn.clicked += SaveFromPause;
+            skipTutorialBtn = root.Q<Button>("skip-tutorial");
+            if (skipTutorialBtn != null) skipTutorialBtn.clicked += SkipTutorialFromPause;
             var toggleAudioBtn = root.Q<Button>("toggle-audio");
             if (toggleAudioBtn != null) toggleAudioBtn.clicked += ToggleAudio;
             var backMenuBtn = root.Q<Button>("back-to-menu");
@@ -171,6 +176,7 @@ namespace ReefRescue.Player
             if (menu == pauseMenu)
             {
                 if (saveStatus != null) saveStatus.text = "Save current dive progress";
+                if (skipTutorialBtn != null) skipTutorialBtn.EnableInClassList("hidden", !CanSkipTutorial);
                 if (pauseIndexSub != null)
                 {
                     if (!trashLog) trashLog = FindAnyObjectByType<ReefRescue.TrashBeach.TrashLog>();
@@ -347,6 +353,14 @@ namespace ReefRescue.Player
             PlaySfx(UiSounds.Click);
             if (GameSessionController.Instance && GameSessionController.Instance.SaveCurrent() && saveStatus != null)
                 saveStatus.text = "Saved to current dive file!";
+        }
+
+        void SkipTutorialFromPause()
+        {
+            SkipTutorialRequested?.Invoke();
+            CanSkipTutorial = false;
+            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+            Resume();
         }
 
         void ToggleAudio()

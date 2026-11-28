@@ -23,6 +23,11 @@ namespace ReefRescue.Story
         [SerializeField] private float pelangiPlanMinRating = 60f;
         [SerializeField] private int pelangiPlanCost = 150;
 
+        [Header("Tutorial Warm-up")]
+        [SerializeField] private float tutorialLookDegrees = 90f;
+        [SerializeField] private float tutorialWalkMeters = 4f;
+        [SerializeField] private float tutorialSprintSeconds = 1.5f;
+
         public float CorrectSortRating => correctSortRating;
         public float QuickDumpRatingPerItem => quickDumpRatingPerItem;
         public float ZoneHealedRating => zoneHealedRating;
@@ -33,5 +38,8 @@ namespace ReefRescue.Story
         public float IvanAirSeconds => ivanAirSeconds;
         public float PelangiPlanMinRating => pelangiPlanMinRating;
         public int PelangiPlanCost => pelangiPlanCost;
+        public float TutorialLookDegrees => tutorialLookDegrees;
+        public float TutorialWalkMeters => tutorialWalkMeters;
+        public float TutorialSprintSeconds => tutorialSprintSeconds;
     }
 }
