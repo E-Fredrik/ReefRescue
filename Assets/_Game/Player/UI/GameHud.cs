@@ -15,7 +15,6 @@ namespace ReefRescue.Player
         [SerializeField] TrashLog trashLog;
         [SerializeField] TrashLogPanel trashLogPanel;
         [SerializeField] float lowOxygenPulseSeconds = 0.7f;
-        [SerializeField] float lowHealthFraction = 0.3f;
         [SerializeField] float countUpSeconds = 0.5f;
         [SerializeField] long objectiveSwapMs = 220;
         [SerializeField] long chapterHoldMs = 3800;
@@ -301,21 +300,22 @@ namespace ReefRescue.Player
             var pulsePeriod = critical ? 0.36f : lowOxygenPulseSeconds;
             var beat = Mathf.Repeat(Time.unscaledTime, pulsePeriod) < pulsePeriod * 0.5f;
 
+            var lowHealth = health && health.IsLow;
+            var warn = low > 0f || lowHealth;
             if (lowOxygen != null)
             {
-                lowOxygen.EnableInClassList("show", low > 0f);
-                lowOxygen.EnableInClassList("pulse", low > 0f && beat);
+                lowOxygen.EnableInClassList("show", warn);
+                lowOxygen.EnableInClassList("pulse", warn && beat);
                 lowOxygen.EnableInClassList("drowning", critical);
                 lowOxygen.EnableInClassList("flash-dark", critical && beat);
             }
-            if (warningTitle != null)
-                warningTitle.text = critical ? "DROWNING!" : "Low oxygen";
-            if (warningSub != null)
-                warningSub.text = critical ? "SURFACE NOW — OUT OF AIR" : "Swim to the surface";
+            var (title, sub) = WarningText(critical, lowHealth);
+            if (warningTitle != null) warningTitle.text = title;
+            if (warningSub != null) warningSub.text = sub;
 
             if (oxygenFill != null) oxygenFill.EnableInClassList("pulse", low > 0f && beat);
             if (healthIcon != null && health)
-                healthIcon.EnableInClassList("beat", health.Normalized <= lowHealthFraction && beat);
+                healthIcon.EnableInClassList("beat", lowHealth && beat);
 
             if (drownOverlay != null)
             {
@@ -527,6 +527,13 @@ namespace ReefRescue.Player
 
         static void SetFill(VisualElement fill, float normalized) =>
             fill.style.width = Length.Percent(FillPercent(normalized));
+
+        public static (string title, string sub) WarningText(bool drowning, bool lowHealth)
+        {
+            if (drowning) return ("DROWNING!", "SURFACE NOW — OUT OF AIR");
+            if (lowHealth) return ("Low health", "Stay clear of stings and spikes");
+            return ("Low oxygen", "Swim to the surface");
+        }
 
         public static ZoneId ZoneAt(float z)
         {

@@ -290,6 +290,42 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void HealthIsLowOnlyBelowTheStatsThreshold()
+        {
+            stats.lowHealthFraction = 0.3f;
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            Assert.IsFalse(health.IsLow);
+            health.TakeDamage(69f);
+            Assert.IsFalse(health.IsLow);
+            health.TakeDamage(2f);
+            Assert.IsTrue(health.IsLow);
+            health.Heal(50f);
+            Assert.IsFalse(health.IsLow);
+            health.TakeDamage(100f);
+            Assert.IsFalse(health.IsLow);
+        }
+
+        [TestCase(false, false, "Low oxygen")]
+        [TestCase(false, true, "Low health")]
+        [TestCase(true, true, "DROWNING!")]
+        [TestCase(true, false, "DROWNING!")]
+        public void HudWarningPutsDrowningFirstThenLowHealth(bool drowning, bool lowHealth, string expectedTitle)
+        {
+            Assert.AreEqual(expectedTitle, GameHud.WarningText(drowning, lowHealth).title);
+        }
+
+        [Test]
+        public void ArmFlinchJoltsThenSettles()
+        {
+            Assert.AreEqual(0f, DiverArms.FlinchAmount(0f));
+            Assert.AreEqual(0f, DiverArms.FlinchAmount(1f));
+            Assert.AreEqual(1f, DiverArms.FlinchAmount(0.25f), 1e-4f);
+            Assert.Greater(DiverArms.FlinchAmount(0.25f), DiverArms.FlinchAmount(0.8f));
+            Assert.Greater(DiverArms.FlinchAmount(0.8f), 0f);
+        }
+
+        [Test]
         public void HudBagShowsCountOverCapacity()
         {
             Assert.AreEqual("7/10", GameHud.BagText(7, 10));
