@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Player;
@@ -791,6 +792,117 @@ namespace ReefRescue.Tests
                     $"EvaluateGrab({t:F2}) exceeded MaxArmForwardZ");
                 Assert.AreEqual(DiverArms.ClampArmOffset(armOff), armOff);
             }
+        }
+
+        sealed class ArmsRig : System.IDisposable
+        {
+            public readonly DiverArms Arms;
+            readonly GameObject root;
+            readonly Animator animator;
+            readonly Transform cam;
+            readonly Transform rightElbow;
+            readonly Transform rightHand;
+            readonly Transform leftHand;
+
+            public ArmsRig()
+            {
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Player.prefab");
+                root = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab);
+                Arms = root.GetComponentInChildren<DiverArms>(true);
+                var armsTf = root.transform.Find("CameraPivot/SK_DiverArms");
+                animator = armsTf.GetComponent<Animator>();
+                cam = root.GetComponentInChildren<Camera>(true).transform;
+                var bones = armsTf.GetComponentsInChildren<Transform>(true);
+                rightElbow = bones.First(b => b.name == "Forearm.R");
+                rightHand = bones.First(b => b.name == "Hand.R");
+                leftHand = bones.First(b => b.name == "Hand.L");
+                animator.Rebind();
+            }
+
+            public void Step(float dt)
+            {
+                animator.Update(dt);
+                Arms.Tick(dt);
+            }
+
+            public Vector3 RightElbow => cam.InverseTransformPoint(rightElbow.position);
+            public Vector3 RightHand => cam.InverseTransformPoint(rightHand.position);
+            public Vector3 LeftHand => cam.InverseTransformPoint(leftHand.position);
+            public float RightHandScale => rightHand.localScale.x;
+
+            public void Dispose() => Object.DestroyImmediate(root);
+        }
+
+        [Test]
+        public void DiverArmsSpammedGrabsStayAttachedAndNeverOutreachOneGrab()
+        {
+            const float dt = 1f / 60f;
+            var singlePeak = 0f;
+            using (var control = new ArmsRig())
+            using (var single = new ArmsRig())
+            {
+                for (var f = 0; f < 90; f++)
+                {
+                    if (f == 5) single.Arms.PlayGrab();
+                    control.Step(dt);
+                    single.Step(dt);
+                    singlePeak = Mathf.Max(singlePeak, (single.RightHand - control.RightHand).magnitude);
+                }
+            }
+
+            using var calm = new ArmsRig();
+            using var spam = new ArmsRig();
+            var maxHand = 0f;
+            var maxForward = 0f;
+            var maxElbow = 0f;
+            for (var f = 0; f < 180; f++)
+            {
+                if (f < 120 && f % 4 == 0) spam.Arms.PlayGrab();
+                calm.Step(dt);
+                spam.Step(dt);
+                maxHand = Mathf.Max(maxHand, (spam.RightHand - calm.RightHand).magnitude);
+                maxForward = Mathf.Max(maxForward, spam.RightHand.z - calm.RightHand.z);
+                maxElbow = Mathf.Max(maxElbow, (spam.RightElbow - calm.RightElbow).magnitude);
+            }
+            var settled = (spam.RightHand - calm.RightHand).magnitude;
+            Debug.Log($"ARMS-SPAM singlePeak={singlePeak:F4} spamMaxHand={maxHand:F4} spamMaxForward={maxForward:F4} elbowDrift={maxElbow:F4} settled={settled:F5}");
+
+            Assert.Less(maxElbow, 0.002f, "The arm must stay attached at the elbow while grabbing");
+            Assert.LessOrEqual(maxHand, singlePeak + 0.002f, "30 rapid grabs must never reach further than one grab");
+            Assert.Less(settled, 0.001f, "The hand must return to rest once the grabs stop");
+        }
+
+        [Test]
+        public void DiverArmsHoldTheirPoseExactlyWhilePausedAndResumeSmoothly()
+        {
+            const float dt = 1f / 60f;
+            using var rig = new ArmsRig();
+            var previous = Vector3.zero;
+            for (var f = 0; f < 40; f++)
+            {
+                if (f == 30) rig.Arms.PlayGrab();
+                previous = rig.RightHand;
+                rig.Step(dt);
+            }
+            var lastMove = (rig.RightHand - previous).magnitude;
+            var right = rig.RightHand;
+            var left = rig.LeftHand;
+            var scale = rig.RightHandScale;
+
+            var maxPauseMove = 0f;
+            for (var f = 0; f < 30; f++)
+            {
+                rig.Step(0f);
+                maxPauseMove = Mathf.Max(maxPauseMove, (rig.RightHand - right).magnitude, (rig.LeftHand - left).magnitude);
+            }
+            var pausedScale = rig.RightHandScale;
+            rig.Step(dt);
+            var resumeJump = (rig.RightHand - right).magnitude;
+            Debug.Log($"ARMS-PAUSE pauseMove={maxPauseMove:F5} scale={scale:F3}->{pausedScale:F3} resumeJump={resumeJump:F4} lastMove={lastMove:F4}");
+
+            Assert.Less(maxPauseMove, 0.0001f, "Hands must not move while paused");
+            Assert.AreEqual(scale, pausedScale, 0.0001f, "Hand size must not change while paused");
+            Assert.LessOrEqual(resumeJump, lastMove * 2f + 0.001f, "Resuming must continue the motion without a snap");
         }
     }
 }

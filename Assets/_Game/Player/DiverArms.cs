@@ -323,11 +323,12 @@ namespace ReefRescue.Player
             animator.speed = stroking && swim.IsSprinting ? 1.45f : 1f;
         }
 
-        void LateUpdate()
+        void LateUpdate() => Tick(Time.deltaTime);
+
+        public void Tick(float dt)
         {
             if (!animator || !swim) return;
             CacheRigTransforms();
-            var dt = Time.deltaTime;
             if (dt <= 0f) return;
 
             var moving = swim.MoveInput.sqrMagnitude > 0.01f;
