@@ -154,7 +154,7 @@ namespace ReefRescue.TrashBeach
 
         void SortInto(BinType bin)
         {
-            if (!IsOpen || kind != StationKind.Recycling || user.Bag.Count == 0) return;
+            if (!IsOpen || kind != StationKind.Recycling || user.Bag.Count == 0 || itemIcon.ClassListContains("drop")) return;
             var outcome = settings.Sort(user.Bag, bin);
             user.Wallet.Add(outcome.Pay);
             GameEvents.RaiseTrashSorted(bin, outcome.Correct);
