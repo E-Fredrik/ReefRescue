@@ -16,6 +16,9 @@ namespace ReefRescue.Player
         [SerializeField] Color damageColor = new Color(1f, 0.353f, 0.431f);
         [SerializeField] float lowOxygenVignette = 0.55f;
         [SerializeField] float damageVignette = 0.45f;
+        [SerializeField] float lowHealthFraction = 0.3f;
+        [SerializeField] float lowHealthVignette = 0.6f;
+        [SerializeField] float lowHealthPulseSpeed = 4f;
 
         Vignette vignette;
         float flash;
@@ -37,8 +40,10 @@ namespace ReefRescue.Player
         {
             var low = LowOxygenAmount(oxygen.Normalized, stats.lowOxygenFraction);
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime / stats.damageFlashSeconds);
-            vignette.intensity.value = Mathf.Max(low * lowOxygenVignette, flash * damageVignette);
-            vignette.color.value = Color.Lerp(Color.black, damageColor, flash);
+            var hurt = Mathf.Sqrt(LowOxygenAmount(health.Normalized, lowHealthFraction));
+            var hurtPulse = hurt * (0.75f + 0.25f * Mathf.Sin(Time.time * lowHealthPulseSpeed));
+            vignette.intensity.value = Mathf.Max(low * lowOxygenVignette, flash * damageVignette, hurtPulse * lowHealthVignette);
+            vignette.color.value = Color.Lerp(Color.black, damageColor, Mathf.Max(flash, hurt));
 
             if (low > 0f && !heartbeat.isPlaying) heartbeat.Play();
             if (low <= 0f && heartbeat.isPlaying) heartbeat.Stop();

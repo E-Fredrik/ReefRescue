@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f91c2835b16a445eaae8cbd5720c59a2, type: 3}
+  m_Name: SO_ChapterOne
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.ChapterOneScript
+  prologueEyebrow: Prologue
+  prologueTitle: The Last Trainee
+  chapterEyebrow: "Chapter 1 \xB7 Lagoon"
+  chapterTitle: First Dive
+  binsRadius: 6
+  beats:
+  - step: 0
+    objective: Dive into the lagoon past the dock
+    lines:
+    - {fileID: 11400000, guid: 22731812bb9ab4bbb9d4cd98177b39b3, type: 2}
+    - {fileID: 11400000, guid: f328c7db88f0841149ff0ea8dd12a5b4, type: 2}
+    - {fileID: 11400000, guid: 8b7fb5bc8126a47a7a82774fbfe25ab1, type: 2}
+  - step: 1
+    objective: Collect litter in the shallows
+    lines:
+    - {fileID: 11400000, guid: 18819a7c08973475d95ac3fc0b1fb99a, type: 2}
+    - {fileID: 11400000, guid: 67ef6d50158e243b2a583a8d45500059, type: 2}
+  - step: 2
+    objective: Bring your bag to the bins on the beach
+    lines:
+    - {fileID: 11400000, guid: 91369addc3d52442a80a2411a5d7e6e2, type: 2}
+  - step: 3
+    objective: Sort each item into the right bin
+    lines:
+    - {fileID: 11400000, guid: 60478cbcab05a44d7bbe916dd099811d, type: 2}
+    - {fileID: 11400000, guid: 4ea23ffb6dc1f494b919e49c5ab0b250, type: 2}
+  - step: 4
+    objective: Clean the lagoon and plant coral to heal it
+    lines:
+    - {fileID: 11400000, guid: 22741c854593c4cefb1403558cfc7537, type: 2}
+    - {fileID: 11400000, guid: c6c96a356631e49fda29ff9115946912, type: 2}
+  - step: 5
+    objective: The lagoon is healing. Head back to Ivan's tower
+    lines:
+    - {fileID: 11400000, guid: b6464d95744f14dd8b394d8c3af9e54c, type: 2}
+    - {fileID: 11400000, guid: 31e21f62df2cc441d830556701d1e0f2, type: 2}

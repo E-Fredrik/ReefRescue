@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ReefRescue.Story;
+using UnityEngine;
 
 namespace ReefRescue.Tests
 {
@@ -61,6 +62,53 @@ namespace ReefRescue.Tests
             typer.Tick(0.2f);
             typer.Tick(-1f);
             Assert.AreEqual("He", typer.VisibleText);
+        }
+
+        [Test]
+        public void NothingCountsBeforeThePrologue()
+        {
+            var progress = new ChapterOneProgress();
+            Assert.IsFalse(progress.Reach(ChapterOneStep.FirstDive));
+            Assert.IsFalse(progress.Has(ChapterOneStep.FirstDive));
+            Assert.IsTrue(progress.Reach(ChapterOneStep.Prologue));
+            Assert.IsTrue(progress.Reach(ChapterOneStep.FirstDive));
+        }
+
+        [Test]
+        public void EachLessonPlaysOnlyOnce()
+        {
+            var progress = new ChapterOneProgress();
+            progress.Reach(ChapterOneStep.Prologue);
+            Assert.IsTrue(progress.Reach(ChapterOneStep.BagFull));
+            Assert.IsFalse(progress.Reach(ChapterOneStep.BagFull));
+            Assert.IsFalse(progress.Reach(ChapterOneStep.Prologue));
+        }
+
+        [Test]
+        public void FurthestStepNeverMovesBack()
+        {
+            var progress = new ChapterOneProgress();
+            progress.Reach(ChapterOneStep.Prologue);
+            progress.Reach(ChapterOneStep.FirstSort);
+            progress.Reach(ChapterOneStep.AtBins);
+            Assert.AreEqual(ChapterOneStep.FirstSort, progress.Furthest);
+            progress.Reach(ChapterOneStep.LagoonHealed);
+            Assert.AreEqual(ChapterOneStep.LagoonHealed, progress.Furthest);
+        }
+
+        [TestCase(3, false, 4f, 6f, true)]
+        [TestCase(0, false, 4f, 6f, false)]
+        [TestCase(3, true, 4f, 6f, false)]
+        [TestCase(3, false, 9f, 6f, false)]
+        public void ReachingTheBinsNeedsTrashAndDryFeet(int bag, bool underwater, float distance, float radius, bool expected) =>
+            Assert.AreEqual(expected, ChapterOneProgress.IsAtBins(bag, underwater, distance, radius));
+
+        [Test]
+        public void ScriptFindsTheBeatForAStep()
+        {
+            var script = ScriptableObject.CreateInstance<ChapterOneScript>();
+            Assert.IsNull(script.Beat(ChapterOneStep.FirstDive));
+            Object.DestroyImmediate(script);
         }
     }
 }

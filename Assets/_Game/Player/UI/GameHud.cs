@@ -14,6 +14,7 @@ namespace ReefRescue.Player
         [SerializeField] float lowHealthFraction = 0.3f;
         [SerializeField] float countUpSeconds = 0.5f;
         [SerializeField] long objectiveSwapMs = 220;
+        [SerializeField] long chapterHoldMs = 3800;
 
         VisualElement vitals;
         VisualElement oxygenFill;
@@ -45,6 +46,10 @@ namespace ReefRescue.Player
         float countedRating;
         bool bagWasFull;
         string currentObjective = string.Empty;
+        VisualElement chapter;
+        Label chapterEyebrow;
+        Label chapterTitle;
+        IVisualElementScheduledItem chapterHide;
 
         void OnEnable()
         {
@@ -70,6 +75,9 @@ namespace ReefRescue.Player
             armorStatus = root.Q<Label>("armor-status");
             promptKey = root.Q<Label>("prompt-key");
             promptText = root.Q<Label>("prompt-text");
+            chapter = root.Q("chapter");
+            chapterEyebrow = root.Q<Label>("chapter-eyebrow");
+            chapterTitle = root.Q<Label>("chapter-title");
             SetFill(ratingFill, 0f);
             ShowObjective(currentObjective);
 
@@ -102,6 +110,16 @@ namespace ReefRescue.Player
                 armor.Changed -= ShowArmor;
                 armor.Blocked -= ShowArmorBlock;
             }
+        }
+
+        public void ShowChapter(string eyebrow, string title)
+        {
+            chapterEyebrow.text = eyebrow;
+            chapterTitle.text = title;
+            chapterHide?.Pause();
+            chapter.RemoveFromClassList("show");
+            chapter.schedule.Execute(() => chapter.AddToClassList("show")).StartingIn(16);
+            chapterHide = chapter.schedule.Execute(() => chapter.RemoveFromClassList("show")).StartingIn(chapterHoldMs);
         }
 
         void Update()
