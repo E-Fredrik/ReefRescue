@@ -110,6 +110,42 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void SprintingUnderwaterDrainsOxygenFaster()
+        {
+            stats.sprintOxygenDrainMultiplier = 2f;
+            var tank = NewTank();
+            tank.Tick(2f, true, true);
+            Assert.AreEqual(6f, tank.Current, 1e-4f);
+            tank.Tick(1f, true);
+            Assert.AreEqual(5f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void SprintingAtTheSurfaceStillRefillsOxygen()
+        {
+            stats.sprintOxygenDrainMultiplier = 2f;
+            var tank = NewTank();
+            tank.Tick(4f, true);
+            tank.Tick(0.5f, false, true);
+            Assert.AreEqual(8.5f, tank.Current, 1e-4f);
+        }
+
+        [Test]
+        public void DefaultStaminaLetsYouSprintOnLandForTenSeconds()
+        {
+            var defaults = ScriptableObject.CreateInstance<PlayerStats>();
+            var stamina = defaults.maxStamina;
+            var delay = 0f;
+            var exhausted = false;
+            Assert.IsTrue(SwimController.StepStamina(ref stamina, defaults.maxStamina, true, true, false, 9.9f, ref delay, ref exhausted,
+                defaults.landSprintDrain, defaults.swimSprintDrain, defaults.staminaRegen, defaults.staminaRegenDelay, defaults.exhaustedRecoverFraction));
+            Assert.IsFalse(SwimController.StepStamina(ref stamina, defaults.maxStamina, true, true, false, 0.2f, ref delay, ref exhausted,
+                defaults.landSprintDrain, defaults.swimSprintDrain, defaults.staminaRegen, defaults.staminaRegenDelay, defaults.exhaustedRecoverFraction));
+            Assert.IsTrue(exhausted);
+            Object.DestroyImmediate(defaults);
+        }
+
+        [Test]
         public void OxygenRefillsAtTheSurfaceUpToCapacity()
         {
             var tank = NewTank();

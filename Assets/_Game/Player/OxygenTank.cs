@@ -29,7 +29,7 @@ namespace ReefRescue.Player
         void Update()
         {
             if (CutsceneState.IsActive || (swim && swim.IsLocked)) return;
-            if (Tick(Time.deltaTime, swim.IsUnderwater))
+            if (Tick(Time.deltaTime, swim.IsUnderwater, swim.IsSprinting))
                 GameEvents.RaisePlayerBlackedOut(transform.position, BlackoutCause.Oxygen);
         }
 
@@ -40,11 +40,12 @@ namespace ReefRescue.Player
             Current = Capacity;
         }
 
-        public bool Tick(float deltaTime, bool underwater)
+        public bool Tick(float deltaTime, bool underwater, bool sprinting = false)
         {
             if (IsEmpty && underwater) return false;
             var before = Current;
-            var rate = underwater ? -stats.oxygenDrainPerSecond : stats.oxygenRefillPerSecond;
+            var drain = stats.oxygenDrainPerSecond * (sprinting ? stats.sprintOxygenDrainMultiplier : 1f);
+            var rate = underwater ? -drain : stats.oxygenRefillPerSecond;
             Current = Mathf.Clamp(Current + rate * deltaTime, 0f, Capacity);
             return before > 0f && Current <= 0f;
         }

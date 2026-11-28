@@ -464,6 +464,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 055c14d1e6756a890a9812bcbaedfea6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.SwimController
+  stats: {fileID: 11400000, guid: 2489170c1d2b23947ac622546e5f1747, type: 2}
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   cameraPivot: {fileID: 3461210159418033215}
   waterSurfaceY: 0
@@ -473,18 +474,10 @@ MonoBehaviour:
   lookSensitivity: 0.1
   gravity: -24
   maxPitch: 85
-  sprintMultiplier: 1.55
-  swimBoostMultiplier: 1.55
   jumpSpeed: 9
   fallGravityMultiplier: 1.25
   coyoteSeconds: 0.12
   jumpBufferSeconds: 0.12
-  maxStamina: 100
-  landSprintDrain: 10
-  swimSprintDrain: 8.5
-  staminaRegen: 22
-  staminaRegenDelay: 0.45
-  exhaustedRecoverFraction: 0.2
   standHeight: 1.8
   crouchHeight: 1
   crouchCameraY: 0.85
