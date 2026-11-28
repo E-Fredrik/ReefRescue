@@ -244,6 +244,125 @@ namespace ReefRescue.Tests
         public void PlantingNeedsTheSpotCloseAndInView(float x, float y, float z, bool expected) =>
             Assert.AreEqual(expected, CoralPlanter.CanReach(Vector3.zero, Vector3.forward, new Vector3(x, y, z), 3f, 35f));
 
+        [Test]
+        public void LagoonSlopeIsStitchedToBeachShoreWithSandUVsAndCaustics()
+        {
+            var slopeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_LagoonSlope.asset");
+            Assert.IsNotNull(slopeMesh);
+            Assert.AreEqual(2, slopeMesh.subMeshCount);
+            Assert.Greater(slopeMesh.vertexCount, 0);
+
+            var uvs = slopeMesh.uv;
+            Assert.AreEqual(slopeMesh.vertexCount, uvs.Length);
+            for (var i = 0; i < uvs.Length; i++)
+            {
+                var v = uvs[i].y;
+                var inSandBand = (v >= 0.205f && v <= 0.248f) || (v >= 0.252f && v <= 0.295f);
+                Assert.IsTrue(inSandBand, $"UV[{i}].y={v:F4} falls outside sand bands");
+            }
+
+            var verts = slopeMesh.vertices;
+            var tris = slopeMesh.GetTriangles(0);
+            Assert.Greater(tris.Length, 0);
+            for (var i = 0; i < tris.Length; i += 3)
+            {
+                var a = verts[tris[i]];
+                var b = verts[tris[i + 1]];
+                var c = verts[tris[i + 2]];
+                var normal = Vector3.Cross(b - a, c - a).normalized;
+                Assert.Greater(normal.y, 0.5f, $"Triangle {i / 3} normal {normal} does not point upward");
+            }
+
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                Transform slopeTf = null;
+                MeshFilter beachSandMf = null;
+                var trashItems = new System.Collections.Generic.List<ReefRescue.TrashBeach.TrashItem>();
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    if (!slopeTf)
+                    {
+                        var found = root.name == "GreyBox" ? root.transform.Find("Zone1_Lagoon/Slope") : null;
+                        if (found) slopeTf = found;
+                    }
+                    if (!beachSandMf && root.name == "BeachDockHut")
+                    {
+                        var found = root.transform.Find("P_Beach/SM_BeachSand");
+                        if (found) beachSandMf = found.GetComponent<MeshFilter>();
+                    }
+                    trashItems.AddRange(root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(true));
+                }
+
+                Assert.IsNotNull(slopeTf, "GreyBox/Zone1_Lagoon/Slope missing in Main.unity");
+                Assert.IsNotNull(beachSandMf, "BeachDockHut/P_Beach/SM_BeachSand missing in Main.unity");
+
+                var slopeMf = slopeTf.GetComponent<MeshFilter>();
+                var slopeMr = slopeTf.GetComponent<MeshRenderer>();
+                var slopeMc = slopeTf.GetComponent<MeshCollider>();
+                Assert.IsNotNull(slopeMf);
+                Assert.AreSame(slopeMesh, slopeMf.sharedMesh);
+                Assert.IsNotNull(slopeMr);
+                Assert.AreEqual(2, slopeMr.sharedMaterials.Length);
+                Assert.AreEqual("M_ReefSurface", slopeMr.sharedMaterials[0].name);
+                Assert.AreEqual("M_Caustics", slopeMr.sharedMaterials[1].name);
+                Assert.IsNull(slopeTf.GetComponent<BoxCollider>());
+                Assert.IsNotNull(slopeMc);
+                Assert.IsFalse(slopeMc.convex);
+                Assert.IsFalse(slopeMc.isTrigger);
+                Assert.AreSame(slopeMesh, slopeMc.sharedMesh);
+
+                var slopeWorldVerts = new Vector3[verts.Length];
+                var hasSkirt = false;
+                var hasSeabedTuck = false;
+                for (var i = 0; i < verts.Length; i++)
+                {
+                    var w = slopeTf.TransformPoint(verts[i]);
+                    slopeWorldVerts[i] = w;
+                    if (w.z < -0.5f) hasSkirt = true;
+                    if (w.z > 26f && w.y < -8.0f) hasSeabedTuck = true;
+                }
+                Assert.IsTrue(hasSkirt, "Slope should extend past Z < -0.5f under beach");
+                Assert.IsTrue(hasSeabedTuck, "Slope should tuck past Z > 26f below Y < -8.0f");
+
+                var beachVerts = beachSandMf.sharedMesh.vertices;
+                var maxZ = float.MinValue;
+                var beachWorldVerts = new Vector3[beachVerts.Length];
+                for (var i = 0; i < beachVerts.Length; i++)
+                {
+                    var w = beachSandMf.transform.TransformPoint(beachVerts[i]);
+                    beachWorldVerts[i] = w;
+                    if (w.z > maxZ) maxZ = w.z;
+                }
+
+                for (var i = 0; i < beachWorldVerts.Length; i++)
+                {
+                    var bw = beachWorldVerts[i];
+                    if (bw.z < maxZ - 0.05f) continue;
+                    var bestDist = float.MaxValue;
+                    for (var j = 0; j < slopeWorldVerts.Length; j++)
+                    {
+                        var d = Vector3.Distance(bw, slopeWorldVerts[j]);
+                        if (d < bestDist) bestDist = d;
+                    }
+                    Assert.LessOrEqual(bestDist, 0.005f, $"Shore vertex {bw} is not stitched to Slope (nearest={bestDist:F4})");
+                }
+
+                Physics.SyncTransforms();
+                foreach (var item in trashItems)
+                {
+                    var p = item.transform.position;
+                    if (p.z < 8f || p.z > 24.5f) continue;
+                    if (slopeMc.Raycast(new Ray(new Vector3(p.x, p.y + 5f, p.z), Vector3.down), out var hit, 20f))
+                        Assert.GreaterOrEqual(p.y, hit.point.y - 0.02f, $"Trash {item.name} buried below slope at {p}");
+                }
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
         static float AppliedHealth(Renderer renderer)
         {
             var block = new MaterialPropertyBlock();

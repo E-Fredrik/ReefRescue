@@ -221,8 +221,8 @@
 
 .log-toast {
     position: absolute;
-    left: 78px;
-    bottom: 82px;
+    left: 32px;
+    bottom: 84px;
     width: 525px;
     padding: 22px 30px 22px 30px;
     border-radius: 12px;

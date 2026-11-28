@@ -84,6 +84,9 @@ namespace ReefRescue.TrashBeach
             if (target) target.SetFocused(true);
         }
 
+        public static bool ShouldShowCollectedToast(bool isFirstDiscovery, bool toastShownThisFrame) =>
+            !isFirstDiscovery && !toastShownThisFrame;
+
         void TryCollect(TrashItem item)
         {
             if (!Bag.TryAdd(item.Type))
@@ -93,9 +96,17 @@ namespace ReefRescue.TrashBeach
                 return;
             }
             var type = item.Type;
+            var isFirstDiscovery = log && !log.IsFound(type);
             item.Collect();
             if (log) log.Record(type);
-            if (card && !card.ShownThisFrame) card.Show(settings.CollectedTitle(type.DisplayName), settings.CollectedDetail(type.Rarity.ToString()), settings.CardSeconds, type.Icon);
+            if (isFirstDiscovery)
+            {
+                if (card) card.Hide();
+            }
+            else if (card && ShouldShowCollectedToast(false, card.ShownThisFrame))
+            {
+                card.Show(settings.CollectedTitle(type.DisplayName), settings.CollectedDetail(type.Rarity.ToString()), settings.CardSeconds, type.Icon);
+            }
             SetTarget(null);
             if (arms) arms.PlayGrab();
             Play(pickupSound ? pickupSound : TrashSounds.Pickup(type.Bin));

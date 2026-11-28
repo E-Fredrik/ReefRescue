@@ -10,6 +10,8 @@ namespace ReefRescue.TrashBeach
     [RequireComponent(typeof(UIDocument))]
     public class TrashLogPanel : MonoBehaviour
     {
+        static readonly HashSet<TrashLogPanel> showingToasts = new HashSet<TrashLogPanel>();
+
         const int Columns = 5;
         const string Diamond = "◆ ";
 
@@ -53,6 +55,8 @@ namespace ReefRescue.TrashBeach
         bool toastShowing;
 
         public bool IsOpen { get; private set; }
+        public bool IsToastShowing => toastShowing;
+        public static bool AnyToastShowing => showingToasts.Count > 0;
 
         void Awake()
         {
@@ -108,6 +112,9 @@ namespace ReefRescue.TrashBeach
 
         void OnDisable()
         {
+            toastShowing = false;
+            showingToasts.Remove(this);
+            SpillToast.SetDiscoveryVisible(AnyToastShowing);
             if (log) log.Discovered -= QueueToast;
             toggleKey.Disable();
             if (IsOpen) Close();
@@ -115,6 +122,9 @@ namespace ReefRescue.TrashBeach
 
         void OnDestroy()
         {
+            toastShowing = false;
+            showingToasts.Remove(this);
+            SpillToast.SetDiscoveryVisible(AnyToastShowing);
             foreach (var key in new[] { toggleKey, closeKey, upKey, downKey, leftKey, rightKey }) key.Dispose();
         }
 
@@ -269,9 +279,14 @@ namespace ReefRescue.TrashBeach
             if (toasts.Count == 0)
             {
                 toastShowing = false;
+                showingToasts.Remove(this);
+                SpillToast.SetDiscoveryVisible(AnyToastShowing);
                 return;
             }
             toastShowing = true;
+            showingToasts.Add(this);
+            SpillToast.HideActive();
+            SpillToast.SetDiscoveryVisible(true);
             var (type, bonus) = toasts.Dequeue();
             var settings = log.Settings;
             toastName.text = type.DisplayName;
@@ -281,13 +296,13 @@ namespace ReefRescue.TrashBeach
             toastCoins.EnableInClassList("hidden", bonus <= 0);
             toastIcon.style.backgroundImage = Picture(type, true);
             toastShine.RemoveFromClassList("sweep");
-            toast.schedule.Execute(() => toast.AddToClassList("show")).StartingIn(16);
-            toast.schedule.Execute(() => toastShine.AddToClassList("sweep")).StartingIn(450);
+            toast.schedule.Execute(() => { if (this && isActiveAndEnabled) toast.AddToClassList("show"); }).StartingIn(16);
+            toast.schedule.Execute(() => { if (this && isActiveAndEnabled) toastShine.AddToClassList("sweep"); }).StartingIn(450);
             Play(TrashSounds.Discovery(type.Rarity));
-            if (bonus > 0) toast.schedule.Execute(() => Play(SortingSounds.Coin)).StartingIn(380);
+            if (bonus > 0) toast.schedule.Execute(() => { if (this && isActiveAndEnabled) Play(SortingSounds.Coin); }).StartingIn(380);
             var shownMs = (long)(settings.ToastSeconds * 1000f);
-            toast.schedule.Execute(() => toast.RemoveFromClassList("show")).StartingIn(shownMs);
-            toast.schedule.Execute(ShowNextToast).StartingIn(shownMs + 450);
+            toast.schedule.Execute(() => { if (this && isActiveAndEnabled) toast.RemoveFromClassList("show"); }).StartingIn(shownMs);
+            toast.schedule.Execute(() => { if (this && isActiveAndEnabled) ShowNextToast(); }).StartingIn(shownMs + 450);
         }
 
         static StyleBackground Picture(TrashType type, bool known)
