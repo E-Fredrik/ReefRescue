@@ -564,8 +564,33 @@ namespace ReefRescue.Editor
                 arr.arraySize = docs.Count;
                 for (var i = 0; i < docs.Count; i++)
                     arr.GetArrayElementAtIndex(i).objectReferenceValue = docs[i];
+                soMenus.FindProperty("trashLog").objectReferenceValue = trashLog;
+                soMenus.FindProperty("trashLogPanel").objectReferenceValue = trashLogPanel;
                 soMenus.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(menus);
+            }
+
+            if (hud)
+            {
+                var soHud = new SerializedObject(hud);
+                soHud.FindProperty("trashLog").objectReferenceValue = trashLog;
+                soHud.FindProperty("trashLogPanel").objectReferenceValue = trashLogPanel;
+                soHud.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(hud);
+            }
+
+            if (trashLogPanel && hud)
+            {
+                var hudDoc = hud.GetComponent<UIDocument>();
+                if (hudDoc)
+                {
+                    var soLogPanel = new SerializedObject(trashLogPanel);
+                    var hiddenProp = soLogPanel.FindProperty("hiddenWhileOpen");
+                    hiddenProp.arraySize = 1;
+                    hiddenProp.GetArrayElementAtIndex(0).objectReferenceValue = hudDoc;
+                    soLogPanel.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(trashLogPanel);
+                }
             }
 
             // 3. Wire ChapterOneStory.ivan

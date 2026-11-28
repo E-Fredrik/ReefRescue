@@ -14,6 +14,8 @@ namespace ReefRescue.Player
         [SerializeField] AudioSource sfx;
         [SerializeField] bool showMainMenuOnStart = true;
         [SerializeField] UIDocument[] hiddenWhileMenuOpen;
+        [SerializeField] ReefRescue.TrashBeach.TrashLog trashLog;
+        [SerializeField] ReefRescue.TrashBeach.TrashLogPanel trashLogPanel;
         [SerializeField] long closeAnimationMs = 450;
         [SerializeField] float hoverVolume = 0.35f;
         [SerializeField] float gameUiFadeSeconds = 0.3f;
@@ -35,6 +37,7 @@ namespace ReefRescue.Player
         Label continueSub;
         Label saveStatus;
         Label audioLabel;
+        Label pauseIndexSub;
         Button continueBtn;
         InputAction pause;
 
@@ -57,6 +60,7 @@ namespace ReefRescue.Player
             continueSub = root.Q<Label>("continue-sub");
             saveStatus = root.Q<Label>("save-status");
             audioLabel = root.Q<Label>("audio-label");
+            pauseIndexSub = root.Q<Label>("pause-index-sub");
 
             if (continueBtn != null) continueBtn.clicked += ContinueGame;
             var playBtn = root.Q<Button>("play");
@@ -69,6 +73,8 @@ namespace ReefRescue.Player
             if (closeDrawerBtn != null) closeDrawerBtn.clicked += CloseSaveDrawer;
             var resumeBtn = root.Q<Button>("resume");
             if (resumeBtn != null) resumeBtn.clicked += Resume;
+            var pauseIndexBtn = root.Q<Button>("pause-trash-index");
+            if (pauseIndexBtn != null) pauseIndexBtn.clicked += OpenTrashIndexFromPause;
             var saveGameBtn = root.Q<Button>("save-game");
             if (saveGameBtn != null) saveGameBtn.clicked += SaveFromPause;
             var toggleAudioBtn = root.Q<Button>("toggle-audio");
@@ -157,7 +163,17 @@ namespace ReefRescue.Player
                 if (openMenu == menu) FocusFirstVisibleButton(menu);
             }).StartingIn(16);
             SetGameUiVisible(false);
-            if (menu == pauseMenu && saveStatus != null) saveStatus.text = "Save current dive progress";
+            if (menu == pauseMenu)
+            {
+                if (saveStatus != null) saveStatus.text = "Save current dive progress";
+                if (pauseIndexSub != null)
+                {
+                    if (!trashLog) trashLog = FindAnyObjectByType<ReefRescue.TrashBeach.TrashLog>();
+                    pauseIndexSub.text = trashLog
+                        ? $"{trashLog.FoundCount}/{trashLog.TotalCount} unlocked · browse seen & locked trash"
+                        : "Browse seen & locked trash";
+                }
+            }
             PlaySfx(UiSounds.Open);
             if (!IsFrozen) Freeze();
         }
@@ -308,6 +324,22 @@ namespace ReefRescue.Player
         }
 
         void Resume() => Close(pauseMenu);
+
+        void OpenTrashIndexFromPause()
+        {
+            if (openMenu == pauseMenu)
+            {
+                openMenu = null;
+                IsTransitioning = false;
+                pauseMenu.focusController?.focusedElement?.Blur();
+                pauseMenu.RemoveFromClassList("open");
+                pauseMenu.AddToClassList("hidden");
+                Unfreeze();
+                SetGameUiVisible(true);
+            }
+            if (!trashLogPanel) trashLogPanel = FindAnyObjectByType<ReefRescue.TrashBeach.TrashLogPanel>();
+            trashLogPanel?.Open();
+        }
 
         void Close(VisualElement menu)
         {

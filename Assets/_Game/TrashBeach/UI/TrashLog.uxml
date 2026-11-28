@@ -19,22 +19,43 @@
         <ui:VisualElement name="log-screen" class="log-screen hidden">
             <ui:VisualElement class="log-shade" />
             <ui:VisualElement class="log-panel">
-                <ui:Label name="eyebrow" text="COLLECTION" class="eyebrow" />
+                <ui:Label name="eyebrow" text="TRASH INDEX BOOK" class="eyebrow" />
                 <ui:VisualElement class="station-head">
-                    <ui:Label name="title" text="Trash Log" class="display station-title" />
-                    <ui:Label name="found" text="0 / 0 found" class="display log-found" />
+                    <ui:Label name="title" text="Trash Index" class="display station-title" />
+                    <ui:Label name="found" text="0 / 15 unlocked" class="display log-found" />
                 </ui:VisualElement>
-                <ui:VisualElement class="station-rule" />
+                <ui:VisualElement class="log-toolbar">
+                    <ui:VisualElement class="log-filter-bar">
+                        <ui:Button name="filter-all" text="All" class="log-filter-btn active" />
+                        <ui:Button name="filter-unlocked" text="Unlocked" class="log-filter-btn" />
+                        <ui:Button name="filter-locked" text="Locked" class="log-filter-btn" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="log-progress-wrap">
+                        <ui:VisualElement class="log-progress-track">
+                            <ui:VisualElement name="found-progress-fill" class="log-progress-fill" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="station-rule log-head-rule" />
                 <ui:VisualElement class="log-body">
                     <ui:VisualElement name="grid" class="log-grid" />
                     <ui:VisualElement class="log-divider" />
                     <ui:VisualElement name="detail" class="log-detail">
+                        <ui:VisualElement class="log-detail-meta-head">
+                            <ui:Label name="detail-number" text="#01 / #15" class="display log-detail-num" />
+                            <ui:Label name="detail-status" text="LOCKED" class="display log-status-badge locked" />
+                        </ui:VisualElement>
                         <ui:VisualElement class="log-stage">
                             <ui:VisualElement name="ring" class="log-ring" picking-mode="Ignore" />
                             <ui:VisualElement name="detail-image" class="log-detail-image" picking-mode="Ignore" />
                         </ui:VisualElement>
-                        <ui:Label name="detail-name" text="Cup" class="display log-detail-name" />
+                        <ui:Label name="detail-name" text="???" class="display log-detail-name" />
                         <ui:Label name="detail-rarity" text="◆ Common" class="log-rarity log-detail-rarity" />
+                        <ui:VisualElement name="detail-stats" class="log-stats-row hidden">
+                            <ui:Label name="stat-bin" text="Bin: Plastic" class="log-stat-chip" />
+                            <ui:Label name="stat-value" text="5 coins" class="log-stat-chip" />
+                            <ui:Label name="stat-count" text="Collected: x1" class="log-stat-chip" />
+                        </ui:VisualElement>
                         <ui:Label name="detail-hint" text="" class="item-hint" />
                         <ui:VisualElement name="source" class="log-source">
                             <ui:VisualElement class="log-rule" />
@@ -44,11 +65,12 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="station-footer">
+                <ui:VisualElement class="station-footer log-footer">
                     <ui:Button name="close" class="close-button">
                         <ui:Label text="Tab" class="key" picking-mode="Ignore" />
                         <ui:Label text="Close" class="close-label" picking-mode="Ignore" />
                     </ui:Button>
+                    <ui:Label text="Arrow Keys or Click to browse · Tab / B to toggle · Esc to close" class="small log-footer-hint" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>

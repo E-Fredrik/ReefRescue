@@ -11,13 +11,34 @@ namespace ReefRescue.TrashBeach
     {
         const float SeatedEyeHeight = 0.78f;
         const float StandDebounceSeconds = 0.25f;
+        const float SitTransitionSeconds = 0.42f;
+        const float StandTransitionSeconds = 0.28f;
         const float LookSensitivity = 0.1f;
         const float MaxYawOffset = 100f;
         const float MinPitch = -55f;
         const float MaxPitch = 65f;
 
         static readonly List<LifeguardChair> active = new List<LifeguardChair>();
+        static readonly Vector3[] StoolLocalPositions =
+        {
+            new Vector3(-1.333f, 0.805f, 2.244f),
+            new Vector3(0.0f, 0.805f, 2.244f),
+            new Vector3(1.333f, 0.805f, 2.244f),
+        };
         static bool sceneHooked;
+
+        enum SeatAnimState { None, SittingDown, Seated, StandingUp }
+
+        [Header("Optional Custom Seat (Stools / Benches)")]
+        [SerializeField] bool useCustomSeat;
+        [SerializeField] Vector3 customSeatLocal;
+        [SerializeField] Vector3 customStandLocal = new Vector3(0f, -0.78f, 0.78f);
+        [SerializeField] Vector3 customForwardLocal = Vector3.back;
+        [SerializeField] string customSitPrompt = "[E] Sit on stool";
+        [SerializeField] float customEyeHeight = 0.76f;
+        [SerializeField] float customReach = 2.35f;
+        [SerializeField] float customMaxYawOffset = 125f;
+        [SerializeField] bool isCounterStool;
 
         Vector3 seatLocal;
         Vector3 standLocal;
@@ -27,11 +48,19 @@ namespace ReefRescue.TrashBeach
         bool rampCreated;
 
         SwimController occupant;
+        DiverArms occupantArms;
         Transform occupantEye;
         CharacterController occupantBody;
         InputAction lookAction;
         InputAction standAction;
         InputAction moveAction;
+        SeatAnimState animState;
+        float animElapsed;
+        Vector3 animStartPos;
+        Vector3 animEndPos;
+        float animStartYaw;
+        float animStartPitch;
+        float animTargetPitch;
         float seatedAt;
         float baseYaw;
         float yawOffset;
@@ -49,11 +78,14 @@ namespace ReefRescue.TrashBeach
             }
         }
 
-        public string SitPrompt => "[E] Sit on lifeguard chair";
+        public string SitPrompt => useCustomSeat && !string.IsNullOrEmpty(customSitPrompt) ? customSitPrompt : "[E] Sit on lifeguard chair";
         public string StandPrompt => "[E] or [Space] Stand up";
-        public float Reach => 2.6f;
+        public float Reach => useCustomSeat ? customReach : 2.6f;
         public float AimDegrees => 50f;
         public bool IsOccupied { get; private set; }
+        public bool IsCounterStool => useCustomSeat && isCounterStool;
+        float EffectiveEyeHeight => useCustomSeat ? customEyeHeight : SeatedEyeHeight;
+        float EffectiveMaxYaw => useCustomSeat ? customMaxYawOffset : MaxYawOffset;
 
         public Vector3 SeatWorldPosition
         {
@@ -90,10 +122,37 @@ namespace ReefRescue.TrashBeach
         {
             if (!sceneHooked)
             {
-                SceneManager.sceneLoaded += (_, _) => AttachToTowers();
+                SceneManager.sceneLoaded += (_, _) =>
+                {
+                    AttachToTowers();
+                    AttachToSarisShackStools();
+                };
                 sceneHooked = true;
             }
             AttachToTowers();
+            AttachToSarisShackStools();
+        }
+
+        public void ConfigureCustomSeat(
+            Vector3 seatLocalPos,
+            Vector3 standLocalPos,
+            Vector3 forwardLocalDir,
+            string sitPrompt,
+            float eyeHeight,
+            float reach,
+            float maxYawOffset,
+            bool counterStool)
+        {
+            useCustomSeat = true;
+            customSeatLocal = seatLocalPos;
+            customStandLocal = standLocalPos;
+            customForwardLocal = forwardLocalDir;
+            customSitPrompt = sitPrompt;
+            customEyeHeight = eyeHeight;
+            customReach = reach;
+            customMaxYawOffset = maxYawOffset;
+            isCounterStool = counterStool;
+            layoutResolved = false;
         }
 
         public static void AttachToTowers()
@@ -107,6 +166,37 @@ namespace ReefRescue.TrashBeach
                 if (!isTower) continue;
                 if (tr.GetComponentInParent<LifeguardChair>()) continue;
                 tr.gameObject.AddComponent<LifeguardChair>();
+            }
+        }
+
+        public static void AttachToSarisShackStools()
+        {
+            foreach (var tr in FindObjectsByType<Transform>())
+            {
+                if (!tr) continue;
+                var isShack = tr.gameObject.name == "P_SarisShack" || tr.gameObject.name.StartsWith("SM_SarisShack");
+                if (!isShack) continue;
+                if (tr.name.StartsWith("SM_SarisShack") && tr.parent && tr.parent.name.Contains("P_SarisShack"))
+                    continue;
+                if (tr.GetComponentInChildren<LifeguardChair>(true)) continue;
+
+                string[] names = { "StoolSeat_Left", "StoolSeat_Center", "StoolSeat_Right" };
+                for (var i = 0; i < StoolLocalPositions.Length; i++)
+                {
+                    var seatGo = new GameObject(names[i]);
+                    seatGo.transform.SetParent(tr, false);
+                    seatGo.transform.localPosition = StoolLocalPositions[i];
+                    var chair = seatGo.AddComponent<LifeguardChair>();
+                    chair.ConfigureCustomSeat(
+                        Vector3.zero,
+                        new Vector3(0f, -0.78f, 0.78f),
+                        Vector3.back,
+                        "[E] Sit on stool",
+                        0.76f,
+                        2.35f,
+                        125f,
+                        counterStool: true);
+                }
             }
         }
 
@@ -152,6 +242,22 @@ namespace ReefRescue.TrashBeach
             moveAction?.Dispose();
         }
 
+        public static Vector3 EvaluateSitTransition(float progress01, Vector3 startPos, Vector3 endPos, out float settleDip)
+        {
+            var u = Mathf.Clamp01(progress01);
+            var s = u * u * (3f - 2f * u);
+            settleDip = Mathf.Sin(u * Mathf.PI) * (u > 0.45f ? -0.055f : 0.025f);
+            var pos = Vector3.Lerp(startPos, endPos, s);
+            pos.y += settleDip;
+            return pos;
+        }
+
+        static float NormalizeSignedAngle(float deg)
+        {
+            deg = Mathf.Repeat(deg + 180f, 360f) - 180f;
+            return deg;
+        }
+
         void Update()
         {
             if (!IsOccupied) return;
@@ -162,19 +268,66 @@ namespace ReefRescue.TrashBeach
             }
             if (Time.timeScale == 0f) return;
 
+            var dt = Time.deltaTime;
+            if (animState == SeatAnimState.SittingDown)
+            {
+                animElapsed += dt;
+                var t = Mathf.Clamp01(animElapsed / SitTransitionSeconds);
+                var s = t * t * (3f - 2f * t);
+                occupant.transform.position = EvaluateSitTransition(t, animStartPos, animEndPos, out var dip);
+                var curYaw = Mathf.LerpAngle(animStartYaw, baseYaw, s);
+                var curPitch = Mathf.Lerp(animStartPitch, animTargetPitch, s) + dip * 22f;
+                occupant.transform.rotation = Quaternion.Euler(0f, curYaw, 0f);
+                occupantEye.localRotation = Quaternion.Euler(curPitch, 0f, 0f);
+                if (t >= 1f)
+                {
+                    animState = SeatAnimState.Seated;
+                    yawOffset = 0f;
+                    pitch = animTargetPitch;
+                    occupant.transform.position = animEndPos;
+                    occupant.transform.rotation = Quaternion.Euler(0f, baseYaw, 0f);
+                    occupantEye.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                }
+                return;
+            }
+
+            if (animState == SeatAnimState.StandingUp)
+            {
+                animElapsed += dt;
+                var t = Mathf.Clamp01(animElapsed / StandTransitionSeconds);
+                var s = t * t * (3f - 2f * t);
+                var exitPos = Vector3.Lerp(animStartPos, StandWorldPosition, s);
+                exitPos.y += Mathf.Sin(t * Mathf.PI) * 0.06f;
+                occupant.transform.position = exitPos;
+                occupantEye.localRotation = Quaternion.Euler(Mathf.Lerp(animStartPitch, 0f, s), 0f, 0f);
+                if (t >= 1f)
+                    FinishStandUpImmediate();
+                return;
+            }
+
             if (lookAction != null)
             {
                 var delta = lookAction.ReadValue<Vector2>() * LookSensitivity;
-                yawOffset = Mathf.Clamp(yawOffset + delta.x, -MaxYawOffset, MaxYawOffset);
+                yawOffset = Mathf.Clamp(yawOffset + delta.x, -EffectiveMaxYaw, EffectiveMaxYaw);
                 pitch = Mathf.Clamp(pitch - delta.y, MinPitch, MaxPitch);
                 occupant.transform.rotation = Quaternion.Euler(0f, baseYaw + yawOffset, 0f);
                 occupantEye.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
 
+            if (Application.isPlaying)
+            {
+                var breathY = Mathf.Sin(Time.time * 1.65f) * 0.008f;
+                occupant.transform.position = animEndPos + Vector3.up * breathY;
+            }
+
             if (Time.unscaledTime - seatedAt < StandDebounceSeconds) return;
             var pressedStand = standAction != null && standAction.WasPressedThisFrame();
             var movedStick = moveAction != null && moveAction.ReadValue<Vector2>().sqrMagnitude > 0.25f;
-            if (pressedStand || movedStick) StandUp();
+            if (pressedStand || movedStick)
+            {
+                if (Application.isPlaying) BeginStandUp();
+                else StandUp();
+            }
         }
 
         public bool TrySit(SwimController swim, Transform eye)
@@ -184,6 +337,7 @@ namespace ReefRescue.TrashBeach
 
             IsOccupied = true;
             occupant = swim;
+            occupantArms = swim.GetComponent<DiverArms>();
             occupantEye = eye;
             occupantBody = swim.GetComponent<CharacterController>();
             seatedAt = Time.unscaledTime;
@@ -194,14 +348,21 @@ namespace ReefRescue.TrashBeach
             baseYaw = SeatWorldRotation.eulerAngles.y;
             yawOffset = 0f;
             pitch = 0f;
-            swim.transform.rotation = Quaternion.Euler(0f, baseYaw, 0f);
-            eye.localRotation = Quaternion.identity;
-
             var eyeOffset = eye.position - swim.transform.position;
-            swim.transform.position = (SeatWorldPosition + Vector3.up * SeatedEyeHeight) - eyeOffset;
+            var seatedRootPos = (SeatWorldPosition + Vector3.up * EffectiveEyeHeight) - eyeOffset;
+            animEndPos = seatedRootPos;
 
             if (Application.isPlaying)
             {
+                animState = SeatAnimState.SittingDown;
+                animElapsed = 0f;
+                animStartPos = swim.transform.position;
+                animStartYaw = swim.transform.eulerAngles.y;
+                animStartPitch = NormalizeSignedAngle(eye.localEulerAngles.x);
+                animTargetPitch = IsCounterStool ? 4f : 2f;
+
+                occupantArms?.SetSeated(true, IsCounterStool);
+
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
                 EnsureActions();
@@ -212,21 +373,49 @@ namespace ReefRescue.TrashBeach
                 var src = swim.GetComponent<AudioSource>();
                 if (src) src.PlayOneShot(UiSounds.Click);
             }
+            else
+            {
+                animState = SeatAnimState.Seated;
+                swim.transform.rotation = Quaternion.Euler(0f, baseYaw, 0f);
+                eye.localRotation = Quaternion.identity;
+                swim.transform.position = seatedRootPos;
+                occupantArms?.SetSeated(true, IsCounterStool);
+            }
 
             GameEvents.RaisePromptChanged(StandPrompt);
             return true;
         }
 
-        public void StandUp()
+        void BeginStandUp()
+        {
+            if (!IsOccupied || animState == SeatAnimState.StandingUp) return;
+            animState = SeatAnimState.StandingUp;
+            animElapsed = 0f;
+            animStartPos = occupant ? occupant.transform.position : animEndPos;
+            animStartPitch = pitch;
+            lookAction?.Disable();
+            standAction?.Disable();
+            moveAction?.Disable();
+            occupantArms?.SetSeated(false, false);
+
+            var src = occupant ? occupant.GetComponent<AudioSource>() : null;
+            if (src) src.PlayOneShot(UiSounds.Click);
+        }
+
+        public void StandUp() => FinishStandUpImmediate();
+
+        void FinishStandUpImmediate()
         {
             if (!IsOccupied) return;
             var exitYaw = baseYaw + yawOffset;
             IsOccupied = false;
+            animState = SeatAnimState.None;
 
             lookAction?.Disable();
             standAction?.Disable();
             moveAction?.Disable();
 
+            if (occupantArms) occupantArms.SetSeated(false, false);
             if (occupant)
             {
                 occupant.Teleport(StandWorldPosition, Quaternion.Euler(0f, exitYaw, 0f));
@@ -234,6 +423,7 @@ namespace ReefRescue.TrashBeach
             }
 
             occupant = null;
+            occupantArms = null;
             occupantEye = null;
             occupantBody = null;
             GameEvents.RaisePromptChanged(string.Empty);
@@ -244,6 +434,14 @@ namespace ReefRescue.TrashBeach
         void EnsureLayout()
         {
             if (layoutResolved) return;
+            if (useCustomSeat)
+            {
+                seatLocal = customSeatLocal;
+                standLocal = customStandLocal;
+                forwardLocal = customForwardLocal.sqrMagnitude > 1e-4f ? customForwardLocal.normalized : Vector3.forward;
+                layoutResolved = true;
+                return;
+            }
             var mf = GetComponentInChildren<MeshFilter>(true);
             var bounds = mf && mf.sharedMesh
                 ? mf.sharedMesh.bounds
@@ -254,6 +452,7 @@ namespace ReefRescue.TrashBeach
 
         void EnsureStairRamp()
         {
+            if (useCustomSeat) { rampCreated = true; return; }
             if (rampCreated || transform.Find("TowerStairRamp")) { rampCreated = true; return; }
             var bottom = new Vector3(stairsSign * 5.20f, 0.0f, -0.20f);
             var top = new Vector3(stairsSign * 1.75f, 2.58f, -0.20f);

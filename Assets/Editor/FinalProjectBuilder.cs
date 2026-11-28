@@ -86,6 +86,7 @@ namespace ReefRescue.Editor
             var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             try
             {
+                FixWorldBarrierAndScrapBarge();
                 BuildDockFoundationToSand();
                 BuildTerrainBridges();
                 ConfigureLifeguardTowerCrouchColliders();
@@ -637,10 +638,187 @@ namespace ReefRescue.Editor
             }
 
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_SarisShack.fbx", SarisShackPrefabPath, "P_SarisShack", addMeshCollider: true);
+            UpgradeSarisShackPrefab();
+            UpgradeShopHutPrefab();
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SK_PalmTree.fbx", PalmTreePrefabPath, "P_PalmTree", addMeshCollider: false, addCapsuleTrunk: true, addSway: true);
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_DrainTrashTrap.fbx", DrainTrapPrefabPath, "P_DrainTrashTrap", addMeshCollider: true);
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_CupDepositStand.fbx", CupStandPrefabPath, "P_CupDepositStand", addMeshCollider: true);
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_NetDropOffBin.fbx", NetBinPrefabPath, "P_NetDropOffBin", addMeshCollider: true);
+        }
+
+        static Material EnsureLitColorMaterial(string path, string matName, Color color, float smoothness, float metallic = 0f)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat)
+            {
+                mat = new Material(shader) { name = matName };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<Material>(path);
+        }
+
+        static GameObject AddSolidBoxColliderChild(Transform parent, string boxName, Vector3 center, Vector3 size, Vector3? euler = null)
+        {
+            var go = new GameObject(boxName);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = center;
+            go.transform.localRotation = euler.HasValue ? Quaternion.Euler(euler.Value) : Quaternion.identity;
+            var bc = go.AddComponent<BoxCollider>();
+            bc.isTrigger = false;
+            bc.size = size;
+            return go;
+        }
+
+        static void UpgradeShopHutPrefab()
+        {
+            const string shopPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_ShopHut.prefab";
+            var root = PrefabUtility.LoadPrefabContents(shopPrefabPath);
+            try
+            {
+                var old = root.transform.Find("ShopColliders");
+                if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+
+                var colRoot = new GameObject("ShopColliders");
+                colRoot.transform.SetParent(root.transform, false);
+                // Block front counter opening, side windows & interior so player cannot jump into Dive Shop
+                AddSolidBoxColliderChild(colRoot.transform, "InteriorBlock", new Vector3(0f, 1.44f, -0.04f), new Vector3(5.56f, 2.88f, 4.30f));
+                AddSolidBoxColliderChild(colRoot.transform, "FrontCounterLip", new Vector3(0f, 0.76f, 2.04f), new Vector3(5.40f, 1.52f, 0.56f));
+                // Solid gable roof colliders so player can stand/jump cleanly on top without falling through
+                AddSolidBoxColliderChild(colRoot.transform, "RoofEavesBase", new Vector3(0f, 2.60f, 0f), new Vector3(6.24f, 0.24f, 5.26f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeFront", new Vector3(0f, 2.96f, 1.28f), new Vector3(6.24f, 0.26f, 2.90f), new Vector3(19.7f, 0f, 0f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeBack", new Vector3(0f, 2.96f, -1.28f), new Vector3(6.24f, 0.26f, 2.90f), new Vector3(-19.7f, 0f, 0f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofPeak", new Vector3(0f, 3.35f, 0f), new Vector3(6.24f, 0.26f, 0.65f));
+
+                PrefabUtility.SaveAsPrefabAsset(root, shopPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        static void UpgradeSarisShackPrefab()
+        {
+            var boardMat = EnsureLitColorMaterial(
+                "Assets/_Game/TrashBeach/Materials/M_SariBannerBoard.mat",
+                "M_SariBannerBoard",
+                new Color(0.06f, 0.30f, 0.39f, 1f),
+                0.18f);
+            var trimMat = EnsureLitColorMaterial(
+                "Assets/_Game/TrashBeach/Materials/M_SariBannerTrim.mat",
+                "M_SariBannerTrim",
+                new Color(0.62f, 0.39f, 0.20f, 1f),
+                0.15f);
+            var titleFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Game/Core/Fonts/Fredoka-SemiBold SDF.asset");
+            var subFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Game/Core/Fonts/Nunito-Bold SDF.asset");
+
+            var root = PrefabUtility.LoadPrefabContents(SarisShackPrefabPath);
+            try
+            {
+                foreach (var oldName in new[] { "ShackColliders", "BannerReplacement", "StoolSeat_Left", "StoolSeat_Center", "StoolSeat_Right" })
+                {
+                    var old = root.transform.Find(oldName);
+                    if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+                }
+
+                // 1. Solid interior blocker & roof geometry (stays clear of stools at Z >= 1.97)
+                var colRoot = new GameObject("ShackColliders");
+                colRoot.transform.SetParent(root.transform, false);
+                AddSolidBoxColliderChild(colRoot.transform, "InteriorBlock", new Vector3(0f, 1.40f, 0.02f), new Vector3(4.16f, 2.80f, 3.16f));
+                AddSolidBoxColliderChild(colRoot.transform, "FrontCounterLip", new Vector3(0f, 0.76f, 1.46f), new Vector3(4.04f, 1.52f, 0.52f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofEavesBase", new Vector3(0f, 2.66f, 0f), new Vector3(4.76f, 0.24f, 3.80f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeFront", new Vector3(0f, 2.97f, 0.90f), new Vector3(4.76f, 0.26f, 2.15f), new Vector3(21f, 0f, 0f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeBack", new Vector3(0f, 2.97f, -0.90f), new Vector3(4.76f, 0.26f, 2.15f), new Vector3(-21f, 0f, 0f));
+                AddSolidBoxColliderChild(colRoot.transform, "RoofPeak", new Vector3(0f, 3.28f, 0f), new Vector3(4.76f, 0.26f, 0.55f));
+
+                // 2. Clean BannerReplacement board covering broken overlapping FBX signboard text at Z = 1.844..1.870
+                var banner = new GameObject("BannerReplacement");
+                banner.transform.SetParent(root.transform, false);
+
+                void AddBannerPiece(string pieceName, Vector3 pos, Vector3 scale, Material mat)
+                {
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = pieceName;
+                    go.transform.SetParent(banner.transform, false);
+                    go.transform.localPosition = pos;
+                    go.transform.localScale = scale;
+                    UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+                    var mr = go.GetComponent<MeshRenderer>();
+                    if (mr && mat) mr.sharedMaterial = mat;
+                }
+
+                AddBannerPiece("BannerBoard", new Vector3(0f, 2.34f, 1.878f), new Vector3(2.82f, 0.54f, 0.056f), boardMat);
+                AddBannerPiece("TrimTop", new Vector3(0f, 2.615f, 1.884f), new Vector3(2.90f, 0.05f, 0.068f), trimMat);
+                AddBannerPiece("TrimBottom", new Vector3(0f, 2.065f, 1.884f), new Vector3(2.90f, 0.05f, 0.068f), trimMat);
+                AddBannerPiece("TrimLeft", new Vector3(-1.425f, 2.34f, 1.884f), new Vector3(0.05f, 0.58f, 0.068f), trimMat);
+                AddBannerPiece("TrimRight", new Vector3(1.425f, 2.34f, 1.884f), new Vector3(0.05f, 0.58f, 0.068f), trimMat);
+
+                void AddBannerText(string objName, string txt, Vector3 localPos, Vector2 sizeDelta, float fontSize, Color color, TMPro.TMP_FontAsset font, float charSpace)
+                {
+                    var go = new GameObject(objName);
+                    go.transform.SetParent(banner.transform, false);
+                    var tmp = go.AddComponent<TMPro.TextMeshPro>();
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.localPosition = localPos;
+                    rt.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    rt.sizeDelta = sizeDelta;
+                    tmp.text = txt;
+                    tmp.font = font;
+                    tmp.fontSize = fontSize;
+                    tmp.color = color;
+                    tmp.alignment = TMPro.TextAlignmentOptions.Center;
+                    tmp.characterSpacing = charSpace;
+                    tmp.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                    var mr = go.GetComponent<MeshRenderer>();
+                    if (mr)
+                    {
+                        mr.shadowCastingMode = ShadowCastingMode.Off;
+                        mr.receiveShadows = false;
+                    }
+                }
+
+                AddBannerText("BannerTitle", "SARI'S SHACK", new Vector3(0f, 2.405f, 1.918f), new Vector2(2.68f, 0.30f), 2.45f,
+                    new Color(1f, 0.94f, 0.75f, 1f), titleFont, 4f);
+                AddBannerText("BannerSubtitle", "COLD DRINKS & BEACH SNACKS", new Vector3(0f, 2.205f, 1.918f), new Vector2(2.68f, 0.18f), 1.05f,
+                    new Color(0.75f, 0.96f, 0.94f, 1f), subFont ? subFont : titleFont, 6f);
+
+                // 3. Three sittable counter stools out in front (X = -1.333, 0, +1.333; Y = 0.805; Z = 2.244)
+                string[] stoolNames = { "StoolSeat_Left", "StoolSeat_Center", "StoolSeat_Right" };
+                float[] stoolXs = { -1.333f, 0f, 1.333f };
+                for (var i = 0; i < stoolNames.Length; i++)
+                {
+                    var seatGo = new GameObject(stoolNames[i]);
+                    seatGo.transform.SetParent(root.transform, false);
+                    seatGo.transform.localPosition = new Vector3(stoolXs[i], 0.805f, 2.244f);
+                    var chair = seatGo.AddComponent<LifeguardChair>();
+                    chair.ConfigureCustomSeat(
+                        Vector3.zero,
+                        new Vector3(0f, -0.78f, 0.78f),
+                        Vector3.back,
+                        "[E] Sit on stool",
+                        0.76f,
+                        2.35f,
+                        125f,
+                        counterStool: true);
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, SarisShackPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
         }
 
         static void BuildTouristPrefabs()
@@ -904,7 +1082,7 @@ namespace ReefRescue.Editor
             var norms = new Vector3[nx * nz];
             var uvs = new Vector2[nx * nz];
 
-            var sandUvY = 0.25f;
+            var sandUvY = 0.225f;
             if (useSandPaletteUv)
             {
                 var seabed = GameObject.Find("P_Seabed_Lagoon");
@@ -913,8 +1091,18 @@ namespace ReefRescue.Editor
                 {
                     var sUvs = mfSeabed.sharedMesh.uv;
                     double sumV = 0;
-                    for (var i = 0; i < sUvs.Length; i++) sumV += sUvs[i].y;
-                    sandUvY = Mathf.Clamp((float)(sumV / sUvs.Length), 0.208f, 0.292f);
+                    var count = 0;
+                    for (var i = 0; i < sUvs.Length; i++)
+                    {
+                        var v = sUvs[i].y;
+                        if (v >= 0.202f && v < 0.248f)
+                        {
+                            sumV += v;
+                            count++;
+                        }
+                    }
+                    if (count > 0)
+                        sandUvY = Mathf.Clamp((float)(sumV / count), 0.214f, 0.238f);
                 }
             }
 
@@ -1024,60 +1212,306 @@ namespace ReefRescue.Editor
             return null;
         }
 
+        static float SeabedYAt(float x, float z, float fallbackY = -7.85f)
+        {
+            Physics.SyncTransforms();
+            var hits = Physics.RaycastAll(new Vector3(x, 12f, z), Vector3.down, 45f, ~0, QueryTriggerInteraction.Ignore);
+            var bestY = float.MinValue;
+            var found = false;
+            foreach (var h in hits)
+            {
+                var n = h.collider.name.ToLowerInvariant();
+                var rootName = h.collider.transform.root ? h.collider.transform.root.name.ToLowerInvariant() : n;
+                var isTerrain = rootName.Contains("seabed") || rootName.Contains("beach") || n.Contains("seabed") ||
+                                n.Contains("slope") || n.Contains("lagoonfloor");
+                if (!isTerrain) continue;
+                if (!found || h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    found = true;
+                }
+            }
+            return found ? bestY : fallbackY;
+        }
+
+        static void FixWorldBarrierAndScrapBarge()
+        {
+            // 1. Ensure Player has ONLY ONE WorldBoundary component with full 3-zone bounds
+            var player = FindSceneObjectIncludingInactive("Player");
+            if (player)
+            {
+                var boundaries = player.GetComponents<WorldBoundary>();
+                WorldBoundary keep = null;
+                foreach (var b in boundaries)
+                {
+                    if (!b) continue;
+                    if (!keep && !PrefabUtility.IsAddedComponentOverride(b))
+                        keep = b;
+                }
+                if (!keep && boundaries.Length > 0) keep = boundaries[0];
+                if (!keep) keep = player.AddComponent<WorldBoundary>();
+                foreach (var b in boundaries)
+                {
+                    if (b && b != keep)
+                        UnityEngine.Object.DestroyImmediate(b);
+                }
+                var soWb = new SerializedObject(keep);
+                soWb.FindProperty("boundsCenter").vector3Value = new Vector3(0f, -8f, 114f);
+                soWb.FindProperty("boundsSize").vector3Value = new Vector3(92f, 80f, 308f);
+                soWb.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(player);
+            }
+
+            // 2. Disable old Zone 1 invisible GreyBox boundary walls blocking Zone 2 entrance (WallBack @ Z=85.5!)
+            foreach (var wallPath in new[] { "GreyBox/Zone1_Lagoon/WallBack", "GreyBox/Zone1_Lagoon/WallLeft", "GreyBox/Zone1_Lagoon/WallRight" })
+            {
+                var wallGo = GameObject.Find(wallPath);
+                if (!wallGo) continue;
+                foreach (var col in wallGo.GetComponents<Collider>())
+                    col.enabled = false;
+                wallGo.SetActive(false);
+                EditorUtility.SetDirty(wallGo);
+            }
+
+            // 3. Trim old GreyBox LagoonFloor north edge so it ends cleanly at Z = 81.5 behind Zone1To2Slope
+            var floor = GameObject.Find("GreyBox/Zone1_Lagoon/LagoonFloor");
+            if (floor)
+            {
+                var maxZ = floor.transform.position.z + floor.transform.localScale.z * 0.5f;
+                if (maxZ > 81.5f)
+                {
+                    var minZ = floor.transform.position.z - floor.transform.localScale.z * 0.5f;
+                    var newSizeZ = Mathf.Max(10f, 81.5f - minZ);
+                    floor.transform.position = new Vector3(floor.transform.position.x, floor.transform.position.y, minZ + newSizeZ * 0.5f);
+                    floor.transform.localScale = new Vector3(floor.transform.localScale.x, floor.transform.localScale.y, newSizeZ);
+                    EditorUtility.SetDirty(floor);
+                }
+            }
+
+            // 4. Relocate P_ScrapBarge seaward alongside P_Dock out of beach sand slope (Z=[10.25..16.75], water depth >2m)
+            var barge = FindSceneObjectIncludingInactive("P_ScrapBarge");
+            if (barge)
+            {
+                barge.transform.position = new Vector3(7.9f, -0.28f, 13.5f);
+                EditorUtility.SetDirty(barge);
+            }
+        }
+
+        static Mesh BuildMarioDrainPipeMesh()
+        {
+            const string meshPath = "Assets/_Game/Reef/Meshes/SM_MarioDrainPipe.asset";
+            const int radialSegments = 28;
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var outerTris = new List<int>();
+            var innerTris = new List<int>();
+
+            void AddTubeStrip(Vector3[] centers, Vector3[] tangents, float[] radii, float vStart, float vStep, List<int> tris, bool reverseWinding)
+            {
+                var baseVertex = verts.Count;
+                for (var r = 0; r < centers.Length; r++)
+                {
+                    var c = centers[r];
+                    var t = tangents[r].normalized;
+                    var right = Vector3.right;
+                    var binormal = Vector3.Cross(t, right).normalized;
+                    var rad = radii[r];
+                    var vCoord = vStart + r * vStep;
+
+                    for (var j = 0; j <= radialSegments; j++)
+                    {
+                        var phi = (j / (float)radialSegments) * Mathf.PI * 2f;
+                        var radialDir = Mathf.Cos(phi) * right + Mathf.Sin(phi) * binormal;
+                        verts.Add(c + radialDir * rad);
+                        uvs.Add(new Vector2(j / (float)radialSegments, vCoord));
+                    }
+                }
+
+                var stride = radialSegments + 1;
+                for (var r = 0; r < centers.Length - 1; r++)
+                {
+                    for (var j = 0; j < radialSegments; j++)
+                    {
+                        var v00 = baseVertex + r * stride + j;
+                        var v01 = v00 + 1;
+                        var v10 = baseVertex + (r + 1) * stride + j;
+                        var v11 = v10 + 1;
+                        if (!reverseWinding)
+                        {
+                            tris.Add(v00); tris.Add(v01); tris.Add(v11);
+                            tris.Add(v00); tris.Add(v11); tris.Add(v10);
+                        }
+                        else
+                        {
+                            tris.Add(v00); tris.Add(v11); tris.Add(v01);
+                            tris.Add(v00); tris.Add(v10); tris.Add(v11);
+                        }
+                    }
+                }
+            }
+
+            // Section 1 (Submesh 0): Vertical shaft -> smooth 90 deg elbow -> horizontal barrel
+            var shaftCenters = new List<Vector3>();
+            var shaftTangents = new List<Vector3>();
+            var shaftRadii = new List<float>();
+
+            shaftCenters.Add(new Vector3(0f, -2.20f, -1.15f)); shaftTangents.Add(Vector3.up); shaftRadii.Add(0.58f);
+            shaftCenters.Add(new Vector3(0f, 0.45f, -1.15f)); shaftTangents.Add(Vector3.up); shaftRadii.Add(0.58f);
+
+            const int elbowSteps = 12;
+            const float bendR = 0.85f;
+            var pivot = new Vector3(0f, 0.45f, -0.30f);
+            for (var s = 1; s <= elbowSteps; s++)
+            {
+                var theta = (s / (float)elbowSteps) * (Mathf.PI * 0.5f);
+                var c = pivot + new Vector3(0f, Mathf.Sin(theta) * bendR, -Mathf.Cos(theta) * bendR);
+                var t = new Vector3(0f, Mathf.Cos(theta), Mathf.Sin(theta));
+                shaftCenters.Add(c);
+                shaftTangents.Add(t);
+                shaftRadii.Add(0.58f);
+            }
+
+            shaftCenters.Add(new Vector3(0f, 1.30f, 0.18f)); shaftTangents.Add(Vector3.forward); shaftRadii.Add(0.58f);
+            AddTubeStrip(shaftCenters.ToArray(), shaftTangents.ToArray(), shaftRadii.ToArray(), 0f, 0.1f, outerTris, false);
+
+            // Section 2 (Submesh 0): Iconic flared Mario Bros rim collar & beveled lip (split sharp edges cleanly)
+            AddTubeStrip(
+                new[] { new Vector3(0f, 1.30f, 0.18f), new Vector3(0f, 1.30f, 0.21f) },
+                new[] { Vector3.forward, Vector3.forward },
+                new[] { 0.58f, 0.76f },
+                0.5f, 0.1f, outerTris, false);
+            AddTubeStrip(
+                new[] { new Vector3(0f, 1.30f, 0.21f), new Vector3(0f, 1.30f, 0.75f) },
+                new[] { Vector3.forward, Vector3.forward },
+                new[] { 0.76f, 0.76f },
+                0.6f, 0.2f, outerTris, false);
+            AddTubeStrip(
+                new[] { new Vector3(0f, 1.30f, 0.75f), new Vector3(0f, 1.30f, 0.79f), new Vector3(0f, 1.30f, 0.80f), new Vector3(0f, 1.30f, 0.78f) },
+                new[] { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward },
+                new[] { 0.76f, 0.73f, 0.54f, 0.50f },
+                0.8f, 0.05f, outerTris, false);
+
+            // Section 3 (Submesh 1): Deep dark hollow interior bore + recessed back cap
+            AddTubeStrip(
+                new[] { new Vector3(0f, 1.30f, 0.78f), new Vector3(0f, 1.30f, -0.28f) },
+                new[] { Vector3.forward, Vector3.forward },
+                new[] { 0.50f, 0.50f },
+                0f, 1f, innerTris, true);
+
+            var capCenterIdx = verts.Count;
+            var capCenter = new Vector3(0f, 1.30f, -0.28f);
+            verts.Add(capCenter);
+            uvs.Add(new Vector2(0.5f, 0.5f));
+            var ringStart = verts.Count;
+            for (var j = 0; j <= radialSegments; j++)
+            {
+                var phi = (j / (float)radialSegments) * Mathf.PI * 2f;
+                verts.Add(capCenter + new Vector3(Mathf.Cos(phi) * 0.50f, -Mathf.Sin(phi) * 0.50f, 0f));
+                uvs.Add(new Vector2(0.5f, 0.5f));
+            }
+            for (var j = 0; j < radialSegments; j++)
+            {
+                innerTris.Add(capCenterIdx);
+                innerTris.Add(ringStart + j + 1);
+                innerTris.Add(ringStart + j);
+            }
+
+            var mesh = new Mesh { name = "SM_MarioDrainPipe" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(outerTris, 0);
+            mesh.SetTriangles(innerTris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (existing)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                EditorUtility.SetDirty(existing);
+                UnityEngine.Object.DestroyImmediate(mesh);
+                AssetDatabase.SaveAssets();
+                return existing;
+            }
+            AssetDatabase.CreateAsset(mesh, meshPath);
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+        }
+
         static void BuildStormDrainPipeBuried()
         {
             const string drainPath = "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab";
+            var greenMat = EnsureLitColorMaterial(
+                "Assets/_Game/Reef/Materials/M_MarioPipeGreen.mat",
+                "M_MarioPipeGreen",
+                new Color(0.11f, 0.68f, 0.20f, 1f),
+                0.64f,
+                0.08f);
+            var interiorMat = EnsureLitColorMaterial(
+                "Assets/_Game/Reef/Materials/M_MarioPipeInterior.mat",
+                "M_MarioPipeInterior",
+                new Color(0.02f, 0.06f, 0.03f, 1f),
+                0.05f,
+                0f);
+            var marioMesh = BuildMarioDrainPipeMesh();
+
             var root = PrefabUtility.LoadPrefabContents(drainPath);
             try
             {
-                foreach (var oldName in new[] { "BuriedPipeSleeve", "ConcreteHeadwall", "PipeEmbankmentMound" })
+                foreach (var oldName in new[] { "BuriedPipeSleeve", "ConcreteHeadwall", "PipeEmbankmentMound", "MarioDrainPipe" })
                 {
                     var old = root.transform.Find(oldName);
                     if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
                 }
 
-                var pipeMr = root.GetComponentInChildren<MeshRenderer>(true);
-                var pipeMat = pipeMr ? pipeMr.sharedMaterial : null;
-                var rockMat = AssetDatabase.LoadAssetAtPath<Material>(RockDropOffMatPath) ?? pipeMat;
-                var sandMat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath) ?? rockMat;
+                // Hide the legacy grey cylinder mesh & collider while keeping hierarchy clean
+                var legacy = root.transform.Find("SM_StormDrainPipe");
+                if (legacy)
+                {
+                    foreach (var mr in legacy.GetComponentsInChildren<MeshRenderer>(true)) mr.enabled = false;
+                    foreach (var col in legacy.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+                }
 
-                // Long buried rear pipe extension sloping down into the seabed floor
+                // 1. Mario Bros green warp pipe emerging vertically from the seabed and bending horizontally seaward
+                var marioGo = new GameObject("MarioDrainPipe");
+                marioGo.transform.SetParent(root.transform, false);
+                var marioMf = marioGo.AddComponent<MeshFilter>();
+                marioMf.sharedMesh = marioMesh;
+                var marioMr = marioGo.AddComponent<MeshRenderer>();
+                marioMr.sharedMaterials = new[] { greenMat, interiorMat };
+                var marioMc = marioGo.AddComponent<MeshCollider>();
+                marioMc.sharedMesh = marioMesh;
+                marioMc.convex = false;
+
+                // 2. Vertical buried shaft extension reaching deeper underground below seabed
                 var sleeve = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 sleeve.name = "BuriedPipeSleeve";
                 sleeve.transform.SetParent(root.transform, false);
-                sleeve.transform.localPosition = new Vector3(0f, 0.36f, -3.6f);
-                sleeve.transform.localRotation = Quaternion.Euler(82f, 0f, 0f);
-                sleeve.transform.localScale = new Vector3(1.16f, 4.4f, 1.16f);
+                sleeve.transform.localPosition = new Vector3(0f, -1.60f, -1.15f);
+                sleeve.transform.localRotation = Quaternion.identity;
+                sleeve.transform.localScale = new Vector3(1.14f, 1.6f, 1.14f);
                 var sleeveMr = sleeve.GetComponent<MeshRenderer>();
-                if (sleeveMr && (pipeMat || rockMat)) sleeveMr.sharedMaterial = pipeMat ?? rockMat;
+                if (sleeveMr) sleeveMr.sharedMaterial = greenMat;
 
-                // Concrete outfall headwall collar anchoring the pipe mouth into the bank
-                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                wall.name = "ConcreteHeadwall";
-                wall.transform.SetParent(root.transform, false);
-                wall.transform.localPosition = new Vector3(0f, 0.58f, -0.45f);
-                wall.transform.localScale = new Vector3(2.25f, 1.55f, 0.55f);
-                var wallMr = wall.GetComponent<MeshRenderer>();
-                if (wallMr && rockMat) wallMr.sharedMaterial = rockMat;
-
-                // Overlapping embankment boulders/sand mounds burying the rear of the pipe into the seabed
+                // 3. Natural seabed sand/rock collar hugging the vertical pipe base
+                var rockMat = AssetDatabase.LoadAssetAtPath<Material>(RockDropOffMatPath) ?? greenMat;
+                var sandMat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath) ?? rockMat;
                 var moundRoot = new GameObject("PipeEmbankmentMound");
                 moundRoot.transform.SetParent(root.transform, false);
                 Vector3[] moundOffsets =
                 {
-                    new Vector3(0f, 0.35f, -2.1f),
-                    new Vector3(-1.15f, 0.12f, -2.5f),
-                    new Vector3(1.15f, 0.12f, -2.5f),
-                    new Vector3(0f, 0.05f, -4.4f),
-                    new Vector3(0f, -0.25f, -6.5f)
+                    new Vector3(-0.78f, -0.04f, -1.15f),
+                    new Vector3(0.78f, -0.04f, -1.15f),
+                    new Vector3(0f, -0.02f, -1.92f),
+                    new Vector3(0f, -0.08f, -0.38f),
                 };
                 Vector3[] moundScales =
                 {
-                    new Vector3(3.1f, 2.2f, 2.6f),
-                    new Vector3(2.2f, 1.8f, 3.0f),
-                    new Vector3(2.2f, 1.8f, 3.0f),
-                    new Vector3(3.8f, 2.1f, 3.6f),
-                    new Vector3(4.5f, 1.9f, 3.8f)
+                    new Vector3(1.35f, 0.55f, 1.55f),
+                    new Vector3(1.35f, 0.55f, 1.55f),
+                    new Vector3(1.80f, 0.60f, 1.35f),
+                    new Vector3(1.55f, 0.45f, 1.15f),
                 };
                 for (var i = 0; i < moundOffsets.Length; i++)
                 {
@@ -1085,10 +1519,18 @@ namespace ReefRescue.Editor
                     blob.name = $"Embankment_{i:00}";
                     blob.transform.SetParent(moundRoot.transform, false);
                     blob.transform.localPosition = moundOffsets[i];
-                    blob.transform.localRotation = Quaternion.Euler(8f * i, 27f * i, 0f);
+                    blob.transform.localRotation = Quaternion.Euler(4f * i, 37f * i, 0f);
                     blob.transform.localScale = moundScales[i];
                     var bMr = blob.GetComponent<MeshRenderer>();
-                    if (bMr) bMr.sharedMaterial = i % 2 == 0 ? rockMat : sandMat;
+                    if (bMr) bMr.sharedMaterial = i % 2 == 0 ? sandMat : rockMat;
+                }
+
+                // 4. Center pollution outflow stream straight inside the Mario pipe open mouth
+                var outflow = root.transform.Find("Outflow");
+                if (outflow)
+                {
+                    outflow.localPosition = new Vector3(0f, 1.30f, 0.62f);
+                    outflow.localRotation = Quaternion.identity;
                 }
 
                 PrefabUtility.SaveAsPrefabAsset(root, drainPath);
@@ -1123,14 +1565,8 @@ namespace ReefRescue.Editor
             var postHalfX = 1.35f;
             var postHalfZ = 1.15f;
 
-            void AddBox(string boxName, Vector3 center, Vector3 size)
-            {
-                var go = new GameObject(boxName);
-                go.transform.SetParent(colRoot.transform, false);
-                go.transform.localPosition = center;
-                var bc = go.AddComponent<BoxCollider>();
-                bc.size = size;
-            }
+            void AddBox(string boxName, Vector3 center, Vector3 size, Vector3? euler = null) =>
+                AddSolidBoxColliderChild(colRoot.transform, boxName, center, size, euler);
 
             // 4 corner posts leaving >2.2m wide x 1.38m tall clear crouch passageways underneath the lifeguard platform
             AddBox("Post_FL", new Vector3(towerCenterX - postHalfX, 1.30f, postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
@@ -1140,8 +1576,35 @@ namespace ReefRescue.Editor
 
             // Under-deck block/platform skirt: standing (1.8m) hits at 1.38m, crouching (1.0m) slips right under
             AddBox("UnderDeckBeam", new Vector3(towerCenterX, 1.98f, 0f), new Vector3(3.04f, 1.20f, 2.62f));
-            AddBox("PlatformDeck", new Vector3(towerCenterX, 2.54f, 0f), new Vector3(3.25f, 0.16f, 2.85f));
+            AddBox("PlatformDeck", new Vector3(0f, 2.54f, 0f), new Vector3(3.64f, 0.16f, 2.74f));
             AddBox("ChairBase", new Vector3(seatLocal.x, 2.84f, seatLocal.z), new Vector3(0.95f, 0.56f, 0.95f));
+
+            // Solid deck railings/fences so player cannot phase through any fence side (leaving stairs opening Z in [-0.80..0.40])
+            AddBox("Fence_Front", new Vector3(0f, 3.15f, 1.24f), new Vector3(3.64f, 1.12f, 0.22f));
+            AddBox("Fence_Back", new Vector3(0f, 3.15f, -1.24f), new Vector3(3.64f, 1.12f, 0.22f));
+            AddBox("Fence_FarSide", new Vector3(-stairsSign * 1.72f, 3.15f, 0f), new Vector3(0.22f, 1.12f, 2.64f));
+            AddBox("Fence_StairSide_Front", new Vector3(stairsSign * 1.72f, 3.15f, 0.84f), new Vector3(0.22f, 1.12f, 0.90f));
+            AddBox("Fence_StairSide_Back", new Vector3(stairsSign * 1.72f, 3.15f, -1.04f), new Vector3(0.22f, 1.12f, 0.50f));
+
+            // Sloped staircase handrails
+            var stairBottom = new Vector3(stairsSign * 5.20f, 0.55f, 0f);
+            var stairTop = new Vector3(stairsSign * 1.75f, 3.05f, 0f);
+            var stairDelta = stairTop - stairBottom;
+            var stairEuler = Quaternion.LookRotation(stairDelta.normalized, Vector3.up).eulerAngles;
+            var stairMid = (stairBottom + stairTop) * 0.5f;
+            AddBox("StairRail_Front", new Vector3(stairMid.x, stairMid.y + 0.42f, 0.42f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
+            AddBox("StairRail_Back", new Vector3(stairMid.x, stairMid.y + 0.42f, -0.82f), new Vector3(0.16f, 0.95f, stairDelta.magnitude + 0.2f), stairEuler);
+
+            // Upper 4 roof posts & solid hip roof colliders so player can stand cleanly on the hut roof
+            AddBox("UpperPost_FL", new Vector3(-1.44f, 3.68f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("UpperPost_FR", new Vector3(1.44f, 3.68f, 1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("UpperPost_BL", new Vector3(-1.44f, 3.68f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("UpperPost_BR", new Vector3(1.44f, 3.68f, -1.04f), new Vector3(0.24f, 2.24f, 0.24f));
+            AddBox("RoofBase", new Vector3(0f, 4.62f, 0f), new Vector3(4.12f, 0.28f, 3.20f));
+            AddBox("RoofSlopeFront", new Vector3(0f, 5.02f, 0.78f), new Vector3(3.96f, 0.26f, 1.86f), new Vector3(28f, 0f, 0f));
+            AddBox("RoofSlopeBack", new Vector3(0f, 5.02f, -0.78f), new Vector3(3.96f, 0.26f, 1.86f), new Vector3(-28f, 0f, 0f));
+            AddBox("RoofPeak", new Vector3(0f, 5.42f, 0f), new Vector3(2.60f, 0.28f, 0.62f));
+
             EditorUtility.SetDirty(tower);
         }
 
@@ -1276,7 +1739,7 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(go);
             }
 
-            ReplaceScenePrefab("P_StormDrain", "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab", new Vector3(-18.5f, GroundYAt(-18.5f, 59f, -7.85f) - 0.12f, 59f), 58f);
+            ReplaceScenePrefab("P_StormDrain", "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab", new Vector3(-18.5f, SeabedYAt(-18.5f, 59f, -7.85f) - 0.05f, 59f), 58f);
             ReplaceScenePrefab("P_Zone2_Garden", Zone2GardenPath, new Vector3(0f, -6f, 90f));
             ReplaceScenePrefab("P_Zone2_Atmosphere", Zone2AtmoPath, new Vector3(0f, -6f, 90f));
             ReplaceScenePrefab("P_Zone3_DropOff", Zone3DropOffPath, new Vector3(0f, -14.5f, 178f));
@@ -1299,7 +1762,7 @@ namespace ReefRescue.Editor
                 trap.name = "DrainTrashTrap";
                 if (drainGo)
                 {
-                    trap.transform.position = drainGo.transform.position + drainGo.transform.rotation * new Vector3(0f, 0.25f, 1.25f);
+                    trap.transform.position = drainGo.transform.position + drainGo.transform.rotation * new Vector3(0f, 0.55f, 1.25f);
                     trap.transform.rotation = drainGo.transform.rotation;
                 }
                 else

@@ -611,5 +611,33 @@ namespace ReefRescue.Tests
             Assert.IsTrue(uiUss.Contains("flex-shrink: 1;") && uiUss.Contains("white-space: normal;"));
             Assert.IsTrue(uiUss.Contains("overflow: hidden;"));
         }
+
+        [Test]
+        public void DiverArmsSurfaceSwimAndSeatedPosesBehaveNaturally()
+        {
+            Assert.IsTrue(DiverArms.IsSurfaceSwimming(true, false));
+            Assert.IsFalse(DiverArms.IsSurfaceSwimming(true, true));
+            Assert.IsFalse(DiverArms.IsSurfaceSwimming(false, false));
+
+            Assert.IsFalse(DiverArms.IsStrokingUnderwater(true, false, Vector2.up),
+                "Underwater swim clip must not run on water surface");
+            Assert.IsTrue(DiverArms.IsStrokingUnderwater(true, true, Vector2.up));
+
+            DiverArms.EvaluateSurfaceSwim(0.5f, true, 1f,
+                out var surfRoot, out var surfEuler, out var surfL, out var surfR, out _, out _);
+            Assert.Less(surfRoot.y, -0.10f, "Surface swim drops hands down to waterline");
+            Assert.Greater(surfEuler.x, 10f);
+            Assert.Less(Mathf.Sign(surfL.z) * Mathf.Sign(surfR.z), 0f, "Moving on surface alternates arm strokes");
+
+            DiverArms.EvaluateSeatedPose(0f, false,
+                out var chairRoot, out _, out var chairL, out var chairR, out _, out _, out var chairCurl);
+            DiverArms.EvaluateSeatedPose(0f, true,
+                out var stoolRoot, out _, out var stoolL, out var stoolR, out _, out _, out var stoolCurl);
+            Assert.Greater(chairCurl, 0.1f);
+            Assert.Greater(stoolCurl, 0.1f);
+            Assert.Greater(stoolRoot.z, chairRoot.z, "Counter stool posture reaches farther forward than lounge chair");
+            Assert.Greater(stoolL.z, chairL.z);
+            Assert.Greater(stoolR.z, chairR.z);
+        }
     }
 }
