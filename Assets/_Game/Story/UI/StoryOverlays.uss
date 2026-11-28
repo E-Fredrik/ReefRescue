@@ -1,0 +1,288 @@
+.story-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.story-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.story-shade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(6, 28, 46, 0.78);
+}
+
+.story-shade.strong {
+    background-color: rgba(6, 26, 42, 0.88);
+}
+
+.rain-backdrop {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(8, 16, 28, 0.94);
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+}
+
+.rain-eyebrow {
+    font-size: 20px;
+    letter-spacing: 3px;
+    color: rgb(79, 195, 247);
+    margin-bottom: 12px;
+}
+
+.rain-title {
+    font-size: 56px;
+    color: rgb(255, 255, 255);
+    -unity-text-align: middle-center;
+    margin-bottom: 14px;
+}
+
+.rain-sub {
+    font-size: 24px;
+    color: rgb(191, 241, 238);
+    -unity-text-align: middle-center;
+}
+
+.story-modal {
+    width: 1240px;
+    max-width: 92%;
+    padding: 36px 42px;
+    border-radius: 18px;
+    border-width: 2px;
+    border-color: rgba(79, 195, 201, 0.85);
+    background-color: rgba(11, 56, 86, 0.96);
+}
+
+.modal-eyebrow {
+    font-size: 17px;
+    letter-spacing: 2.5px;
+    color: rgb(79, 195, 201);
+    margin-bottom: 4px;
+}
+
+.modal-title {
+    font-size: 46px;
+    color: rgb(255, 255, 255);
+    margin-bottom: 8px;
+}
+
+.modal-lead {
+    font-size: 21px;
+    color: rgb(191, 241, 238);
+    white-space: normal;
+    margin-bottom: 22px;
+}
+
+.stats-row {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 22px;
+}
+
+.stat-chip {
+    flex-grow: 1;
+    margin-right: 14px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background-color: rgba(18, 50, 63, 0.82);
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.45);
+}
+
+.chip-label {
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    color: rgb(160, 218, 224);
+}
+
+.chip-value {
+    font-size: 28px;
+    color: rgb(255, 201, 60);
+    margin-top: 2px;
+}
+
+.choice-row {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.choice-card {
+    width: 48.5%;
+    padding: 22px 24px;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: rgba(79, 195, 201, 0.55);
+    background-color: rgba(14, 44, 62, 0.85);
+}
+
+.choice-a {
+    border-color: rgba(90, 209, 165, 0.78);
+}
+
+.choice-a.locked {
+    border-color: rgba(255, 110, 110, 0.55);
+}
+
+.choice-tag {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: rgb(90, 209, 165);
+    margin-bottom: 4px;
+}
+
+.choice-tag-b {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: rgb(255, 201, 60);
+    margin-bottom: 4px;
+}
+
+.choice-title {
+    font-size: 32px;
+    margin-bottom: 10px;
+}
+
+.choice-desc {
+    font-size: 18px;
+    color: rgb(208, 238, 240);
+    white-space: normal;
+    flex-grow: 1;
+    margin-bottom: 14px;
+}
+
+.choice-req {
+    font-size: 17px;
+    color: rgb(255, 130, 120);
+    white-space: normal;
+    margin-bottom: 14px;
+}
+
+.choice-req.ok {
+    color: rgb(90, 209, 165);
+}
+
+.choice-btn {
+    padding: 14px 20px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: rgba(191, 241, 238, 0.4);
+    align-items: center;
+    justify-content: center;
+}
+
+.choice-btn.primary {
+    background-color: rgb(255, 138, 61);
+}
+
+.choice-btn.primary:hover {
+    background-color: rgb(255, 162, 98);
+}
+
+.choice-btn.primary:disabled {
+    background-color: rgba(60, 82, 94, 0.7);
+    opacity: 0.65;
+}
+
+.choice-btn.secondary {
+    background-color: rgba(28, 92, 124, 0.88);
+}
+
+.choice-btn.secondary:hover {
+    background-color: rgba(42, 120, 158, 0.95);
+}
+
+.btn-label {
+    font-size: 20px;
+    color: rgb(255, 255, 255);
+}
+
+.modal-footer {
+    margin-top: 18px;
+    align-items: flex-end;
+}
+
+.sdg-title {
+    font-size: 52px;
+    color: rgb(255, 255, 255);
+}
+
+.sdg-quote {
+    font-size: 23px;
+    color: rgb(255, 201, 60);
+    margin: 6px 0 22px 0;
+    white-space: normal;
+}
+
+.sdg-grid {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.sdg-col {
+    width: 48.5%;
+    padding: 18px 20px;
+    border-radius: 12px;
+    background-color: rgba(15, 46, 66, 0.75);
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.4);
+}
+
+.sdg-sec-head {
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: rgb(79, 195, 201);
+    margin-bottom: 10px;
+}
+
+.mt-12 {
+    margin-top: 16px;
+}
+
+.sdg-bullet,
+.sdg-action {
+    font-size: 18px;
+    color: rgb(225, 245, 246);
+    white-space: normal;
+    margin-bottom: 10px;
+}
+
+.sdg-stats {
+    font-size: 19px;
+    color: rgb(255, 201, 60);
+    white-space: normal;
+}
+
+.sdg-credits {
+    margin-top: 10px;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    color: rgb(160, 218, 224);
+}
+
+.sdg-actions-bar {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 22px;
+}
+
+.sdg-actions-bar .choice-btn {
+    margin-left: 14px;
+}

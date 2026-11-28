@@ -139,13 +139,13 @@ namespace ReefRescue.Editor
                     }
                     : new[]
                     {
-                        new Vector3(-16f, -15.5f, 76f),
-                        new Vector3(15f, -15.5f, 78f),
-                        new Vector3(-12f, -15.5f, 88f),
-                        new Vector3(13f, -15.5f, 92f),
-                        new Vector3(0f, -15.5f, 98f),
-                        new Vector3(-18f, -15.5f, 102f),
-                        new Vector3(16f, -15.5f, 104f),
+                        new Vector3(-14f, -7.85f, 38f),
+                        new Vector3(14f, -7.85f, 40f),
+                        new Vector3(-12f, -7.85f, 48f),
+                        new Vector3(13f, -7.85f, 51f),
+                        new Vector3(0f, -7.85f, 57f),
+                        new Vector3(-15f, -7.85f, 61f),
+                        new Vector3(14f, -7.85f, 63f),
                     };
 
                 var rng = new System.Random(isZone1 ? 771 : 882);

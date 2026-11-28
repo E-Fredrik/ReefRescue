@@ -181,7 +181,10 @@ namespace ReefRescue.Player
             if (continueBtn != null)
                 continueBtn.EnableInClassList("hidden", latest == null);
             if (continueSub != null && latest != null)
-                continueSub.text = $"{latest.slotName} · {latest.coins} coins · {Mathf.RoundToInt(latest.zone1Health * 100f)}% reef";
+            {
+                var avgReef = Mathf.RoundToInt(((latest.zone1Health + latest.zone2Health + latest.zone3Health) / 3f) * 100f);
+                continueSub.text = $"{latest.slotName} · {latest.coins} coins · {avgReef}% reef · {Mathf.RoundToInt(latest.beachRating)} rating";
+            }
             RefreshSaveList();
         }
 
@@ -222,7 +225,8 @@ namespace ReefRescue.Player
                 var nameLbl = new Label(slot.slotName);
                 nameLbl.AddToClassList("display");
                 nameLbl.AddToClassList("save-slot-name");
-                var meta = new Label($"{slot.coins} coins · {Mathf.RoundToInt(slot.zone1Health * 100f)}% reef");
+                var avgReef = Mathf.RoundToInt(((slot.zone1Health + slot.zone2Health + slot.zone3Health) / 3f) * 100f);
+                var meta = new Label($"{slot.coins} coins · {avgReef}% reef · {Mathf.RoundToInt(slot.beachRating)} rating");
                 meta.AddToClassList("save-slot-meta");
                 info.Add(nameLbl);
                 info.Add(meta);
@@ -294,7 +298,7 @@ namespace ReefRescue.Player
             PlaySfx(UiSounds.Click);
         }
 
-        void ReturnToMainMenu()
+        public void ReturnToMainMenu()
         {
             if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
             Close(pauseMenu);

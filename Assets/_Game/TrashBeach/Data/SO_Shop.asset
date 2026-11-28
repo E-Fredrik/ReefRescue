@@ -16,12 +16,14 @@ MonoBehaviour:
   - kind: 0
     title: Oxygen tank
     tagline: Stay underwater longer
-    description: Stay underwater longer on each dive.
+    description: Stay underwater longer on deeper dives to reach Coral Garden and the Drop-Off.
     statLabel: OXYGEN CAPACITY
     statFormat: '{0:0} s'
     buyLabel: UPGRADE TANK
     boughtTitle: TANK UPGRADED
     boughtDetail: New capacity equipped
+    ownedStatText: Equipped
+    unownedStatText: Not owned
     icon: {fileID: 2800000, guid: 2b98fe8be750c4be5907d57da20fc417, type: 3}
     values:
     - 60
@@ -32,12 +34,14 @@ MonoBehaviour:
   - kind: 1
     title: Dive bag
     tagline: Carry more trash
-    description: Carry more trash on every dive before heading back.
+    description: Carry more trash per dive before swimming back to the sorting bins.
     statLabel: BAG SPACE
     statFormat: '{0:0} items'
     buyLabel: UPGRADE BAG
     boughtTitle: BAG UPGRADED
     boughtDetail: More room for trash
+    ownedStatText: Equipped
+    unownedStatText: Not owned
     icon: {fileID: 2800000, guid: ed47e432a5bf744579ae4ba1e66ed0c5, type: 3}
     values:
     - 6
@@ -48,18 +52,91 @@ MonoBehaviour:
   - kind: 2
     title: Fins
     tagline: Swim faster
-    description: Swim faster through the lagoon and back to shore.
+    description: Push faster through currents across the lagoon, coral garden, and drop-off.
     statLabel: SWIM SPEED
     statFormat: x{0:0.0}
     buyLabel: UPGRADE FINS
     boughtTitle: FINS UPGRADED
     boughtDetail: Faster strokes equipped
+    ownedStatText: Equipped
+    unownedStatText: Not owned
     icon: {fileID: 2800000, guid: 761d607b6e57345a6a3c81ab5779df76, type: 3}
     values:
     - 1
     - 1.2
     - 1.4
     costs: 4600000096000000i
+  - kind: 3
+    title: Dive torch
+    tagline: Light deep waters
+    description: Press [F] underwater to illuminate dark caves and spot hidden marine debris.
+    statLabel: STATUS
+    statFormat: '{0}'
+    buyLabel: BUY TORCH
+    boughtTitle: TORCH EQUIPPED
+    boughtDetail: Press [F] underwater
+    ownedStatText: Equipped
+    unownedStatText: Not owned
+    icon: {fileID: 2800000, guid: 16cff9abcf8a24b1d9b74769acdf2f87, type: 3}
+    values:
+    - 0
+    - 1
+    costs: 5a000000i
+  - kind: 4
+    title: Net cutter
+    tagline: Cut ghost nets
+    description: "Hold [E] near ghost nets to slice tangled ropes free \u2014 essential for Chapter 3."
+    statLabel: STATUS
+    statFormat: '{0}'
+    buyLabel: BUY NET CUTTER
+    boughtTitle: NET CUTTER READY
+    boughtDetail: Hold [E] on ghost nets
+    ownedStatText: Equipped
+    unownedStatText: Not owned
+    icon: {fileID: 2800000, guid: ed127d4aee7f044edab5ecee7b6b1547, type: 3}
+    values:
+    - 0
+    - 1
+    costs: 6e000000i
+  - kind: 5
+    title: Dive armor
+    tagline: Block creature stings
+    description: Absorbs jellyfish stings and pufferfish spikes until durability runs out; repairable here.
+    statLabel: DURABILITY
+    statFormat: '{0:0} HP'
+    buyLabel: BUY DIVE ARMOR
+    boughtTitle: ARMOR EQUIPPED
+    boughtDetail: Stings & spikes blocked
+    ownedStatText: Equipped
+    unownedStatText: Not owned
+    icon: {fileID: 2800000, guid: 51df334bc99054891aa88d6e7125cc2f, type: 3}
+    values:
+    - 0
+    - 60
+    costs: 64000000i
+  - kind: 6
+    title: Danger goggles
+    tagline: Spot sea hazards
+    description: Highlights dangerous jellyfish and pufferfish with a glowing warning outline through fog.
+    statLabel: STATUS
+    statFormat: '{0}'
+    buyLabel: BUY DANGER GOGGLES
+    boughtTitle: GOGGLES EQUIPPED
+    boughtDetail: Hazards highlighted in fog
+    ownedStatText: Equipped
+    unownedStatText: Not owned
+    icon: {fileID: 2800000, guid: cd8e4c6c9397e4b03bc74decb099b4d5, type: 3}
+    values:
+    - 0
+    - 1
+    costs: 82000000i
+  armorRepairCost: 40
+  armorRepairLabel: REPAIR ARMOR
+  armorRepairedTitle: ARMOR REPAIRED
+  armorRepairedDetail: Full protection restored
+  ownedLevel: OWNED
+  repairNeededLevel: DAMAGED
+  brokenLevel: BROKEN
   prompt: '[E] Open the gear shop'
   eyebrow: SHOP HUT
   title: Gear shop

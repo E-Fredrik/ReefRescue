@@ -274,5 +274,67 @@ namespace ReefRescue.Tests
             Assert.Greater(AmbientAudioSynth.SurfAmbience.samples, 0);
             Assert.Greater(AmbientAudioSynth.UnderwaterAmbience.samples, 0);
         }
+
+        [Test]
+        public void AmbientAudioSynthGeneratesAllReefAndEndingClips()
+        {
+            Assert.Greater(AmbientAudioSynth.HealedReefBgm.samples, 0);
+            Assert.Greater(AmbientAudioSynth.WhaleCall.samples, 0);
+            Assert.Greater(AmbientAudioSynth.SeagullCall.samples, 0);
+            Assert.Greater(AmbientAudioSynth.RainStorm.samples, 0);
+            Assert.Greater(AmbientAudioSynth.ZoneHealedSting.samples, 0);
+            Assert.Greater(AmbientAudioSynth.EndingAFanfare.samples, 0);
+            Assert.Greater(AmbientAudioSynth.EndingBCue.samples, 0);
+        }
+
+        [Test]
+        public void SaveSystemPersistsFullThreeZoneAndStoryState()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ReefRescueSaveTest_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var slot = GameSaveSystem.CreateSlot("PelangiTest", dir);
+                slot.coins = 275;
+                slot.hasTorch = true;
+                slot.hasNetCutter = true;
+                slot.hasArmor = true;
+                slot.armorDurability = 42.5f;
+                slot.hasDangerGoggles = true;
+                slot.zone1Health = 1f;
+                slot.zone2Health = 0.75f;
+                slot.zone3Health = 0.4f;
+                slot.beachRating = 68f;
+                slot.storyStep = 4;
+                slot.storyChapter = 3;
+                slot.rainNightDone = true;
+                slot.turtleFreed = true;
+                slot.ivanFreed = false;
+                slot.endingChoice = 1;
+                GameSaveSystem.Save(slot, dir);
+
+                var loaded = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.IsNotNull(loaded);
+                Assert.AreEqual(275, loaded.coins);
+                Assert.IsTrue(loaded.hasTorch);
+                Assert.IsTrue(loaded.hasNetCutter);
+                Assert.IsTrue(loaded.hasArmor);
+                Assert.AreEqual(42.5f, loaded.armorDurability, 0.01f);
+                Assert.IsTrue(loaded.hasDangerGoggles);
+                Assert.AreEqual(1f, loaded.zone1Health, 0.001f);
+                Assert.AreEqual(0.75f, loaded.zone2Health, 0.001f);
+                Assert.AreEqual(0.4f, loaded.zone3Health, 0.001f);
+                Assert.AreEqual(68f, loaded.beachRating, 0.01f);
+                Assert.AreEqual(3, loaded.storyChapter);
+                Assert.IsTrue(loaded.rainNightDone);
+                Assert.IsTrue(loaded.turtleFreed);
+                Assert.IsFalse(loaded.ivanFreed);
+                Assert.AreEqual(1, loaded.endingChoice);
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir))
+                    System.IO.Directory.Delete(dir, true);
+            }
+        }
     }
 }

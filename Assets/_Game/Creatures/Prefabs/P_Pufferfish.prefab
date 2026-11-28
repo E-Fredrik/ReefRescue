@@ -159,7 +159,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 19ed2af40110069469c878d959b43ea9, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.PufferfishSwim
   patrolRadius: 7.5
   patrolSpeed: 1.05
@@ -176,6 +176,6 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c619b26932f7aa24faeb904a16be16ca, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.DangerOutline
   outlineMaterial: {fileID: 2100000, guid: 005dde1dc3a080a458ac30df57a2592f, type: 2}

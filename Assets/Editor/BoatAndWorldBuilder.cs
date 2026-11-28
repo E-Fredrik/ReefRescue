@@ -51,13 +51,13 @@ namespace ReefRescue.Editor
 
         static Mesh BuildWaterSurfaceMesh()
         {
-            // Non-uniform X and Z spacing: ultra-fine near beach shoreline (z in -3.2..24), wider to horizon (-260..260, z to 260)
-            var xCoords = BuildAxisCoords(-260f, -38f, 38f, 260f, 3.0f, 18.0f);
+            // Non-uniform X and Z spacing: ultra-fine near beach shoreline (z in -3.2..24), wider to horizon (-280..280, z to 360)
+            var xCoords = BuildAxisCoords(-280f, -44f, 44f, 280f, 3.0f, 20.0f);
             var zList = new List<float>();
             for (var z = -3.2f; z <= 14.01f; z += 0.5f) zList.Add(z);
             for (var z = 15.5f; z <= 42.01f; z += 2.0f) zList.Add(z);
-            for (var z = 48.0f; z <= 120.01f; z += 8.0f) zList.Add(z);
-            for (var z = 140.0f; z <= 260.01f; z += 24.0f) zList.Add(z);
+            for (var z = 48.0f; z <= 144.01f; z += 8.0f) zList.Add(z);
+            for (var z = 160.0f; z <= 360.01f; z += 25.0f) zList.Add(z);
 
             var nx = xCoords.Count;
             var nz = zList.Count;
@@ -74,7 +74,7 @@ namespace ReefRescue.Editor
                     var z = zList[iz];
                     verts[idx] = new Vector3(x, 0f, z);
                     norms[idx] = Vector3.up;
-                    uvs[idx] = new Vector2((x + 260f) / 520f, (z + 3.2f) / 263.2f);
+                    uvs[idx] = new Vector2((x + 280f) / 560f, (z + 3.2f) / 363.2f);
                 }
             }
 
@@ -390,54 +390,54 @@ namespace ReefRescue.Editor
                 }
             }
 
-            // 3. Left & Right Headland Peninsulas so bay is surrounded by real shoreline
+            // 3. Left & Right Headland Peninsulas framing all 3 zones along Z = -24 .. 265
             var headlandsRoot = new GameObject("BayHeadlands");
             headlandsRoot.transform.SetParent(root.transform, false);
             for (var side = -1; side <= 1; side += 2)
             {
                 var label = side < 0 ? "West" : "East";
-                for (var k = 0; k < 6; k++)
+                for (var k = 0; k < 12; k++)
                 {
-                    var hx = side * (46f + k * 7.5f);
-                    var hz = -24f + k * 17f;
+                    var hx = side * (54f + (k % 3) * 7f + k * 2.5f);
+                    var hz = -24f + k * 24f;
                     var sx = 24f + (k % 2) * 8f;
                     var sy = 9f + (k % 3) * 4.5f;
-                    var sz = 24f;
+                    var sz = 28f;
                     AddPart($"HeadlandCliff_{label}_{k}", PrimitiveType.Sphere, headlandsRoot.transform, new Vector3(hx, 1.5f, hz), new Vector3(sx, sy, sz), mats.cliffRock);
                     AddPart($"HeadlandCap_{label}_{k}", PrimitiveType.Sphere, headlandsRoot.transform, new Vector3(hx, sy * 0.35f + 1.5f, hz), new Vector3(sx * 0.88f, sy * 0.65f, sz * 0.88f), mats.grassHill);
                     AddPart($"HeadlandBeach_{label}_{k}", PrimitiveType.Cylinder, headlandsRoot.transform, new Vector3(hx - side * sx * 0.35f, -0.3f, hz), new Vector3(10f, 0.6f, 14f), mats.sandIsland);
                 }
             }
 
-            // 4. Distant Tropical Islands & Coastal Lighthouse across the Horizon (z = 118 .. 205)
+            // 4. Distant Tropical Islands & Coastal Lighthouse across the Horizon beyond Zone 3 (z = 295 .. 345)
             var islandsRoot = new GameObject("HorizonIslandsAndLighthouse");
             islandsRoot.transform.SetParent(root.transform, false);
 
-            BuildIsland(islandsRoot.transform, "Island_WestLighthouse", new Vector3(-52f, -0.4f, 128f), 36f, 14f, mats, palmAsset);
-            BuildIsland(islandsRoot.transform, "Island_Center", new Vector3(14f, -0.4f, 165f), 46f, 18f, mats, palmAsset);
-            BuildIsland(islandsRoot.transform, "Island_East", new Vector3(78f, -0.4f, 138f), 40f, 15f, mats, palmAsset);
+            BuildIsland(islandsRoot.transform, "Island_WestLighthouse", new Vector3(-68f, -0.4f, 298f), 40f, 16f, mats, palmAsset);
+            BuildIsland(islandsRoot.transform, "Island_Center", new Vector3(14f, -0.4f, 338f), 52f, 20f, mats, palmAsset);
+            BuildIsland(islandsRoot.transform, "Island_East", new Vector3(88f, -0.4f, 310f), 44f, 17f, mats, palmAsset);
 
             // Stylized Red & White Lighthouse on West Island
             var lh = new GameObject("CoastalLighthouse");
             lh.transform.SetParent(islandsRoot.transform, false);
-            lh.transform.position = new Vector3(-46f, 5.2f, 124f);
+            lh.transform.position = new Vector3(-62f, 5.8f, 294f);
             AddPart("TowerWhite1", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 2f, 0f), new Vector3(3.2f, 2f, 3.2f), mats.whiteCabin);
             AddPart("TowerRed", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 5.5f, 0f), new Vector3(2.8f, 1.5f, 2.8f), mats.redBuoy);
             AddPart("TowerWhite2", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 8.5f, 0f), new Vector3(2.5f, 1.5f, 2.5f), mats.whiteCabin);
             AddPart("LanternGlass", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 10.6f, 0f), new Vector3(2.0f, 0.9f, 2.0f), mats.windowGlass);
             AddPart("LanternCap", PrimitiveType.Sphere, lh.transform, new Vector3(0f, 11.7f, 0f), new Vector3(2.4f, 1.4f, 2.4f), mats.redBuoy);
 
-            // 5. Perimeter Warning Buoys marking playable lagoon boundary (x = +-38, z = 82)
+            // 5. Perimeter Warning Buoys marking playable 3-zone lagoon boundary (x = +-45, z = 14 .. 266)
             var buoysRoot = new GameObject("PerimeterBuoys");
             buoysRoot.transform.SetParent(root.transform, false);
             var buoyPoints = new List<Vector3>();
-            for (var z = 14f; z <= 82f; z += 17f)
+            for (var z = 14f; z <= 266f; z += 28f)
             {
-                buoyPoints.Add(new Vector3(-37.5f, 0f, z));
-                buoyPoints.Add(new Vector3(37.5f, 0f, z));
+                buoyPoints.Add(new Vector3(-45f, 0f, z));
+                buoyPoints.Add(new Vector3(45f, 0f, z));
             }
-            for (var x = -25f; x <= 25f; x += 12.5f)
-                buoyPoints.Add(new Vector3(x, 0f, 82f));
+            for (var x = -30f; x <= 30f; x += 15f)
+                buoyPoints.Add(new Vector3(x, 0f, 266f));
 
             for (var i = 0; i < buoyPoints.Count; i++)
             {

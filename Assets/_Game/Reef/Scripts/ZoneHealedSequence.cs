@@ -1,3 +1,4 @@
+using System;
 using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
@@ -24,6 +25,8 @@ namespace ReefRescue.Reef
         bool played;
 
         public float WaveRadius => wave * waveMaxRadius;
+        public bool IsPlaying => director && director.state == PlayState.Playing;
+        public event Action Finished;
 
         void Awake() => Init();
 
@@ -35,7 +38,7 @@ namespace ReefRescue.Reef
 
         void Start()
         {
-            foreach (var candidate in FindObjectsByType<ZoneAtmosphere>(FindObjectsSortMode.None))
+            foreach (var candidate in FindObjectsByType<ZoneAtmosphere>(FindObjectsInactive.Include))
                 if (candidate.Zone == zone.Zone) atmosphere = candidate;
             swim = FindFirstObjectByType<SwimController>();
         }
@@ -67,6 +70,7 @@ namespace ReefRescue.Reef
             shaftBrightness = 1f;
             Apply();
             if (swim) swim.SetLocked(this, false);
+            Finished?.Invoke();
         }
 
         void LateUpdate()

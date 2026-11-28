@@ -98,6 +98,15 @@
                 <ui:Label name="warning-sub" text="Swim to the surface" class="warning-sub" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="ivan-air" class="panel ivan-air hidden" picking-mode="Ignore">
+            <ui:VisualElement class="vital-head" picking-mode="Ignore">
+                <ui:Label text="Ivan's Air · Drop-Off" class="vital-label ivan-air-label" picking-mode="Ignore" />
+                <ui:Label name="ivan-air-value" text="100%" class="display ivan-air-value" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="meter-track" picking-mode="Ignore">
+                <ui:VisualElement name="ivan-air-fill" class="meter-fill ivan-air-fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement class="aim-area" picking-mode="Ignore">
             <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
             <ui:VisualElement name="prompt" class="panel prompt" picking-mode="Ignore">

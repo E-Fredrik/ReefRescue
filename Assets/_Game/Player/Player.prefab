@@ -400,6 +400,9 @@ GameObject:
   - component: {fileID: 4879544571229984470}
   - component: {fileID: 7499305156613437334}
   - component: {fileID: 9120905413368249068}
+  - component: {fileID: 5499892796722320873}
+  - component: {fileID: 8863170752402132560}
+  - component: {fileID: 5248619125406659047}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -681,6 +684,49 @@ MonoBehaviour:
   snipEverySeconds: 0.45
   needCutterPrompt: You need a net cutter from the shop
   cuttingPrompt: Cutting the net
+--- !u!114 &5499892796722320873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8543849423316532484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de3af418a263e8d4f839a2773481d099, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.Armor
+  stats: {fileID: 11400000, guid: 385860874eda9bf4fb3191b5bfdf21aa, type: 2}
+  equipOnStart: 0
+--- !u!114 &8863170752402132560
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8543849423316532484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fb0427ae6bb7c34cbc2be54854162d3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.DangerGoggles
+  equipOnStart: 0
+--- !u!114 &5248619125406659047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8543849423316532484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc981555a34794f4d95b25984a3ced3e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.WorldBoundary
+  boundsCenter: {x: 0, y: -8, z: 114}
+  boundsSize: {x: 92, y: 80, z: 308}
+  softMargin: 4.5
+  pushStrength: 6.5
 --- !u!1001 &970320935727710808
 PrefabInstance:
   m_ObjectHideFlags: 0

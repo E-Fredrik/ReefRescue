@@ -942,3 +942,27 @@
     margin-top: 5px;
     white-space: normal;
 }
+
+.ivan-air {
+    position: absolute;
+    left: 50%;
+    top: 132px;
+    width: 340px;
+    translate: -50% 0;
+    border-left-width: 5px;
+    border-left-color: rgb(255, 138, 61);
+    background-color: rgba(11, 56, 86, 0.88);
+}
+
+.ivan-air-label {
+    font-size: 18px;
+}
+
+.ivan-air-value {
+    font-size: 20px;
+    color: rgb(255, 201, 60);
+}
+
+.ivan-air-fill {
+    background-color: rgb(255, 138, 61);
+}

@@ -15,17 +15,17 @@ Status is updated with every feature pull request: Not started, In progress, Don
 | Feature | What it does | Status |
 |---|---|---|
 | Swimming and diving | Dive and surface in first person, with gloved hands that stroke and reach. | Done |
-| Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | In progress |
+| Oxygen and health | An oxygen meter and a health bar; low oxygen darkens the screen with a heartbeat. | Done |
 | Rescue | Out of oxygen or health, Ivan, the head lifeguard, tows you to the beach and patches you up, for a fee; your trash spills where you blacked out and can be collected again. | Done |
-| Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | In progress |
-| Money and shop | Money for every item, correct sort, healed zone and first discovery; a shop with bigger tanks, bigger bags, faster fins, a torch, a net cutter, armor and danger goggles. | In progress |
-| Trash Log | Every trash type as a grey silhouette until you find it, then its name, rarity and where it came from. | In progress |
-| Reef zones | 3 zones (shallow lagoon, coral garden, deep drop-off), each with a health score raised by removing trash and planting coral. | In progress |
-| Zone healing | At 100% the camera pans over the zone as a colour wave turns bleached coral healthy, fish swarm in and light shafts brighten. | In progress |
-| Sea creatures | Reef fish, stinging jellyfish that thin out as a zone heals, pufferfish that puff up when you get close, and a sea turtle caught in a ghost net. | In progress |
-| Story | You are a lifeguard in training at a beach town that will close if its reef dies, with Ivan as your mentor; the story unfolds as you heal each zone and find out where the trash comes from. | In progress |
+| Trash and sorting | 15 trash types in 4 rarities, a bag with limited space, and 4 recycling bins (plastic, metal, glass, hazardous) with an ocean fact for every correct sort. | Done |
+| Money and shop | Money for every item, correct sort, healed zone and first discovery; a shop with bigger tanks, bigger bags, faster fins, a torch, a net cutter, armor and danger goggles. | Done |
+| Trash Log | Every trash type as a grey silhouette until you find it, then its name, rarity and where it came from. | Done |
+| Reef zones | 3 zones (shallow lagoon, coral garden, deep drop-off), each with a health score raised by removing trash and planting coral. | Done |
+| Zone healing | At 100% the camera pans over the zone as a colour wave turns bleached coral healthy, fish swarm in and light shafts brighten. | Done |
+| Sea creatures | Reef fish, stinging jellyfish that thin out as a zone heals, pufferfish that puff up when you get close, and a sea turtle caught in a ghost net. | Done |
+| Story | You are a lifeguard in training at a beach town that will close if its reef dies, with Ivan as your mentor; the story unfolds as you heal each zone and find out where the trash comes from. | Done |
 | HUD and menus | Oxygen, health, money, bag and Beach Rating always on screen, a main menu, a pause menu and a dialogue box for the story. | Done |
-| Choices and endings | Sort your trash or dump it for quick cash, free a trapped sea turtle, and decide at the town meeting whether to fix the source of the pollution; a Beach Rating and two endings show what your choices changed, closing with the SDG 14 message. | In progress |
+| Choices and endings | Sort your trash or dump it for quick cash, free a trapped sea turtle, and decide at the town meeting whether to fix the source of the pollution; a Beach Rating and two endings show what your choices changed, closing with the SDG 14 message. | Done |
 
 ## Progress so far
 
@@ -78,6 +78,9 @@ Status is updated with every feature pull request: Not started, In progress, Don
 - Remaining 9 trash types ready: glass bottle, flip-flop, fishing line, plastic crate, tyre, rusty paint can, shopping trolley, ghost net and underwater camera added as prefabs, Trash Log entries and spillable items with their rarity, bin type and source.
 - Zone 2 and the storm drain ready: a deeper coral garden full of corals, kelp and rocks with its own health, planting spots and healed animation, and a storm drain at the edge of the lagoon that clouds the water as it pours out. A healed zone can now lose health again and greys back, then recovers its colour once it is cleaned up again. Covered by automated tests.
 - Beach & trash polish: the lifeguard tower is solid with a walkable stair ramp and sittable chair, the dock has a full-width planked ramp matching the dock texture and rope rails down to the beach, trash items are scaled up with high-contrast rarity-coloured outlines and glow, and trash pickup (by material), bag full, spill, recovery and Trash Log discovery all play distinct sound effects. Covered by automated tests.
+- Dock foundation & world expansion: extended cylindrical timber pilings and beams under the wooden dock so every piling extends 1.35m deep into the beach sand and lagoon seabed without floating; expanded ocean surface, coastal headlands, far reef islands with lighthouse, buoy perimeter, and smooth terrain slope bridges connecting Zones 1 -> 2 -> 3. Covered by automated tests.
+- Zone 3 Deep Drop-Off, Gear Shop completion & audio landscape: added Zone 3 (`P_Zone3_DropOff`, `P_Zone3_Atmosphere`, bleached/healed URP volumes, ghost-net sea turtle, deep schools and hazards), expanded Gear Shop to all 7 upgrades (Tank, Bag, Fins, Torch, Net Cutter, Dive Armor with repair, Danger Goggles), and added healed-reef crossfade music, rain storm, whale call, seagull, armor block/break, zone heal stinger, and ending fanfare cues. Covered by automated tests.
+- Complete Story, Town Meeting & Endings: added Pelangi Bay Chapter 2 (rain night storm drain setback, Trash Log evidence), Chapter 3 (Trapped Ivan underwater air timer & ghost net rescue + Sea Turtle rescue), Beach Rating & animated tourist crowds, Pelangi Plan props (Sari's Shack, palm trees, drain trash trap, cup deposit stand, net drop-off bin), interactive townsfolk dialogue, Town Meeting choice (Ending A Pelangi Plan flyover vs. Ending B short-term celebration), SDG 14 finale card with ocean stats, and full 3-zone / 7-gear / story save-load persistence. Covered by automated tests (280/280 EditMode tests passing).
 
 ## Getting started
 

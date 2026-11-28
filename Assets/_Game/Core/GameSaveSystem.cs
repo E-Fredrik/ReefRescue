@@ -16,8 +16,21 @@ namespace ReefRescue.Core
         public int tankLevel;
         public int bagLevel;
         public int finsLevel;
+        public bool hasTorch;
+        public bool hasNetCutter;
+        public bool hasArmor;
+        public float armorDurability;
+        public bool hasDangerGoggles;
         public float zone1Health;
+        public float zone2Health;
+        public float zone3Health;
+        public float beachRating;
         public int storyStep;
+        public int storyChapter;
+        public bool rainNightDone;
+        public bool turtleFreed;
+        public bool ivanFreed;
+        public int endingChoice;
         public int tutorialStep;
         public bool tutorialDone;
         public Vector3 playerPos;
@@ -26,6 +39,8 @@ namespace ReefRescue.Core
         public List<string> discoveredTrashNames = new List<string>();
         public List<string> collectedTrashIds = new List<string>();
         public List<int> plantedSpotIndices = new List<int>();
+        public List<int> zone2PlantedIndices = new List<int>();
+        public List<int> zone3PlantedIndices = new List<int>();
     }
 
     public static class GameSaveSystem

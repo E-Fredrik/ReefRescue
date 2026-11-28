@@ -643,5 +643,135 @@ namespace ReefRescue.Tests
             var shopDoc = shopUi.GetComponent<UnityEngine.UIElements.UIDocument>();
             Assert.Greater(menusDoc.sortingOrder, shopDoc.sortingOrder, "Main/Pause Menus must sort above Gear Shop UI");
         }
+
+        [Test]
+        public void DockFoundationPilingsReachIntoSandWithoutFloating()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var dock = GameObject.Find("P_Dock");
+                Assert.IsNotNull(dock, "P_Dock missing in Main scene");
+                var foundation = dock.transform.Find("DockFoundation");
+                Assert.IsNotNull(foundation, "DockFoundation missing on P_Dock");
+
+                var groundColliders = new System.Collections.Generic.List<Collider>();
+                foreach (var path in new[] { "P_Beach", "GreyBox/Zone1_Lagoon/Slope", "P_Seabed_Lagoon" })
+                {
+                    var go = GameObject.Find(path);
+                    if (!go) continue;
+                    foreach (var col in go.GetComponentsInChildren<Collider>(true))
+                        groundColliders.Add(col);
+                }
+                Assert.IsNotEmpty(groundColliders, "Ground colliders missing under dock");
+
+                Physics.SyncTransforms();
+                var pilingCount = 0;
+                foreach (Transform child in foundation)
+                {
+                    if (!child.name.StartsWith("Piling_")) continue;
+                    pilingCount++;
+                    var col = child.GetComponent<Collider>();
+                    Assert.IsNotNull(col, $"Piling {child.name} missing Collider");
+
+                    var c = col.bounds.center;
+                    var ray = new Ray(new Vector3(c.x, 12f, c.z), Vector3.down);
+                    var hitAny = false;
+                    var groundY = float.MinValue;
+                    foreach (var gc in groundColliders)
+                    {
+                        if (gc.Raycast(ray, out var hit, 40f) && hit.point.y > groundY)
+                        {
+                            groundY = hit.point.y;
+                            hitAny = true;
+                        }
+                    }
+                    Assert.IsTrue(hitAny, $"Piling {child.name} has no ground below it");
+                    Assert.LessOrEqual(col.bounds.min.y, groundY - 0.25f, $"Piling {child.name} bottom floats above ground ({col.bounds.min.y:F2} vs ground {groundY:F2})");
+                    Assert.GreaterOrEqual(col.bounds.max.y, dock.transform.position.y - 0.45f, $"Piling {child.name} top fails to meet dock framing");
+                }
+                Assert.GreaterOrEqual(pilingCount, 6, "DockFoundation must include pilings along both sides");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void GearShopHasAllSevenUpgradesAndSupportsArmorRepair()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<ShopSettings>("Assets/_Game/TrashBeach/Data/SO_Shop.asset");
+            var stats = AssetDatabase.LoadAssetAtPath<ReefRescue.Creatures.CreatureStats>("Assets/_Game/Creatures/Data/SO_CreatureStats.asset");
+            Assert.IsNotNull(settings);
+            Assert.IsNotNull(stats);
+            Assert.AreEqual(7, settings.Upgrades.Count);
+
+            var go = new GameObject("ShopTestGo");
+            try
+            {
+                var wallet = go.AddComponent<Wallet>();
+                var armor = go.AddComponent<ReefRescue.Creatures.Armor>();
+                armor.Init(stats);
+                var shop = go.AddComponent<Shop>();
+                shop.Init(settings, wallet);
+                shop.AttachPlayerGear(null, armor, null);
+
+                wallet.Add(500);
+                Assert.AreEqual(PurchaseState.Ready, shop.TryBuy(UpgradeKind.Armor));
+                Assert.IsTrue(armor.IsOwned);
+                Assert.IsFalse(shop.NeedsArmorRepair);
+
+                Assert.IsTrue(armor.TryBlock(20f));
+                Assert.IsTrue(shop.NeedsArmorRepair);
+                Assert.AreEqual(settings.ArmorRepairCost, shop.CurrentCost(UpgradeKind.Armor));
+
+                Assert.AreEqual(PurchaseState.Ready, shop.TryBuy(UpgradeKind.Armor));
+                Assert.IsFalse(shop.NeedsArmorRepair);
+                Assert.AreEqual(armor.MaxDurability, armor.Durability, 0.01f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PelangiPlanPropsTogglesVisibilityAndAllFifteenTrashTypesExistInScene()
+        {
+            var propA = new GameObject("PropA");
+            var host = new GameObject("PropsHost");
+            try
+            {
+                var pelangi = host.AddComponent<PelangiPlanProps>();
+                pelangi.SetTargets(new[] { propA }, null);
+                pelangi.Show(true);
+                Assert.IsTrue(pelangi.IsShown);
+                Assert.IsTrue(propA.activeSelf);
+                pelangi.Show(false);
+                Assert.IsFalse(pelangi.IsShown);
+                Assert.IsFalse(propA.activeSelf);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(propA);
+            }
+
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var uniqueTypes = new System.Collections.Generic.HashSet<TrashType>();
+                foreach (var item in Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
+                    if (item && item.Type) uniqueTypes.Add(item.Type);
+                Assert.GreaterOrEqual(uniqueTypes.Count, 15, "All 15 trash types should be placed across Zones 1-3");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
     }
 }

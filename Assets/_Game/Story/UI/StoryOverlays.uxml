@@ -1,0 +1,110 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/Story/UI/StoryOverlays.uss" />
+    <ui:VisualElement name="story-root" class="root story-root" picking-mode="Ignore">
+
+        <ui:VisualElement name="rain-screen" class="story-overlay hidden" picking-mode="Ignore">
+            <ui:VisualElement class="rain-backdrop" picking-mode="Ignore">
+                <ui:Label text="NIGHTFALL · PELANGI BAY" class="eyebrow rain-eyebrow" picking-mode="Ignore" />
+                <ui:Label name="rain-title" text="Heavy storm rains sweep down the hills..." class="display rain-title" picking-mode="Ignore" />
+                <ui:Label name="rain-sub" text="Town runoff floods through the storm drain into the shallow lagoon." class="rain-sub" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="meeting-screen" class="story-overlay hidden">
+            <ui:VisualElement class="story-shade" />
+            <ui:VisualElement class="panel story-modal">
+                <ui:Label text="TOWN MEETING · LIFEGUARD TOWER" class="eyebrow modal-eyebrow" />
+                <ui:Label text="The Future of Pelangi Bay" class="display modal-title" />
+                <ui:Label text="Pak Hadi opens the floor after reviewing your Trash Log evidence. Every coral reef is healing — now decide how Pelangi Bay moves forward." class="modal-lead" />
+
+                <ui:VisualElement class="stats-row">
+                    <ui:VisualElement class="stat-chip">
+                        <ui:Label text="BEACH RATING" class="chip-label" />
+                        <ui:Label name="meeting-rating" text="0 / 100" class="display chip-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="stat-chip">
+                        <ui:Label text="YOUR COINS" class="chip-label" />
+                        <ui:Label name="meeting-coins" text="0 coins" class="display chip-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="stat-chip">
+                        <ui:Label text="TRASH LOG" class="chip-label" />
+                        <ui:Label name="meeting-log" text="0 / 15" class="display chip-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="stat-chip">
+                        <ui:Label text="SEA TURTLE" class="chip-label" />
+                        <ui:Label name="meeting-turtle" text="Caught" class="display chip-value" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="choice-row">
+                    <ui:VisualElement name="choice-a-card" class="choice-card choice-a">
+                        <ui:Label text="ENDING A · PELANGI BAY REBORN" class="eyebrow choice-tag" />
+                        <ui:Label text="Fund the Pelangi Plan" class="display choice-title" />
+                        <ui:Label text="Fit a trash trap on the storm drain, switch Sari's Shack to reusable cups with deposits, place a fishing net bin on the dock, and fund monthly beach cleanups." class="choice-desc" />
+                        <ui:Label name="choice-a-req" text="Requires Beach Rating 60+ &amp; 150 coins" class="choice-req" />
+                        <ui:Button name="btn-fund-plan" class="choice-btn primary">
+                            <ui:Label text="FUND THE PELANGI PLAN (150 COINS)" class="display btn-label" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="choice-card choice-b">
+                        <ui:Label text="ENDING B · THE TIDE COMES BACK" class="eyebrow choice-tag-b" />
+                        <ui:Label text="Keep Your Savings" class="display choice-title" />
+                        <ui:Label text="Leave town habits unchanged and keep all your dive earnings. The reefs are clean for now, though runoff and single-use plastics remain unaddressed." class="choice-desc" />
+                        <ui:Label text="Available at any Beach Rating" class="choice-req ok" />
+                        <ui:Button name="btn-keep-money" class="choice-btn secondary">
+                            <ui:Label text="KEEP THE MONEY" class="display btn-label" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="modal-footer">
+                    <ui:Button name="btn-meeting-later" class="close-button">
+                        <ui:Label text="Return to Beach First" class="close-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="sdg-screen" class="story-overlay hidden">
+            <ui:VisualElement class="story-shade strong" />
+            <ui:VisualElement class="panel story-modal sdg-modal">
+                <ui:Label name="sdg-ending-tag" text="ENDING A · PELANGI BAY REBORN" class="eyebrow modal-eyebrow" />
+                <ui:Label name="sdg-ending-title" text="Pelangi Bay Reborn" class="display sdg-title" />
+                <ui:Label name="sdg-ending-quote" text="&quot;You didn't just clean the reef. You stopped it getting dirty.&quot; — Ivan" class="sdg-quote" />
+
+                <ui:VisualElement class="sdg-grid">
+                    <ui:VisualElement class="sdg-col">
+                        <ui:Label text="UN SDG 14 · LIFE BELOW WATER" class="eyebrow sdg-sec-head" />
+                        <ui:Label text="Target 14.1 — Prevent and reduce marine pollution of all kinds, especially land-based runoff, single-use plastics, and abandoned fishing gear." class="sdg-bullet" />
+                        <ui:Label text="Target 14.2 — Sustainably manage, protect, and restore marine and coastal ecosystems such as coral reefs." class="sdg-bullet" />
+                        <ui:Label text="YOUR DIVE IMPACT" class="eyebrow sdg-sec-head mt-12" />
+                        <ui:Label name="sdg-stats" text="Beach Rating: 0/100 · Trash Logged: 0/15" class="sdg-stats" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="sdg-col">
+                        <ui:Label text="WHAT YOU CAN DO TODAY" class="eyebrow sdg-sec-head" />
+                        <ui:Label text="1. Carry a reusable bottle and bag to the beach and refuse plastic straws and cups." class="sdg-action" />
+                        <ui:Label text="2. Sort your rubbish at home and at school into the right recycling bins." class="sdg-action" />
+                        <ui:Label text="3. Join or organise one beach or river cleanup this year." class="sdg-action" />
+                        <ui:Label text="4. Report lost fishing nets or illegal dumping to local authorities instead of leaving them." class="sdg-action" />
+                        <ui:Label text="TEAM · ELIFELE, DAVE, REI, KENNETH · PELANGI BAY" class="sdg-credits" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="sdg-actions-bar">
+                    <ui:Button name="btn-replay-meeting" class="choice-btn primary hidden">
+                        <ui:Label text="REPLAY TOWN MEETING" class="display btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="btn-continue-world" class="choice-btn secondary">
+                        <ui:Label text="EXPLORE REEF" class="display btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="btn-sdg-menu" class="choice-btn secondary">
+                        <ui:Label text="MAIN MENU" class="display btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
