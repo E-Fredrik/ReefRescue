@@ -283,7 +283,7 @@ namespace ReefRescue.TrashBeach
             toastShine.RemoveFromClassList("sweep");
             toast.schedule.Execute(() => toast.AddToClassList("show")).StartingIn(16);
             toast.schedule.Execute(() => toastShine.AddToClassList("sweep")).StartingIn(450);
-            Play(SortingSounds.Chime);
+            Play(TrashSounds.Discovery(type.Rarity));
             if (bonus > 0) toast.schedule.Execute(() => Play(SortingSounds.Coin)).StartingIn(380);
             var shownMs = (long)(settings.ToastSeconds * 1000f);
             toast.schedule.Execute(() => toast.RemoveFromClassList("show")).StartingIn(shownMs);

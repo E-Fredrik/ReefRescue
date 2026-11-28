@@ -416,5 +416,95 @@ namespace ReefRescue.Tests
             Assert.AreEqual(4, rarities.Count);
             Assert.AreEqual(4, sources.Count);
         }
+
+        [Test]
+        public void LifeguardTowerModelGeneratesSolidColliders()
+        {
+            var tower = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Models/SM_LifeguardTower.fbx");
+            Assert.IsNotNull(tower);
+            var colliders = tower.GetComponentsInChildren<Collider>(true);
+            Assert.IsNotEmpty(colliders);
+            var hasSolid = false;
+            foreach (var col in colliders)
+                if (col && !col.isTrigger) hasSolid = true;
+            Assert.IsTrue(hasSolid);
+        }
+
+        [Test]
+        public void DockPrefabHasWalkableRampFromSandToDeck()
+        {
+            var dock = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_Dock.prefab");
+            Assert.IsNotNull(dock);
+            var ramp = dock.transform.Find("DockSteps/DockRampCollider");
+            Assert.IsNotNull(ramp);
+            var box = ramp.GetComponent<BoxCollider>();
+            Assert.IsNotNull(box);
+            Assert.IsFalse(box.isTrigger);
+
+            var slope = Vector3.Angle(ramp.up, Vector3.up);
+            Assert.Greater(slope, 5f);
+            Assert.LessOrEqual(slope, 45f);
+
+            var invRoot = dock.transform.worldToLocalMatrix;
+            var lowEnd = invRoot.MultiplyPoint3x4(ramp.TransformPoint(box.center + new Vector3(0f, box.size.y * 0.5f, -box.size.z * 0.5f)));
+            var highEnd = invRoot.MultiplyPoint3x4(ramp.TransformPoint(box.center + new Vector3(0f, box.size.y * 0.5f, box.size.z * 0.5f)));
+            Assert.Less(lowEnd.z, -11f);
+            Assert.LessOrEqual(lowEnd.y, -0.60f);
+            Assert.GreaterOrEqual(highEnd.z, -10.1f);
+            Assert.GreaterOrEqual(highEnd.y, -0.05f);
+        }
+
+        [Test]
+        public void TrashHighlightPulsesAndBrightensWhenFocused()
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                var intensity = TrashHighlight.ComputeIntensity(i * 0.45f, i * 1.1f, false);
+                Assert.GreaterOrEqual(intensity, 0.22f - 0.0001f);
+                Assert.LessOrEqual(intensity, 0.55f + 0.0001f);
+            }
+            Assert.AreEqual(1.15f, TrashHighlight.ComputeIntensity(0f, 0f, true), 0.0001f);
+
+            var colors = new System.Collections.Generic.HashSet<Color>();
+            foreach (Rarity r in System.Enum.GetValues(typeof(Rarity)))
+                Assert.IsTrue(colors.Add(TrashHighlight.ColorFor(r)), r.ToString());
+
+            var go = new GameObject("TrashHighlightTest");
+            var item = go.AddComponent<TrashItem>();
+            var highlight = go.AddComponent<TrashHighlight>();
+            item.SetFocused(true);
+            Assert.IsTrue(highlight.IsFocused);
+            item.SetFocused(false);
+            Assert.IsFalse(highlight.IsFocused);
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void TrashSoundsGeneratesDistinctClipsForMaterialsAndRarities()
+        {
+            var pickupClips = new System.Collections.Generic.HashSet<AudioClip>();
+            foreach (BinType bin in System.Enum.GetValues(typeof(BinType)))
+            {
+                var clip = TrashSounds.Pickup(bin);
+                Assert.IsNotNull(clip, bin.ToString());
+                Assert.Greater(clip.samples, 0, bin.ToString());
+                Assert.IsTrue(pickupClips.Add(clip), bin.ToString());
+            }
+
+            Assert.IsNotNull(TrashSounds.BagFull);
+            Assert.Greater(TrashSounds.BagFull.samples, 0);
+            Assert.IsNotNull(TrashSounds.Spill);
+            Assert.Greater(TrashSounds.Spill.samples, 0);
+            Assert.IsNotNull(TrashSounds.Recover);
+            Assert.Greater(TrashSounds.Recover.samples, 0);
+
+            var commonLen = TrashSounds.Discovery(Rarity.Common).length;
+            var uncommonLen = TrashSounds.Discovery(Rarity.Uncommon).length;
+            var rareLen = TrashSounds.Discovery(Rarity.Rare).length;
+            var legendaryLen = TrashSounds.Discovery(Rarity.Legendary).length;
+            Assert.Less(commonLen, uncommonLen);
+            Assert.Less(uncommonLen, rareLen);
+            Assert.Less(rareLen, legendaryLen);
+        }
     }
 }
