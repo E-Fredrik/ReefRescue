@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ReefRescue.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -19,6 +20,8 @@ namespace ReefRescue.Player
 
         public bool IsFrozen { get; private set; }
         public bool IsMenuOpen => openMenu != null;
+        public bool IsMainMenuOpen => openMenu != null && openMenu == mainMenu;
+        public bool IsTransitioning { get; private set; }
         public bool HasStarted { get; private set; }
 
         public event Action Started;
@@ -26,6 +29,13 @@ namespace ReefRescue.Player
         VisualElement mainMenu;
         VisualElement pauseMenu;
         VisualElement openMenu;
+        VisualElement saveDrawer;
+        ScrollView saveList;
+        Label saveEmpty;
+        Label continueSub;
+        Label saveStatus;
+        Label audioLabel;
+        Button continueBtn;
         InputAction pause;
 
         void Awake()
@@ -40,10 +50,36 @@ namespace ReefRescue.Player
             var root = GetComponent<UIDocument>().rootVisualElement;
             mainMenu = root.Q("main-menu");
             pauseMenu = root.Q("pause-menu");
-            root.Q<Button>("play").clicked += Play;
-            root.Q<Button>("resume").clicked += Resume;
-            root.Q<Button>("main-quit").clicked += Quit;
-            root.Q<Button>("pause-quit").clicked += Quit;
+            saveDrawer = root.Q("save-drawer");
+            saveList = root.Q<ScrollView>("save-list");
+            saveEmpty = root.Q<Label>("save-empty");
+            continueBtn = root.Q<Button>("continue");
+            continueSub = root.Q<Label>("continue-sub");
+            saveStatus = root.Q<Label>("save-status");
+            audioLabel = root.Q<Label>("audio-label");
+
+            if (continueBtn != null) continueBtn.clicked += ContinueGame;
+            var playBtn = root.Q<Button>("play");
+            if (playBtn != null) playBtn.clicked += PlayNewGame;
+            var filesBtn = root.Q<Button>("save-files");
+            if (filesBtn != null) filesBtn.clicked += ToggleSaveDrawer;
+            var newFileBtn = root.Q<Button>("new-file-btn");
+            if (newFileBtn != null) newFileBtn.clicked += PlayNewGame;
+            var closeDrawerBtn = root.Q<Button>("close-drawer-btn");
+            if (closeDrawerBtn != null) closeDrawerBtn.clicked += CloseSaveDrawer;
+            var resumeBtn = root.Q<Button>("resume");
+            if (resumeBtn != null) resumeBtn.clicked += Resume;
+            var saveGameBtn = root.Q<Button>("save-game");
+            if (saveGameBtn != null) saveGameBtn.clicked += SaveFromPause;
+            var toggleAudioBtn = root.Q<Button>("toggle-audio");
+            if (toggleAudioBtn != null) toggleAudioBtn.clicked += ToggleAudio;
+            var backMenuBtn = root.Q<Button>("back-to-menu");
+            if (backMenuBtn != null) backMenuBtn.clicked += ReturnToMainMenu;
+            var mainQuit = root.Q<Button>("main-quit");
+            if (mainQuit != null) mainQuit.clicked += Quit;
+            var pauseQuit = root.Q<Button>("pause-quit");
+            if (pauseQuit != null) pauseQuit.clicked += Quit;
+
             root.Query<Button>(className: "menu-item").ForEach(WireHover);
             pause.performed += OnPausePressed;
             pause.Enable();
@@ -60,28 +96,150 @@ namespace ReefRescue.Player
 
         void Start()
         {
-            if (showMainMenuOnStart) Open(mainMenu);
-            else HasStarted = true;
+            if (showMainMenuOnStart && string.IsNullOrEmpty(GameSessionController.PendingSlotId) && !GameSessionController.PendingStartNewGame)
+            {
+                RefreshMainMenuState();
+                Open(mainMenu);
+            }
+            else
+            {
+                HasStarted = true;
+            }
+        }
+
+        public void StartNewGameFromMainMenu()
+        {
+            CloseSaveDrawer();
+            Close(mainMenu);
+            if (HasStarted) return;
+            HasStarted = true;
+            Started?.Invoke();
+        }
+
+        public void CloseMainMenuWithoutNewIntro()
+        {
+            CloseSaveDrawer();
+            HasStarted = true;
+            Close(mainMenu);
         }
 
         void OnPausePressed(InputAction.CallbackContext context)
         {
-            if (openMenu == null) Open(pauseMenu);
-            else if (openMenu == pauseMenu) Resume();
+            if (openMenu == pauseMenu)
+            {
+                Resume();
+                return;
+            }
+            if (openMenu == mainMenu)
+            {
+                if (saveDrawer != null && !saveDrawer.ClassListContains("hidden")) CloseSaveDrawer();
+                return;
+            }
+            // Close active in-game panels (Gear Shop, Recycling Bins, Trash Log) before opening Pause Menu
+            if (ModalUiCoordinator.TryCloseTopModal())
+            {
+                PlaySfx(UiSounds.Click);
+                return;
+            }
+            Open(pauseMenu);
         }
 
         void Open(VisualElement menu)
         {
+            if (menu == null) return;
+            ModalUiCoordinator.CloseAllModals();
             openMenu = menu;
+            IsTransitioning = false;
             menu.RemoveFromClassList("hidden");
             menu.schedule.Execute(() =>
             {
                 menu.EnableInClassList("open", openMenu == menu);
-                if (openMenu == menu) menu.Q<Button>(className: "menu-item").Focus();
+                if (openMenu == menu) FocusFirstVisibleButton(menu);
             }).StartingIn(16);
             SetGameUiVisible(false);
-            sfx.PlayOneShot(UiSounds.Open);
+            if (menu == pauseMenu && saveStatus != null) saveStatus.text = "Save current dive progress";
+            PlaySfx(UiSounds.Open);
             if (!IsFrozen) Freeze();
+        }
+
+        void FocusFirstVisibleButton(VisualElement menu)
+        {
+            var buttons = menu.Query<Button>(className: "menu-item").ToList();
+            foreach (var b in buttons)
+            {
+                if (!b.ClassListContains("hidden"))
+                {
+                    b.Focus();
+                    return;
+                }
+            }
+        }
+
+        void RefreshMainMenuState()
+        {
+            var latest = GameSaveSystem.GetLatest();
+            if (continueBtn != null)
+                continueBtn.EnableInClassList("hidden", latest == null);
+            if (continueSub != null && latest != null)
+                continueSub.text = $"{latest.slotName} · {latest.coins} coins · {Mathf.RoundToInt(latest.zone1Health * 100f)}% reef";
+            RefreshSaveList();
+        }
+
+        void ToggleSaveDrawer()
+        {
+            if (saveDrawer == null) return;
+            var hidden = saveDrawer.ClassListContains("hidden");
+            if (hidden)
+            {
+                RefreshSaveList();
+                saveDrawer.RemoveFromClassList("hidden");
+            }
+            else
+            {
+                saveDrawer.AddToClassList("hidden");
+            }
+            PlaySfx(UiSounds.Click);
+        }
+
+        void CloseSaveDrawer()
+        {
+            if (saveDrawer != null) saveDrawer.AddToClassList("hidden");
+        }
+
+        void RefreshSaveList()
+        {
+            if (saveList == null) return;
+            saveList.Clear();
+            var slots = GameSaveSystem.ListSlots();
+            if (saveEmpty != null) saveEmpty.EnableInClassList("hidden", slots.Count > 0);
+            foreach (var slot in slots)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("save-slot-row");
+
+                var info = new VisualElement();
+                info.AddToClassList("save-slot-info");
+                var nameLbl = new Label(slot.slotName);
+                nameLbl.AddToClassList("display");
+                nameLbl.AddToClassList("save-slot-name");
+                var meta = new Label($"{slot.coins} coins · {Mathf.RoundToInt(slot.zone1Health * 100f)}% reef");
+                meta.AddToClassList("save-slot-meta");
+                info.Add(nameLbl);
+                info.Add(meta);
+
+                var id = slot.slotId;
+                var loadBtn = new Button(() => LoadFile(id)) { text = "LOAD" };
+                loadBtn.AddToClassList("save-action-btn");
+                loadBtn.AddToClassList("primary");
+                var delBtn = new Button(() => DeleteFile(id)) { text = "DELETE" };
+                delBtn.AddToClassList("save-action-btn");
+                delBtn.AddToClassList("danger");
+
+                row.Add(info);
+                row.Add(loadBtn);
+                row.Add(delBtn);
+                saveList.Add(row);
+            }
         }
 
         void WireHover(Button button)
@@ -89,28 +247,73 @@ namespace ReefRescue.Player
             button.RegisterCallback<PointerEnterEvent>(_ => button.Focus());
             button.RegisterCallback<FocusInEvent>(_ =>
             {
-                if (openMenu != null) sfx.PlayOneShot(UiSounds.Click, hoverVolume);
+                if (openMenu != null) PlaySfx(UiSounds.Click, hoverVolume);
             });
         }
 
-        void Play()
+        void ContinueGame()
         {
-            Close(mainMenu);
-            if (HasStarted) return;
-            HasStarted = true;
-            Started?.Invoke();
+            PlaySfx(UiSounds.Click);
+            if (GameSessionController.Instance) GameSessionController.Instance.ContinueLatest();
+            else PlayNewGame();
+        }
+
+        void PlayNewGame()
+        {
+            PlaySfx(UiSounds.Click);
+            if (GameSessionController.Instance) GameSessionController.Instance.StartNewGame();
+            else StartNewGameFromMainMenu();
+        }
+
+        void LoadFile(string slotId)
+        {
+            PlaySfx(UiSounds.Click);
+            if (GameSessionController.Instance) GameSessionController.Instance.LoadSlot(slotId);
+        }
+
+        void DeleteFile(string slotId)
+        {
+            PlaySfx(UiSounds.Click);
+            if (GameSessionController.Instance) GameSessionController.Instance.DeleteSlot(slotId);
+            else GameSaveSystem.Delete(slotId);
+            RefreshMainMenuState();
+        }
+
+        void SaveFromPause()
+        {
+            PlaySfx(UiSounds.Click);
+            if (GameSessionController.Instance && GameSessionController.Instance.SaveCurrent() && saveStatus != null)
+                saveStatus.text = "Saved to current dive file!";
+        }
+
+        void ToggleAudio()
+        {
+            AudioListener.volume = AudioListener.volume > 0.1f ? 0f : 1f;
+            if (audioLabel != null)
+                audioLabel.text = AudioListener.volume > 0.1f ? "SOUND: ON" : "SOUND: MUTE";
+            PlaySfx(UiSounds.Click);
+        }
+
+        void ReturnToMainMenu()
+        {
+            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+            Close(pauseMenu);
+            RefreshMainMenuState();
+            Open(mainMenu);
+            FindAnyObjectByType<ReefRescue.Story.MainMenuHeroCamera>()?.SnapToHero();
         }
 
         void Resume() => Close(pauseMenu);
 
         void Close(VisualElement menu)
         {
-            if (openMenu != menu) return;
+            if (menu == null || openMenu != menu) return;
             openMenu = null;
+            IsTransitioning = true;
             menu.focusController?.focusedElement?.Blur();
             menu.RemoveFromClassList("open");
             menu.schedule.Execute(() => FinishClosing(menu)).StartingIn(closeAnimationMs);
-            sfx.PlayOneShot(UiSounds.Click);
+            PlaySfx(UiSounds.Click);
             Unfreeze();
         }
 
@@ -118,11 +321,13 @@ namespace ReefRescue.Player
         {
             if (openMenu == menu) return;
             menu.AddToClassList("hidden");
+            IsTransitioning = false;
             if (openMenu == null) SetGameUiVisible(true);
         }
 
         void SetGameUiVisible(bool visible)
         {
+            if (hiddenWhileMenuOpen == null) return;
             foreach (var document in hiddenWhileMenuOpen)
             {
                 if (!document) continue;
@@ -148,9 +353,14 @@ namespace ReefRescue.Player
             if (swim) swim.SetLocked(this, false);
         }
 
+        void PlaySfx(AudioClip clip, float volume = 1f)
+        {
+            if (sfx && clip) sfx.PlayOneShot(clip, volume);
+        }
+
         void Quit()
         {
-            sfx.PlayOneShot(UiSounds.Click);
+            PlaySfx(UiSounds.Click);
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else

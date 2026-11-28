@@ -446,5 +446,58 @@ namespace ReefRescue.Tests
             Assert.IsTrue(tools.TorchOn);
             Object.DestroyImmediate(go);
         }
+
+        [Test]
+        public void StaminaDrainsExhaustsAndRecoversAfterDelay()
+        {
+            var stamina = 100f;
+            var delay = 0f;
+            var exhausted = false;
+
+            Assert.IsTrue(SwimController.StepStamina(ref stamina, 100f, true, true, false, 2f, ref delay, ref exhausted, 25f, 20f, 18f, 0.5f, 0.2f));
+            Assert.AreEqual(50f, stamina, 1e-4f);
+            Assert.IsFalse(exhausted);
+
+            Assert.IsFalse(SwimController.StepStamina(ref stamina, 100f, true, true, false, 2.5f, ref delay, ref exhausted, 25f, 20f, 18f, 0.5f, 0.2f));
+            Assert.AreEqual(0f, stamina, 1e-4f);
+            Assert.IsTrue(exhausted);
+
+            // Delay ticks down before recovery begins
+            SwimController.StepStamina(ref stamina, 100f, false, false, false, 0.5f, ref delay, ref exhausted, 25f, 20f, 18f, 0.5f, 0.2f);
+            Assert.AreEqual(0f, stamina, 1e-4f);
+
+            // Recovers above threshold clears exhaustion
+            SwimController.StepStamina(ref stamina, 100f, false, false, false, 2.0f, ref delay, ref exhausted, 25f, 20f, 18f, 0.5f, 0.2f);
+            Assert.GreaterOrEqual(stamina, 20f);
+            Assert.IsFalse(exhausted);
+        }
+
+        [Test]
+        public void JumpAndSwimVelocityPhysicsBehaveSmoothly()
+        {
+            Assert.AreEqual(5.4f, SwimController.ComputeJumpSpeed(true, 0f, true, -1f, 5.4f), 1e-4f);
+            Assert.AreEqual(5.4f, SwimController.ComputeJumpSpeed(false, 0.1f, true, -1f, 5.4f), 1e-4f);
+            Assert.AreEqual(-1f, SwimController.ComputeJumpSpeed(false, 0f, true, -1f, 5.4f), 1e-4f);
+
+            var glided = SwimController.StepSwimVelocity(Vector3.forward * 3f, Vector3.zero, 7f, 2.4f, 0.5f);
+            Assert.Greater(glided.z, 0.1f);
+            Assert.Less(glided.z, 3f);
+
+            Assert.Greater(PlayerSounds.Hurt.samples, 0);
+            Assert.Greater(PlayerSounds.SandStep.samples, 0);
+            Assert.Greater(PlayerSounds.WoodStep.samples, 0);
+            Assert.Greater(PlayerSounds.DiveSplash.samples, 0);
+            Assert.Greater(PlayerSounds.SurfaceBreach.samples, 0);
+        }
+
+        [Test]
+        public void WorldBoundaryPushesPlayerInsideBuoyPerimeter()
+        {
+            var bounds = new Bounds(new Vector3(0f, 0f, 22f), new Vector3(76f, 60f, 120f));
+            Assert.AreEqual(Vector3.zero, WorldBoundary.ComputeBoundaryPush(new Vector3(0f, 0f, 20f), bounds, 4.5f));
+            Assert.Less(WorldBoundary.ComputeBoundaryPush(new Vector3(37f, 0f, 20f), bounds, 4.5f).x, 0f);
+            Assert.Greater(WorldBoundary.ComputeBoundaryPush(new Vector3(-37f, 0f, 20f), bounds, 4.5f).x, 0f);
+            Assert.Less(WorldBoundary.ComputeBoundaryPush(new Vector3(0f, 0f, 81f), bounds, 4.5f).z, 0f);
+        }
     }
 }

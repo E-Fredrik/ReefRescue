@@ -13,8 +13,10 @@ namespace ReefRescue.Editor
     {
         const string MainScenePath = "Assets/Scenes/Main.unity";
         const string SlopeMeshPath = "Assets/_Game/Reef/Meshes/SM_LagoonSlope.asset";
-        const string ReefSurfaceMatPath = "Assets/_Game/Reef/Materials/M_ReefSurface.mat";
+        const string SlopeMatPath = "Assets/_Game/Reef/Materials/M_LagoonSlope.mat";
+        const string SlopeShaderName = "Reef Rescue/Beach Sand Slope";
         const string CausticsMatPath = "Assets/_Game/Reef/Materials/M_Caustics.mat";
+        const float SlopeLength = 27.0f;
 
         [MenuItem("Reef Rescue/Rebuild Lagoon Slope")]
         public static void BuildAndApply()
@@ -23,14 +25,17 @@ namespace ReefRescue.Editor
             try
             {
                 var beachSand = FindBeachSand();
-                var shorePoints = ExtractShorePoints(beachSand);
+                var shorePoints = ExtractShorePointsWithTangents(beachSand, out var beachSlopes);
                 if (shorePoints.Count < 10)
                     throw new InvalidOperationException($"Expected at least 10 shoreline vertices on SM_BeachSand, found {shorePoints.Count}.");
 
-                var slopeMesh = BuildSlopeMesh(shorePoints);
+                var seabedFloorY = SampleSeabedHeights(shorePoints);
+                var slopeMesh = BuildSlopeMesh(shorePoints, beachSlopes, seabedFloorY);
                 var savedMesh = SaveMeshAsset(slopeMesh);
-                ApplyToSceneSlope(savedMesh);
+                var slopeMat = EnsureSlopeMaterial();
+                ApplyToSceneSlope(savedMesh, slopeMat);
 
+                SeatSlopeTrash(savedMesh);
                 CheckTrashClearance(savedMesh);
 
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -39,7 +44,7 @@ namespace ReefRescue.Editor
 
                 var minShoreY = shorePoints.Min(p => p.y);
                 var maxShoreY = shorePoints.Max(p => p.y);
-                Debug.Log($"[LagoonSlopeBuilder] Built SM_LagoonSlope: shorePoints={shorePoints.Count}, shoreY=[{minShoreY:F3}, {maxShoreY:F3}], bounds={savedMesh.bounds}, materials=2.");
+                Debug.Log($"[LagoonSlopeBuilder] Built smooth SM_LagoonSlope: shorePoints={shorePoints.Count}, verts={savedMesh.vertexCount}, shoreY=[{minShoreY:F3}, {maxShoreY:F3}], bounds={savedMesh.bounds}");
             }
             catch (Exception ex)
             {
@@ -64,7 +69,7 @@ namespace ReefRescue.Editor
             throw new InvalidOperationException("Could not find SM_BeachSand in Main.unity.");
         }
 
-        static List<Vector3> ExtractShorePoints(MeshFilter beachSand)
+        static List<Vector3> ExtractShorePointsWithTangents(MeshFilter beachSand, out List<float> slopes)
         {
             var mesh = beachSand.sharedMesh;
             if (!mesh) throw new InvalidOperationException("SM_BeachSand has no sharedMesh.");
@@ -111,36 +116,102 @@ namespace ReefRescue.Editor
                 result.Add(new Vector3(b.sumX / b.count, b.sumY / b.count, maxZ));
 
             result.Sort((a, b) => a.x.CompareTo(b.x));
+
+            // Estimate gentle incoming beach tangent dy/dz near the shoreline for C1 crest continuity
+            slopes = new List<float>(result.Count);
+            foreach (var shore in result)
+            {
+                var sumInlandY = 0f;
+                var sumInlandZ = 0f;
+                var count = 0;
+                for (var i = 0; i < worldVerts.Length; i++)
+                {
+                    var w = worldVerts[i];
+                    if (Mathf.Abs(w.x - shore.x) <= 0.6f && w.z < maxZ - 0.5f && w.z > maxZ - 4.0f)
+                    {
+                        sumInlandY += w.y;
+                        sumInlandZ += w.z;
+                        count++;
+                    }
+                }
+                var slope = -0.02f;
+                if (count > 0)
+                {
+                    var avgY = sumInlandY / count;
+                    var avgZ = sumInlandZ / count;
+                    var dz = Mathf.Max(0.25f, maxZ - avgZ);
+                    slope = Mathf.Clamp((shore.y - avgY) / dz, -0.09f, 0.01f);
+                }
+                slopes.Add(slope);
+            }
             return result;
         }
 
-        static Mesh BuildSlopeMesh(List<Vector3> shorePoints)
+        static float[] SampleSeabedHeights(List<Vector3> shorePoints)
+        {
+            var heights = new float[shorePoints.Count];
+            var shoreZ = shorePoints[0].z;
+            var seabed = GameObject.Find("P_Seabed_Lagoon");
+            Collider[] cols = seabed ? seabed.GetComponentsInChildren<Collider>(true) : Array.Empty<Collider>();
+            Physics.SyncTransforms();
+
+            for (var i = 0; i < shorePoints.Count; i++)
+            {
+                var found = false;
+                var ray = new Ray(new Vector3(shorePoints[i].x, 5f, shoreZ + SlopeLength), Vector3.down);
+                foreach (var c in cols)
+                {
+                    if (!c || !c.enabled) continue;
+                    if (c.Raycast(ray, out var hit, 30f))
+                    {
+                        heights[i] = hit.point.y;
+                        found = true;
+                        break;
+                    }
+                }
+                heights[i] = found ? heights[i] : -7.86f;
+            }
+            return heights;
+        }
+
+        static Mesh BuildSlopeMesh(List<Vector3> shorePoints, List<float> beachSlopes, float[] seabedFloorY)
         {
             var nx = shorePoints.Count;
             var shoreZ = shorePoints[0].z;
 
-            // Z rows: 0 = tucked skirt (-0.80), 1 = exact shoreZ, 2..25 = 1..24m, 26 = 24.5, 27 = 25.25, 28 = 26.25, 29 = 27.5
-            const int nz = 30;
-            var zRows = new float[nz];
-            zRows[0] = shoreZ - 0.80f;
-            zRows[1] = shoreZ;
-            for (var iz = 2; iz <= 25; iz++)
-                zRows[iz] = shoreZ + (iz - 1);
-            zRows[26] = shoreZ + 24.5f;
-            zRows[27] = shoreZ + 25.25f;
-            zRows[28] = shoreZ + 26.25f;
-            zRows[29] = shoreZ + 27.5f;
+            // Smooth dense Z profile:
+            // row 0: tucked skirt under beach (-0.85m)
+            // row 1: exact shoreZ (t = 0)
+            // rows 2..53: 52 dense samples across shoreZ .. shoreZ + SlopeLength (denser at crest and toe)
+            // rows 54..55: gentle flat seabed skirt under P_Seabed_Lagoon
+            var zList = new List<float>(60);
+            zList.Add(shoreZ - 0.85f);
+            zList.Add(shoreZ);
+            const int spanSamples = 52;
+            for (var k = 1; k <= spanSamples; k++)
+            {
+                var u = k / (float)spanSamples;
+                // Slightly cluster samples near u=0 and u=1 while keeping monotonic growth
+                var warped = u - 0.055f * Mathf.Sin(2f * Mathf.PI * u);
+                zList.Add(shoreZ + Mathf.Clamp01(warped) * SlopeLength);
+            }
+            zList.Add(shoreZ + SlopeLength + 0.9f);
+            zList.Add(shoreZ + SlopeLength + 2.2f);
 
+            var nz = zList.Count;
             var gridPos = new Vector3[nx, nz];
             for (var ix = 0; ix < nx; ix++)
             {
                 var x = shorePoints[ix].x;
                 var yShore = shorePoints[ix].y;
-                var yPlaneShore = 0.525f - 0.32f * shoreZ;
+                var yFloor = seabedFloorY[ix];
+                // Match incoming beach tangent at crest (converted to dY/dt across SlopeLength), zero slope at floor
+                var m0 = Mathf.Clamp(beachSlopes[ix] * SlopeLength, -1.6f, 0.2f);
+                var m1 = 0f;
 
                 for (var iz = 0; iz < nz; iz++)
                 {
-                    var z = zRows[iz];
+                    var z = zList[iz];
                     float y;
                     if (iz == 0)
                     {
@@ -150,34 +221,39 @@ namespace ReefRescue.Editor
                     {
                         y = yShore;
                     }
-                    else if (z <= shoreZ + 24.5f + 0.001f)
+                    else if (iz <= spanSamples + 1)
                     {
-                        var yPlane = 0.525f - 0.32f * z;
-                        var u = Mathf.Clamp01((z - shoreZ) / 7.0f);
-                        var s = u * u * (3f - 2f * u);
-                        var yBase = yPlane + (yShore - yPlaneShore) * (1f - s);
-                        var env = Mathf.Sin(Mathf.PI * Mathf.Clamp01((z - shoreZ) / 24.5f));
-                        var ripple = 0.035f * env * Mathf.Sin(x * 0.33f + z * 0.27f) * Mathf.Cos(x * 0.19f - z * 0.21f);
-                        y = yBase + ripple;
+                        var t = Mathf.Clamp01((z - shoreZ) / SlopeLength);
+                        var t2 = t * t;
+                        var t3 = t2 * t;
+                        // C1 Cubic Hermite spline: smooth roll-off at beach crest AND smooth fillet into ocean floor
+                        var h00 = 2f * t3 - 3f * t2 + 1f;
+                        var h10 = t3 - 2f * t2 + t;
+                        var h01 = -2f * t3 + 3f * t2;
+                        var h11 = t3 - t2;
+                        var yBase = h00 * yShore + h10 * m0 + h01 * yFloor + h11 * m1;
+
+                        // Gentle organic sandbar undulation fading cleanly to zero at both endpoints
+                        var env = Mathf.Sin(Mathf.PI * t);
+                        env *= env;
+                        var sandbar = 0.07f * env * Mathf.Sin(x * 0.14f + z * 0.11f)
+                                    + 0.03f * env * Mathf.Cos(x * 0.39f - z * 0.31f);
+                        y = yBase + sandbar;
                     }
-                    else if (iz == 27)
+                    else if (iz == nz - 2)
                     {
-                        y = -7.68f;
-                    }
-                    else if (iz == 28)
-                    {
-                        y = -8.08f;
+                        y = yFloor - 0.16f;
                     }
                     else
                     {
-                        y = -8.35f;
+                        y = yFloor - 0.42f;
                     }
                     gridPos[ix, iz] = new Vector3(x, y, z);
                 }
             }
 
-            // Compute smooth normals on the shared (nx, nz) grid first
-            var gridSmoothNormals = new Vector3[nx, nz];
+            // Compute smooth shared vertex normals across entire grid
+            var gridNormals = new Vector3[nx, nz];
             for (var ix = 0; ix < nx - 1; ix++)
             {
                 for (var iz = 0; iz < nz - 1; iz++)
@@ -187,80 +263,61 @@ namespace ReefRescue.Editor
                     var p01 = gridPos[ix, iz + 1];
                     var p11 = gridPos[ix + 1, iz + 1];
 
-                    // Quad triangles: (p00, p01, p11) and (p00, p11, p10) -> +Y normal in Unity LH coords
                     var n1 = Vector3.Cross(p01 - p00, p11 - p00).normalized;
                     var n2 = Vector3.Cross(p11 - p00, p10 - p00).normalized;
                     var qn = (n1 + n2).normalized;
 
-                    gridSmoothNormals[ix, iz] += qn;
-                    gridSmoothNormals[ix + 1, iz] += qn;
-                    gridSmoothNormals[ix, iz + 1] += qn;
-                    gridSmoothNormals[ix + 1, iz + 1] += qn;
+                    gridNormals[ix, iz] += qn;
+                    gridNormals[ix + 1, iz] += qn;
+                    gridNormals[ix, iz + 1] += qn;
+                    gridNormals[ix + 1, iz + 1] += qn;
                 }
             }
+
+            // Emit shared continuous vertices (zero facet seams or blotchy squares)
+            var vertCount = nx * nz;
+            var vertices = new Vector3[vertCount];
+            var normals = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+
             for (var ix = 0; ix < nx; ix++)
+            {
                 for (var iz = 0; iz < nz; iz++)
-                    gridSmoothNormals[ix, iz] = gridSmoothNormals[ix, iz].sqrMagnitude > 1e-6f
-                        ? gridSmoothNormals[ix, iz].normalized
-                        : Vector3.up;
+                {
+                    var idx = ix * nz + iz;
+                    var p = gridPos[ix, iz];
+                    vertices[idx] = p;
+                    var n = gridNormals[ix, iz].sqrMagnitude > 1e-6f ? gridNormals[ix, iz].normalized : Vector3.up;
+                    if (iz == 1)
+                        n = Vector3.Slerp(n, Vector3.up, 0.45f).normalized;
+                    normals[idx] = n;
+                    uvs[idx] = new Vector2(p.x * 0.08f, p.z * 0.08f);
+                }
+            }
 
-            // Emit per-quad non-shared vertices so UVs stay strictly inside one sand band per quad
             var quadCount = (nx - 1) * (nz - 1);
-            var vertices = new Vector3[quadCount * 4];
-            var normals = new Vector3[quadCount * 4];
-            var uvs = new Vector2[quadCount * 4];
             var triangles = new int[quadCount * 6];
-
-            var vIdx = 0;
             var tIdx = 0;
             for (var ix = 0; ix < nx - 1; ix++)
             {
                 for (var iz = 0; iz < nz - 1; iz++)
                 {
-                    var p00 = gridPos[ix, iz];
-                    var p10 = gridPos[ix + 1, iz];
-                    var p01 = gridPos[ix, iz + 1];
-                    var p11 = gridPos[ix + 1, iz + 1];
+                    var v00 = ix * nz + iz;
+                    var v10 = (ix + 1) * nz + iz;
+                    var v01 = ix * nz + (iz + 1);
+                    var v11 = (ix + 1) * nz + (iz + 1);
 
-                    var faceNormal = (Vector3.Cross(p01 - p00, p11 - p00).normalized +
-                                      Vector3.Cross(p11 - p00, p10 - p00).normalized).normalized;
-
-                    vertices[vIdx + 0] = p00;
-                    vertices[vIdx + 1] = p01;
-                    vertices[vIdx + 2] = p11;
-                    vertices[vIdx + 3] = p10;
-
-                    normals[vIdx + 0] = (gridSmoothNormals[ix, iz] * 0.75f + faceNormal * 0.25f).normalized;
-                    normals[vIdx + 1] = (gridSmoothNormals[ix, iz + 1] * 0.75f + faceNormal * 0.25f).normalized;
-                    normals[vIdx + 2] = (gridSmoothNormals[ix + 1, iz + 1] * 0.75f + faceNormal * 0.25f).normalized;
-                    normals[vIdx + 3] = (gridSmoothNormals[ix + 1, iz] * 0.75f + faceNormal * 0.25f).normalized;
-
-                    // Select sand band cleanly inside T_ReefSurface_BaseColor.png (no crossing 0.200, 0.250, 0.300)
-                    var warm = iz >= 3 && (QuadHash(ix, iz) % 10) < 3;
-                    var vMin = warm ? 0.258f : 0.212f;
-                    var vMax = warm ? 0.288f : 0.242f;
-
-                    uvs[vIdx + 0] = new Vector2(0.08f, vMin);
-                    uvs[vIdx + 1] = new Vector2(0.08f, vMax);
-                    uvs[vIdx + 2] = new Vector2(0.92f, vMax);
-                    uvs[vIdx + 3] = new Vector2(0.92f, vMin);
-
-                    triangles[tIdx + 0] = vIdx + 0;
-                    triangles[tIdx + 1] = vIdx + 1;
-                    triangles[tIdx + 2] = vIdx + 2;
-                    triangles[tIdx + 3] = vIdx + 0;
-                    triangles[tIdx + 4] = vIdx + 2;
-                    triangles[tIdx + 5] = vIdx + 3;
-
-                    vIdx += 4;
+                    triangles[tIdx + 0] = v00;
+                    triangles[tIdx + 1] = v01;
+                    triangles[tIdx + 2] = v11;
+                    triangles[tIdx + 3] = v00;
+                    triangles[tIdx + 4] = v11;
+                    triangles[tIdx + 5] = v10;
                     tIdx += 6;
                 }
             }
 
-            var mesh = new Mesh
-            {
-                name = "SM_LagoonSlope"
-            };
+            var mesh = new Mesh { name = "SM_LagoonSlope" };
             mesh.vertices = vertices;
             mesh.normals = normals;
             mesh.uv = uvs;
@@ -271,16 +328,36 @@ namespace ReefRescue.Editor
             return mesh;
         }
 
-        static uint QuadHash(int ix, int iz)
+        static Material EnsureSlopeMaterial()
         {
-            unchecked
+            var shader = Shader.Find(SlopeShaderName);
+            if (!shader)
+                throw new InvalidOperationException($"Shader not found: {SlopeShaderName}");
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
+            if (!mat)
             {
-                var h = (uint)(ix * 73856093) ^ (uint)(iz * 19349663) ^ 0x9E3779B9u;
-                h ^= h >> 16;
-                h *= 0x85EBCA6Bu;
-                h ^= h >> 13;
-                return h;
+                mat = new Material(shader) { name = "M_LagoonSlope" };
+                AssetDatabase.CreateAsset(mat, SlopeMatPath);
             }
+            else
+            {
+                mat.shader = shader;
+            }
+
+            mat.SetColor("_DrySandColor", new Color(0.918f, 0.808f, 0.604f, 1f));
+            mat.SetColor("_WarmSandColor", new Color(0.878f, 0.753f, 0.541f, 1f));
+            mat.SetColor("_WetSandColor", new Color(0.59f, 0.48f, 0.34f, 1f));
+            mat.SetColor("_DeepSandColor", new Color(0.74f, 0.70f, 0.55f, 1f));
+            mat.SetFloat("_WaveSpeed", 1.15f);
+            mat.SetFloat("_WaveRunup", 0.42f);
+            mat.SetFloat("_GrainScale", 20f);
+            mat.SetFloat("_RippleScale", 2.4f);
+            mat.SetFloat("_RippleStrength", 0.28f);
+            mat.SetFloat("_BumpScale", 0.22f);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
         }
 
         static Mesh SaveMeshAsset(Mesh sourceMesh)
@@ -303,7 +380,7 @@ namespace ReefRescue.Editor
             return AssetDatabase.LoadAssetAtPath<Mesh>(SlopeMeshPath);
         }
 
-        static void ApplyToSceneSlope(Mesh slopeMesh)
+        static void ApplyToSceneSlope(Mesh slopeMesh, Material slopeMat)
         {
             var slopeGo = GameObject.Find("GreyBox/Zone1_Lagoon/Slope");
             if (!slopeGo) throw new InvalidOperationException("Could not find GreyBox/Zone1_Lagoon/Slope in Main.unity.");
@@ -316,14 +393,12 @@ namespace ReefRescue.Editor
             if (!mf) mf = slopeGo.AddComponent<MeshFilter>();
             mf.sharedMesh = slopeMesh;
 
-            var reefSurface = AssetDatabase.LoadAssetAtPath<Material>(ReefSurfaceMatPath);
             var caustics = AssetDatabase.LoadAssetAtPath<Material>(CausticsMatPath);
-            if (!reefSurface) throw new InvalidOperationException($"Missing material: {ReefSurfaceMatPath}");
             if (!caustics) throw new InvalidOperationException($"Missing material: {CausticsMatPath}");
 
             var mr = slopeGo.GetComponent<MeshRenderer>();
             if (!mr) mr = slopeGo.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { reefSurface, caustics };
+            mr.sharedMaterials = new[] { slopeMat, caustics };
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.enabled = true;
 
@@ -340,6 +415,30 @@ namespace ReefRescue.Editor
             EditorUtility.SetDirty(slopeGo);
         }
 
+        static void SeatSlopeTrash(Mesh slopeMesh)
+        {
+            var slopeGo = GameObject.Find("GreyBox/Zone1_Lagoon/Slope");
+            var mc = slopeGo ? slopeGo.GetComponent<MeshCollider>() : null;
+            if (!mc) return;
+
+            Physics.SyncTransforms();
+            var items = UnityEngine.Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include);
+            foreach (var item in items)
+            {
+                var p = item.transform.position;
+                if (p.z < -0.5f || p.z > SlopeLength + 0.5f) continue;
+                var ray = new Ray(new Vector3(p.x, p.y + 8f, p.z), Vector3.down);
+                if (mc.Raycast(ray, out var hit, 30f))
+                {
+                    if (p.y < hit.point.y + 0.08f)
+                    {
+                        item.transform.position = new Vector3(p.x, hit.point.y + 0.10f, p.z);
+                        EditorUtility.SetDirty(item.transform);
+                    }
+                }
+            }
+        }
+
         static void CheckTrashClearance(Mesh slopeMesh)
         {
             var items = UnityEngine.Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include);
@@ -352,7 +451,7 @@ namespace ReefRescue.Editor
             foreach (var item in items)
             {
                 var p = item.transform.position;
-                if (p.z < -0.5f || p.z > 25.0f) continue;
+                if (p.z < -0.5f || p.z > SlopeLength) continue;
 
                 var ray = new Ray(new Vector3(p.x, p.y + 5f, p.z), Vector3.down);
                 if (mc.Raycast(ray, out var hit, 20f))

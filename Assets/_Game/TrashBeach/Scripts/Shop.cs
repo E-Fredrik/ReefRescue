@@ -43,6 +43,15 @@ namespace ReefRescue.TrashBeach
             return PurchaseState.Ready;
         }
 
+        public void RestoreLevel(UpgradeKind kind, int level)
+        {
+            if (!settings) return;
+            var upgrade = settings.Upgrade(kind);
+            var clamped = Mathf.Clamp(level, 0, upgrade.MaxLevel);
+            levels[kind] = clamped;
+            Apply(kind, upgrade.Value(clamped));
+        }
+
         void Apply(UpgradeKind kind, float value)
         {
             switch (kind)

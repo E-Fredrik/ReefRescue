@@ -245,21 +245,16 @@ namespace ReefRescue.Tests
             Assert.AreEqual(expected, CoralPlanter.CanReach(Vector3.zero, Vector3.forward, new Vector3(x, y, z), 3f, 35f));
 
         [Test]
-        public void LagoonSlopeIsStitchedToBeachShoreWithSandUVsAndCaustics()
+        public void LagoonSlopeIsStitchedToBeachShoreWithSmoothSandAndCaustics()
         {
             var slopeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_LagoonSlope.asset");
             Assert.IsNotNull(slopeMesh);
             Assert.AreEqual(2, slopeMesh.subMeshCount);
             Assert.Greater(slopeMesh.vertexCount, 0);
 
-            var uvs = slopeMesh.uv;
-            Assert.AreEqual(slopeMesh.vertexCount, uvs.Length);
-            for (var i = 0; i < uvs.Length; i++)
-            {
-                var v = uvs[i].y;
-                var inSandBand = (v >= 0.205f && v <= 0.248f) || (v >= 0.252f && v <= 0.295f);
-                Assert.IsTrue(inSandBand, $"UV[{i}].y={v:F4} falls outside sand bands");
-            }
+            var slopeMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_LagoonSlope.mat");
+            Assert.IsNotNull(slopeMat, "M_LagoonSlope.mat missing");
+            Assert.AreEqual("Reef Rescue/Beach Sand Slope", slopeMat.shader.name);
 
             var verts = slopeMesh.vertices;
             var tris = slopeMesh.GetTriangles(0);
@@ -278,6 +273,7 @@ namespace ReefRescue.Tests
             {
                 Transform slopeTf = null;
                 MeshFilter beachSandMf = null;
+                Transform coralsRoot = null;
                 var trashItems = new System.Collections.Generic.List<ReefRescue.TrashBeach.TrashItem>();
                 foreach (var root in scene.GetRootGameObjects())
                 {
@@ -291,6 +287,7 @@ namespace ReefRescue.Tests
                         var found = root.transform.Find("P_Beach/SM_BeachSand");
                         if (found) beachSandMf = found.GetComponent<MeshFilter>();
                     }
+                    if (root.name == "Corals") coralsRoot = root.transform;
                     trashItems.AddRange(root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(true));
                 }
 
@@ -304,7 +301,7 @@ namespace ReefRescue.Tests
                 Assert.AreSame(slopeMesh, slopeMf.sharedMesh);
                 Assert.IsNotNull(slopeMr);
                 Assert.AreEqual(2, slopeMr.sharedMaterials.Length);
-                Assert.AreEqual("M_ReefSurface", slopeMr.sharedMaterials[0].name);
+                Assert.AreEqual("M_LagoonSlope", slopeMr.sharedMaterials[0].name);
                 Assert.AreEqual("M_Caustics", slopeMr.sharedMaterials[1].name);
                 Assert.IsNull(slopeTf.GetComponent<BoxCollider>());
                 Assert.IsNotNull(slopeMc);
@@ -320,10 +317,10 @@ namespace ReefRescue.Tests
                     var w = slopeTf.TransformPoint(verts[i]);
                     slopeWorldVerts[i] = w;
                     if (w.z < -0.5f) hasSkirt = true;
-                    if (w.z > 26f && w.y < -8.0f) hasSeabedTuck = true;
+                    if (w.z > 27f && w.y < -8.0f) hasSeabedTuck = true;
                 }
                 Assert.IsTrue(hasSkirt, "Slope should extend past Z < -0.5f under beach");
-                Assert.IsTrue(hasSeabedTuck, "Slope should tuck past Z > 26f below Y < -8.0f");
+                Assert.IsTrue(hasSeabedTuck, "Slope should tuck past Z > 27f below Y < -8.0f");
 
                 var beachVerts = beachSandMf.sharedMesh.vertices;
                 var maxZ = float.MinValue;
@@ -348,19 +345,59 @@ namespace ReefRescue.Tests
                     Assert.LessOrEqual(bestDist, 0.005f, $"Shore vertex {bw} is not stitched to Slope (nearest={bestDist:F4})");
                 }
 
+                // Verify smooth C1 transition at top crest and bottom seabed toe
                 Physics.SyncTransforms();
+                Assert.IsTrue(slopeMc.Raycast(new Ray(new Vector3(0f, 5f, maxZ + 0.1f), Vector3.down), out var hitCrest0, 20f));
+                Assert.IsTrue(slopeMc.Raycast(new Ray(new Vector3(0f, 5f, maxZ + 0.6f), Vector3.down), out var hitCrest1, 20f));
+                var topSlope = Mathf.Abs((hitCrest1.point.y - hitCrest0.point.y) / 0.5f);
+                Assert.Less(topSlope, 0.15f, "Slope top crest should roll smoothly from beach without sharp ridge");
+
+                Assert.IsTrue(slopeMc.Raycast(new Ray(new Vector3(0f, 5f, maxZ + 26.2f), Vector3.down), out var hitToe0, 20f));
+                Assert.IsTrue(slopeMc.Raycast(new Ray(new Vector3(0f, 5f, maxZ + 26.8f), Vector3.down), out var hitToe1, 20f));
+                var bottomSlope = Mathf.Abs((hitToe1.point.y - hitToe0.point.y) / 0.6f);
+                Assert.Less(bottomSlope, 0.15f, "Slope bottom toe should level smoothly into ocean floor");
+
                 foreach (var item in trashItems)
                 {
                     var p = item.transform.position;
-                    if (p.z < 8f || p.z > 24.5f) continue;
+                    if (p.z < 8f || p.z > 27f) continue;
                     if (slopeMc.Raycast(new Ray(new Vector3(p.x, p.y + 5f, p.z), Vector3.down), out var hit, 20f))
-                        Assert.GreaterOrEqual(p.y, hit.point.y - 0.02f, $"Trash {item.name} buried below slope at {p}");
+                        Assert.GreaterOrEqual(p.y, hit.point.y - 0.05f, $"Trash {item.name} buried below slope at {p}");
+                }
+
+                // Verify scene corals were spread naturally instead of clustered in the old z=[28..32] grid
+                if (coralsRoot && coralsRoot.childCount > 0)
+                {
+                    var spreadOutCount = 0;
+                    foreach (Transform c in coralsRoot)
+                        if (c.position.z > 32.5f) spreadOutCount++;
+                    Assert.Greater(spreadOutCount, 0, "Scene corals should be spread out across the reef floor");
                 }
             }
             finally
             {
                 UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        [Test]
+        public void WaterSurfaceAndTallKelpForestsExist()
+        {
+            var waterMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_WaterSurface.asset");
+            Assert.IsNotNull(waterMesh);
+            Assert.Greater(waterMesh.bounds.size.x, 400f);
+            Assert.Greater(waterMesh.bounds.size.z, 200f);
+
+            var reefPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab");
+            var forest = reefPrefab.transform.Find("KelpForests");
+            Assert.IsNotNull(forest, "KelpForests container missing in P_Zone1_Reef");
+            Assert.GreaterOrEqual(forest.childCount, 40);
+            var sway = reefPrefab.GetComponentsInChildren<SwayOffset>(true);
+            Assert.GreaterOrEqual(sway.Length, 40);
+            var maxKelpHeightScale = 0f;
+            foreach (var s in sway)
+                if (s.transform.lossyScale.y > maxKelpHeightScale) maxKelpHeightScale = s.transform.lossyScale.y;
+            Assert.Greater(maxKelpHeightScale, 3.5f, "Tall kelp clusters should stretch upward near surface");
         }
 
         static float AppliedHealth(Renderer renderer)

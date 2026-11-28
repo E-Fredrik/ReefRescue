@@ -233,5 +233,46 @@ namespace ReefRescue.Tests
             GameEvents.RaiseObjectiveChanged("Dive");
             Assert.AreEqual(0, calls);
         }
+
+        [Test]
+        public void SaveSystemCreatesSavesListsLoadsAndDeletesSlots()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ReefRescueSaveTest_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var slot = GameSaveSystem.CreateSlot("Test Dive", dir);
+                slot.coins = 120;
+                slot.tankLevel = 2;
+                slot.discoveredTrashNames.Add("SO_TrashType_Cup");
+                GameSaveSystem.Save(slot, dir);
+
+                var listed = GameSaveSystem.ListSlots(dir);
+                Assert.AreEqual(1, listed.Count);
+                Assert.AreEqual("Test Dive", listed[0].slotName);
+
+                var loaded = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.IsNotNull(loaded);
+                Assert.AreEqual(120, loaded.coins);
+                Assert.AreEqual(2, loaded.tankLevel);
+                Assert.Contains("SO_TrashType_Cup", loaded.discoveredTrashNames);
+
+                Assert.IsTrue(GameSaveSystem.Delete(slot.slotId, dir));
+                Assert.AreEqual(0, GameSaveSystem.ListSlots(dir).Count);
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir))
+                    System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void AmbientAudioSynthGeneratesMusicAndAmbienceClips()
+        {
+            Assert.Greater(AmbientAudioSynth.BeachBgm.samples, 0);
+            Assert.Greater(AmbientAudioSynth.UnderwaterBgm.samples, 0);
+            Assert.Greater(AmbientAudioSynth.SurfAmbience.samples, 0);
+            Assert.Greater(AmbientAudioSynth.UnderwaterAmbience.samples, 0);
+        }
     }
 }

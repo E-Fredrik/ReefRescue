@@ -75,6 +75,16 @@ namespace ReefRescue.Creatures
                     player.Hurt(stats.JellyfishStingDamage);
                     zap = 1f;
                     Stung?.Invoke(closest);
+                    if (Application.isPlaying)
+                    {
+                        AudioSource.PlayClipAtPoint(CreatureSounds.JellyZap, centre, 0.75f);
+                        if (target)
+                        {
+                            var playerSwim = target.GetComponent<SwimController>();
+                            var away = (closest - centre).sqrMagnitude > 0.001f ? (closest - centre).normalized : Vector3.up;
+                            if (playerSwim) playerSwim.ApplyKnockback(away * 3.8f);
+                        }
+                    }
                 }
             }
             UpdateZapGlow(deltaTime);

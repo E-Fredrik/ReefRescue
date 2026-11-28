@@ -2,16 +2,31 @@
     <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
     <ui:VisualElement name="menus" class="root" picking-mode="Ignore">
         <ui:VisualElement name="main-menu" class="menu-screen hidden">
-            <ui:VisualElement class="menu-shade" />
-            <ui:VisualElement class="menu-side">
+            <ui:VisualElement class="hero-scrim" picking-mode="Ignore" />
+            <ui:VisualElement class="menu-side hero-side">
                 <rr:RisingBubbles />
+                <ui:Label text="CORAL BAY · SDG 14" class="hero-badge" />
                 <ui:Label text="REEF RESCUE" class="display menu-title" />
-                <ui:Label text="Clean the ocean, bring the reef back to life." class="menu-tagline" />
+                <ui:Label text="Clean the ocean, plant new coral, and bring the reef back to life." class="menu-tagline" />
                 <ui:VisualElement class="menu-rule" />
+                <ui:Button name="continue" class="menu-item delay-1 hidden">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="CONTINUE" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label name="continue-sub" text="Resume your latest dive" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="play" class="menu-item delay-1">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
-                        <ui:Label text="PLAY" class="menu-item-title" picking-mode="Ignore" />
-                        <ui:Label text="Start your dive" class="menu-item-sub" picking-mode="Ignore" />
+                        <ui:Label text="NEW GAME" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Start a fresh Reef Rescue file" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="save-files" class="menu-item delay-2">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="SAVE FILES" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Pick or delete a dive save" class="menu-item-sub" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
@@ -22,6 +37,15 @@
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
+            </ui:VisualElement>
+            <ui:VisualElement name="save-drawer" class="panel save-drawer hidden">
+                <ui:VisualElement class="save-drawer-head">
+                    <ui:Label text="SAVE FILES" class="display save-drawer-title" />
+                    <ui:Button name="new-file-btn" text="+ NEW FILE" class="save-action-btn primary" />
+                    <ui:Button name="close-drawer-btn" text="X" class="save-close-btn" />
+                </ui:VisualElement>
+                <ui:ScrollView name="save-list" class="save-list" />
+                <ui:Label name="save-empty" text="No saved dive files yet. Click + NEW FILE to start." class="save-empty hidden" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="pause-menu" class="menu-screen hidden">
@@ -35,6 +59,27 @@
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
                         <ui:Label text="RESUME" class="menu-item-title" picking-mode="Ignore" />
                         <ui:Label text="Back to the water" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="save-game" class="menu-item delay-1">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="SAVE GAME" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label name="save-status" text="Save current dive progress" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="toggle-audio" class="menu-item delay-2">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label name="audio-label" text="SOUND: ON" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Toggle ocean music &amp; effects" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
+                <ui:Button name="back-to-menu" class="menu-item delay-2">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="MAIN MENU" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Save &amp; return to landing page" class="menu-item-sub" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>

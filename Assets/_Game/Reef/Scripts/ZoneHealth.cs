@@ -60,6 +60,26 @@ namespace ReefRescue.Reef
             Announce(before);
         }
 
+        public void RestoreState(float targetHealth, System.Collections.Generic.IEnumerable<int> plantedIndices)
+        {
+            if (meter == null) Init(settings);
+            if (plantedIndices != null && spots != null)
+            {
+                foreach (var idx in plantedIndices)
+                {
+                    if (idx >= 0 && idx < spots.Length && !spots[idx].IsPlanted)
+                    {
+                        spots[idx].Plant(0f);
+                        meter.PlantCoral();
+                    }
+                }
+            }
+            if (targetHealth > Value) meter.Add(targetHealth - Value);
+            if (Value >= 0.999f) healedOnce = true;
+            ShowOnCorals();
+            GameEvents.RaiseZoneHealthChanged(zone, Value);
+        }
+
         void Announce(float before)
         {
             if (before == Value) return;

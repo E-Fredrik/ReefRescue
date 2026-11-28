@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -54,6 +55,7 @@ namespace ReefRescue.TrashBeach
         public bool IsOpen { get; private set; }
         public bool JustClosed => Time.frameCount - closedFrame <= 1;
         public string Prompt => shop && shop.Settings ? shop.Settings.Prompt : string.Empty;
+        public event System.Action Opened;
 
         void Awake()
         {
@@ -112,6 +114,8 @@ namespace ReefRescue.TrashBeach
         {
             if (IsOpen || !shop) return;
             IsOpen = true;
+            ModalUiCoordinator.Register(this, Close);
+            Opened?.Invoke();
             openedAt = Time.unscaledTime;
             shownCoins = shop.Wallet.Balance;
             coins.text = shop.Settings.Coins(shownCoins);
@@ -132,6 +136,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsOpen) return;
             IsOpen = false;
+            ModalUiCoordinator.Unregister(this);
             closedFrame = Time.frameCount;
             screen.RemoveFromClassList("open");
             screen.schedule.Execute(() =>

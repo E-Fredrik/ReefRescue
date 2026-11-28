@@ -1,3 +1,4 @@
+using ReefRescue.Creatures;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -13,42 +14,92 @@ namespace ReefRescue.Player
         [SerializeField] PlayerHealth health;
         [SerializeField] Volume volume;
         [SerializeField] AudioSource heartbeat;
-        [SerializeField] Color damageColor = new Color(1f, 0.353f, 0.431f);
-        [SerializeField] float lowOxygenVignette = 0.55f;
-        [SerializeField] float damageVignette = 0.45f;
+        [SerializeField] Color damageColor = new Color(0.88f, 0.08f, 0.12f);
+        [SerializeField] Color drowningColor = new Color(0.55f, 0.02f, 0.05f);
+        [SerializeField] float lowOxygenVignette = 0.78f;
+        [SerializeField] float damageVignette = 0.72f;
         [SerializeField] float lowHealthFraction = 0.3f;
-        [SerializeField] float lowHealthVignette = 0.6f;
-        [SerializeField] float lowHealthPulseSpeed = 4f;
+        [SerializeField] float lowHealthVignette = 0.65f;
+        [SerializeField] float lowHealthPulseSpeed = 4.5f;
 
         Vignette vignette;
+        SwimController swim;
+        Armor armor;
+        AudioSource sfx;
         float flash;
+
+        public float DrowningPulseAmount { get; private set; }
+        public float DamageFlashAmount => flash;
 
         void Awake()
         {
-            volume.profile.TryGet(out vignette);
-            heartbeat.clip = HeartbeatClip();
-            heartbeat.loop = true;
+            if (volume && volume.profile) volume.profile.TryGet(out vignette);
+            if (heartbeat)
+            {
+                heartbeat.clip = HeartbeatClip();
+                heartbeat.loop = true;
+            }
+            swim = GetComponent<SwimController>();
+            armor = GetComponent<Armor>();
+            sfx = GetComponent<AudioSource>();
         }
 
-        void OnEnable() => health.Damaged += OnDamaged;
+        void OnEnable()
+        {
+            if (health) health.Damaged += OnDamaged;
+            if (armor) armor.Blocked += OnArmorBlocked;
+        }
 
-        void OnDisable() => health.Damaged -= OnDamaged;
+        void OnDisable()
+        {
+            if (health) health.Damaged -= OnDamaged;
+            if (armor) armor.Blocked -= OnArmorBlocked;
+        }
 
-        void OnDamaged(float amount) => flash = 1f;
+        void OnDamaged(float amount)
+        {
+            flash = 1f;
+            if (swim) swim.AddCameraShake(0.85f);
+            if (sfx) sfx.PlayOneShot(PlayerSounds.Hurt, 0.85f);
+        }
+
+        void OnArmorBlocked(float amount)
+        {
+            if (swim) swim.AddCameraShake(0.35f);
+            if (sfx) sfx.PlayOneShot(PlayerSounds.ArmorBlock, 0.75f);
+        }
 
         void Update()
         {
+            if (!stats || !oxygen || !health) return;
             var low = LowOxygenAmount(oxygen.Normalized, stats.lowOxygenFraction);
-            flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime / stats.damageFlashSeconds);
+            flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime / Mathf.Max(0.05f, stats.damageFlashSeconds));
+
+            // Drowning alarm pulses stronger and turns darker crimson as air critically drops
+            var drownWave = 0.80f + 0.20f * Mathf.Sin(Time.time * Mathf.Lerp(5.5f, 12.5f, low));
+            DrowningPulseAmount = low > 0f ? Mathf.Pow(low, 0.72f) * drownWave : 0f;
+
             var hurt = Mathf.Sqrt(LowOxygenAmount(health.Normalized, lowHealthFraction));
             var hurtPulse = hurt * (0.75f + 0.25f * Mathf.Sin(Time.time * lowHealthPulseSpeed));
-            vignette.intensity.value = Mathf.Max(low * lowOxygenVignette, flash * damageVignette, hurtPulse * lowHealthVignette);
-            vignette.color.value = Color.Lerp(Color.black, damageColor, Mathf.Max(flash, hurt));
 
-            if (low > 0f && !heartbeat.isPlaying) heartbeat.Play();
-            if (low <= 0f && heartbeat.isPlaying) heartbeat.Stop();
-            heartbeat.volume = low;
-            heartbeat.pitch = 1f + low * 0.6f;
+            if (vignette)
+            {
+                vignette.intensity.value = Mathf.Max(
+                    DrowningPulseAmount * lowOxygenVignette,
+                    flash * damageVignette,
+                    hurtPulse * lowHealthVignette);
+                var redMix = Mathf.Clamp01(Mathf.Max(flash, hurt, DrowningPulseAmount * 0.95f));
+                var targetRed = Color.Lerp(drowningColor, damageColor, Mathf.Clamp01(flash * 1.15f));
+                vignette.color.value = Color.Lerp(Color.black, targetRed, redMix);
+            }
+
+            if (heartbeat)
+            {
+                if (low > 0f && !heartbeat.isPlaying) heartbeat.Play();
+                if (low <= 0f && heartbeat.isPlaying) heartbeat.Stop();
+                heartbeat.volume = Mathf.Clamp01(0.25f + low * 0.75f);
+                heartbeat.pitch = 1f + low * 0.65f;
+            }
         }
 
         public static float LowOxygenAmount(float oxygenNormalized, float lowFraction) =>

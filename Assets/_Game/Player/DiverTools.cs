@@ -86,6 +86,7 @@ namespace ReefRescue.Player
             if (!Has(ToolKind.Torch) || Time.timeScale <= 0f || !interact.enabled) return;
             SetTorch(!TorchOn);
             if (torchAnimator) torchAnimator.SetTrigger(Use);
+            if (arms) arms.PulseToolUse(0.8f);
             if (sfx) sfx.PlayOneShot(ToolSounds.Click);
         }
 

@@ -72,6 +72,15 @@ namespace ReefRescue.TrashBeach
             RaiseBagChanged();
         }
 
+        public void RestoreBagItems(System.Collections.Generic.IEnumerable<TrashType> items)
+        {
+            Bag.TakeAll();
+            if (items != null)
+                foreach (var t in items)
+                    if (t) Bag.TryAdd(t);
+            RaiseBagChanged();
+        }
+
         public void RaiseBagChanged() => GameEvents.RaiseBagChanged(Bag.Count, Bag.Capacity);
 
         public void PlaySound(AudioClip clip) => Play(clip);

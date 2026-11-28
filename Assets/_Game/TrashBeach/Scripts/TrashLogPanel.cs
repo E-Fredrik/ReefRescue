@@ -140,6 +140,7 @@ namespace ReefRescue.TrashBeach
         {
             if (IsOpen || OtherPanelOpen) return;
             IsOpen = true;
+            ModalUiCoordinator.Register(this, Close);
             Refresh();
             Select(selected, false);
             screen.RemoveFromClassList("hidden");
@@ -157,6 +158,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsOpen) return;
             IsOpen = false;
+            ModalUiCoordinator.Unregister(this);
             screen.RemoveFromClassList("open");
             screen.schedule.Execute(() =>
             {

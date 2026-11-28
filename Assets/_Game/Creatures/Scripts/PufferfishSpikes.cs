@@ -13,8 +13,10 @@ namespace ReefRescue.Creatures
 
         readonly PuffTrigger trigger = new PuffTrigger();
         PufferfishInflate inflate;
+        PufferfishSwim swimAnim;
         StingCooldown cooldown;
         PlayerTarget player;
+        AudioSource audioSource;
 
         public event Action Puffed;
 
@@ -28,6 +30,15 @@ namespace ReefRescue.Creatures
         {
             stats = creatureStats;
             inflate = GetComponent<PufferfishInflate>();
+            swimAnim = GetComponent<PufferfishSwim>();
+            audioSource = GetComponent<AudioSource>();
+            if (!audioSource && Application.isPlaying)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.spatialBlend = 1f;
+                audioSource.maxDistance = 18f;
+                audioSource.playOnAwake = false;
+            }
             cooldown = stats != null ? new StingCooldown(stats.PufferfishSpikeCooldownSeconds) : null;
         }
 
@@ -64,6 +75,8 @@ namespace ReefRescue.Creatures
             if (puff && !inflate.IsInflated)
             {
                 Puffed?.Invoke();
+                if (Application.isPlaying && audioSource)
+                    audioSource.PlayOneShot(CreatureSounds.PufferPuff, 0.7f);
             }
             inflate.SetInflated(puff);
 
@@ -76,6 +89,17 @@ namespace ReefRescue.Creatures
             {
                 player.Hurt(stats.PufferfishSpikeDamage);
                 Spiked?.Invoke(closest);
+                if (Application.isPlaying)
+                {
+                    if (audioSource) audioSource.PlayOneShot(CreatureSounds.PufferHit, 0.9f);
+                    if (swimAnim) swimAnim.TriggerHitAnimation();
+                    if (target)
+                    {
+                        var playerSwim = target.GetComponent<SwimController>();
+                        var away = (closest - centre).sqrMagnitude > 0.001f ? (closest - centre).normalized : Vector3.up;
+                        if (playerSwim) playerSwim.ApplyKnockback(away * 5.2f + Vector3.up * 0.8f);
+                    }
+                }
             }
         }
 

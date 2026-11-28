@@ -618,5 +618,30 @@ namespace ReefRescue.Tests
             var logUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/TrashLog.uss");
             StringAssert.Contains("left: 32px;", logUss);
         }
+
+        [Test]
+        public void TrashLaysNaturallyAndMenusNeverGetOverriddenByShop()
+        {
+            Assert.IsTrue(TrashNaturalPose.IsSideRestingType("P_Trash_SodaCan"));
+            Assert.IsTrue(TrashNaturalPose.IsSideRestingType("P_Trash_PlasticBottle"));
+            Assert.IsFalse(TrashNaturalPose.IsSideRestingType("P_Trash_Tyre"));
+
+            var canRot = TrashNaturalPose.ComputeRestingRotation("P_Trash_SodaCan", Vector3.up, 7);
+            Assert.Greater(Vector3.Angle(canRot * Vector3.up, Vector3.up), 65f, "Cylindrical trash should rest on its side");
+
+            ModalUiCoordinator.Clear();
+            var closed = false;
+            ModalUiCoordinator.Register(new object(), () => closed = true);
+            Assert.IsTrue(ModalUiCoordinator.HasOpenModal);
+            Assert.IsTrue(ModalUiCoordinator.TryCloseTopModal());
+            Assert.IsTrue(closed);
+            Assert.IsFalse(ModalUiCoordinator.HasOpenModal);
+
+            var gameUi = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/UI/P_GameUI.prefab");
+            var shopUi = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_ShopUI.prefab");
+            var menusDoc = gameUi.transform.Find("Menus").GetComponent<UnityEngine.UIElements.UIDocument>();
+            var shopDoc = shopUi.GetComponent<UnityEngine.UIElements.UIDocument>();
+            Assert.Greater(menusDoc.sortingOrder, shopDoc.sortingOrder, "Main/Pause Menus must sort above Gear Shop UI");
+        }
     }
 }

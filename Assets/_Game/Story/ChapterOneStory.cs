@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
+using ReefRescue.Townsfolk;
 using UnityEngine;
 
 namespace ReefRescue.Story
@@ -13,19 +14,23 @@ namespace ReefRescue.Story
         [SerializeField] private GameMenus menus;
         [SerializeField] private SwimController swim;
         [SerializeField] private Transform bins;
+        [SerializeField] private Transform ivan;
 
         readonly ChapterOneProgress progress = new ChapterOneProgress();
         readonly Queue<DialogueLine[]> pending = new Queue<DialogueLine[]>();
+        readonly List<DialogueLine> runtimeLines = new List<DialogueLine>();
         int bagCount;
+        bool introPlayed;
 
         public ChapterOneProgress Progress => progress;
+        public int CurrentStepIndex => (int)progress.Furthest;
 
         void OnEnable()
         {
             GameEvents.BagChanged += OnBagChanged;
             GameEvents.TrashSorted += OnTrashSorted;
             GameEvents.ZoneHealed += OnZoneHealed;
-            swim.UnderwaterChanged += OnUnderwaterChanged;
+            if (swim) swim.UnderwaterChanged += OnUnderwaterChanged;
             if (menus) menus.Started += Begin;
         }
 
@@ -38,6 +43,13 @@ namespace ReefRescue.Story
             if (menus) menus.Started -= Begin;
         }
 
+        void OnDestroy()
+        {
+            foreach (var line in runtimeLines)
+                if (line) Destroy(line);
+            runtimeLines.Clear();
+        }
+
         void Start()
         {
             if (!menus || menus.HasStarted) Begin();
@@ -45,25 +57,82 @@ namespace ReefRescue.Story
 
         void Update()
         {
-            if (!progress.Has(ChapterOneStep.AtBins) && bins &&
+            if (!progress.Has(ChapterOneStep.AtBins) && bins && swim &&
                 ChapterOneProgress.IsAtBins(bagCount, swim.IsUnderwater, Vector3.Distance(swim.transform.position, bins.position), script.BinsRadius))
                 Reach(ChapterOneStep.AtBins);
 
-            if (pending.Count > 0 && !dialogue.IsOpen && (!menus || !menus.IsMenuOpen))
-                dialogue.Play(pending.Dequeue());
+            if (pending.Count > 0 && dialogue && !dialogue.IsOpen && (!menus || (!menus.IsMenuOpen && !menus.IsTransitioning)))
+            {
+                Townsperson.TalkOnly("Ivan");
+                dialogue.Play(pending.Dequeue(), () => Townsperson.StopAll());
+            }
+        }
+
+        public void RestoreStep(int stepIndex)
+        {
+            introPlayed = stepIndex > 0;
+            for (var s = 0; s <= stepIndex && s <= (int)ChapterOneStep.LagoonHealed; s++)
+            {
+                var step = (ChapterOneStep)s;
+                progress.Reach(step);
+                if (s == stepIndex)
+                {
+                    var beat = script ? script.Beat(step) : null;
+                    if (beat != null) GameEvents.RaiseObjectiveChanged(beat.objective);
+                }
+            }
+            pending.Clear();
         }
 
         void Begin()
         {
-            if (!Reach(ChapterOneStep.Prologue)) return;
-            hud.ShowChapter(script.PrologueEyebrow, script.PrologueTitle);
+            if (introPlayed) return;
+            introPlayed = true;
+            if (!Reach(ChapterOneStep.Prologue, queueLines: false)) return;
+
+            // Face Ivan briefly on beach when starting new dive
+            if (swim && ivan)
+            {
+                var toIvan = ivan.position - swim.transform.position;
+                toIvan.y = 0f;
+                if (toIvan.sqrMagnitude > 0.25f)
+                {
+                    var yaw = Quaternion.LookRotation(toIvan.normalized, Vector3.up).eulerAngles.y;
+                    swim.SetPitchAndYaw(yaw, -4f);
+                }
+            }
+
+            if (hud && script) hud.ShowChapter(script.PrologueEyebrow, script.PrologueTitle);
             GameEvents.RaiseChapterStarted(0);
+
+            // Opening story beats introducing Coral Bay's crisis before Ivan welcomes trainee
+            var beat = script ? script.Beat(ChapterOneStep.Prologue) : null;
+            var ivanPortrait = beat != null && beat.lines != null && beat.lines.Length > 0 ? beat.lines[0].portrait : null;
+            var lines = new List<DialogueLine>
+            {
+                MakeStoryLine("Coral Bay", ivanPortrait,
+                    "Summer tourism keeps Coral Bay alive, yet storms and runaway beach litter have left the lagoon bleached and silent."),
+                MakeStoryLine("Coral Bay", ivanPortrait,
+                    "As the station's last trainee lifeguard, your job starts today: dive in, recover the trash, and help the reef bloom again.")
+            };
+            if (beat != null && beat.lines != null) lines.AddRange(beat.lines);
+            pending.Enqueue(lines.ToArray());
+        }
+
+        DialogueLine MakeStoryLine(string speakerName, Texture2D portraitTexture, string lineText)
+        {
+            var asset = ScriptableObject.CreateInstance<DialogueLine>();
+            asset.speaker = speakerName;
+            asset.portrait = portraitTexture;
+            asset.text = lineText;
+            runtimeLines.Add(asset);
+            return asset;
         }
 
         void OnUnderwaterChanged(bool underwater)
         {
             if (!underwater || !Reach(ChapterOneStep.FirstDive)) return;
-            hud.ShowChapter(script.ChapterEyebrow, script.ChapterTitle);
+            if (hud && script) hud.ShowChapter(script.ChapterEyebrow, script.ChapterTitle);
             GameEvents.RaiseChapterStarted(1);
         }
 
@@ -80,13 +149,13 @@ namespace ReefRescue.Story
             if (zone == ZoneId.Lagoon) Reach(ChapterOneStep.LagoonHealed);
         }
 
-        bool Reach(ChapterOneStep step)
+        bool Reach(ChapterOneStep step, bool queueLines = true)
         {
             if (!progress.Reach(step)) return false;
-            var beat = script.Beat(step);
+            var beat = script ? script.Beat(step) : null;
             if (beat == null) return true;
             if (step == progress.Furthest) GameEvents.RaiseObjectiveChanged(beat.objective);
-            if (beat.lines != null && beat.lines.Length > 0) pending.Enqueue(beat.lines);
+            if (queueLines && beat.lines != null && beat.lines.Length > 0) pending.Enqueue(beat.lines);
             return true;
         }
     }

@@ -20,6 +20,12 @@ namespace ReefRescue.TrashBeach
             GameEvents.RaiseMoneyChanged(balance);
         }
 
+        public void SetBalance(int amount)
+        {
+            balance = Mathf.Max(0, amount);
+            GameEvents.RaiseMoneyChanged(balance);
+        }
+
         public int Charge(int amount)
         {
             var charged = Mathf.Clamp(amount, 0, balance);

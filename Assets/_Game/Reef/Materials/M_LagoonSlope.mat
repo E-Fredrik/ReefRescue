@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_LagoonSlope
+  m_Shader: {fileID: 4800000, guid: 01c0c6bb34e42f74d8bc85af3c1799ed, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 0.22
+    - _GrainScale: 20
+    - _RippleScale: 2.4
+    - _RippleStrength: 0.28
+    - _WaveRunup: 0.42
+    - _WaveSpeed: 1.15
+    m_Colors:
+    - _DeepSandColor: {r: 0.74, g: 0.7, b: 0.55, a: 1}
+    - _DrySandColor: {r: 0.918, g: 0.808, b: 0.604, a: 1}
+    - _WarmSandColor: {r: 0.878, g: 0.753, b: 0.541, a: 1}
+    - _WetSandColor: {r: 0.59, g: 0.48, b: 0.34, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

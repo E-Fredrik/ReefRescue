@@ -117,6 +117,7 @@ namespace ReefRescue.TrashBeach
         {
             if (IsOpen || !collector) return;
             IsOpen = true;
+            ModalUiCoordinator.Register(this, Close);
             openedAt = Time.unscaledTime;
             kind = stationKind;
             user = collector;
@@ -143,6 +144,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsOpen) return;
             IsOpen = false;
+            ModalUiCoordinator.Unregister(this);
             closedFrame = Time.frameCount;
             screen.RemoveFromClassList("open");
             screen.schedule.Execute(() => { if (!IsOpen) screen.AddToClassList("hidden"); }).StartingIn(closeAnimationMs);
