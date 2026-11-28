@@ -11,6 +11,7 @@ namespace ReefRescue.Reef
         [SerializeField] private Camera viewer;
         [SerializeField] private Light sun;
         [SerializeField] private bool enableSuspendedParticles = true;
+        [SerializeField] private GameObject[] hideWhenUnderwater = new GameObject[0];
 
         bool underwater;
         bool surfaceFog;
@@ -133,6 +134,7 @@ namespace ReefRescue.Reef
         {
             if (underwater) return;
             underwater = true;
+            SetAboveWaterVisible(false);
             activeCamera = cam;
             surfaceFog = RenderSettings.fog;
             surfaceFogMode = RenderSettings.fogMode;
@@ -164,6 +166,7 @@ namespace ReefRescue.Reef
         {
             if (!underwater) return;
             underwater = false;
+            SetAboveWaterVisible(true);
             RenderSettings.fog = surfaceFog;
             RenderSettings.fogMode = surfaceFogMode;
             RenderSettings.fogColor = surfaceFogColor;
@@ -175,6 +178,12 @@ namespace ReefRescue.Reef
             if (!activeCamera) return;
             activeCamera.clearFlags = surfaceClearFlags;
             activeCamera.backgroundColor = surfaceBackground;
+        }
+
+        void SetAboveWaterVisible(bool visible)
+        {
+            foreach (var go in hideWhenUnderwater)
+                if (go) go.SetActive(visible);
         }
     }
 }

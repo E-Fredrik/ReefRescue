@@ -21,6 +21,7 @@ namespace ReefRescue.Core
         public bool hasArmor;
         public float armorDurability;
         public bool hasDangerGoggles;
+        public bool hasTrashScanner;
         public float zone1Health;
         public float zone2Health;
         public float zone3Health;

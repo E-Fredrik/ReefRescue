@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.TrashBeach
@@ -16,6 +17,8 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private Vector3 zone2Disembark = new Vector3(5.2f, -1.05f, 136f);
         [SerializeField] private float mainlandArrivalYaw = -155f;
         [SerializeField] private float zone2ArrivalYaw = -22f;
+        [SerializeField] private float zone3ArrivalYaw = 0f;
+        [SerializeField] private float routeBend = 14f;
         [SerializeField] private float bobFrequency = 4.5f;
         [SerializeField] private float bobHeight = 0.06f;
         [SerializeField] private float rollFrequency = 3.1f;
@@ -32,6 +35,16 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private string lockedDetail = "Clean all trash and plant all coral in Zone 1 Lagoon first!";
         [SerializeField] private string toMainlandCaption = "SPEEDBOAT · RETURNING TO MAINLAND";
         [SerializeField] private string toGardenCaption = "SPEEDBOAT · HEADING TO CORAL GARDEN";
+        [SerializeField] private string toDropOffCaption = "SPEEDBOAT · HEADING TO THE DEEP DROP-OFF";
+        [SerializeField] private string openPrompt = "[E] Take the speedboat";
+        [SerializeField] private string lagoonTitle = "Zone 1 · Lagoon";
+        [SerializeField] private string gardenTitle = "Zone 2 · Coral Garden";
+        [SerializeField] private string dropOffTitle = "Zone 3 · Deep Drop-Off";
+        [SerializeField] private string lagoonDetail = "Back to the mainland dock and the beach";
+        [SerializeField] private string gardenDetail = "The coral garden past the lagoon";
+        [SerializeField] private string dropOffDetail = "The dark water beyond the garden";
+        [SerializeField] private string gardenLockedDetail = "Heal Zone 1 Lagoon first";
+        [SerializeField] private string dropOffLockedDetail = "Heal Zone 2 Coral Garden first";
         [SerializeField] private string skipHint = "Press [Space] or Click to Skip";
 
         public float RideSeconds => Mathf.Max(minRideSeconds, rideSeconds);
@@ -50,6 +63,53 @@ namespace ReefRescue.TrashBeach
         }
 
         public string CaptionFor(bool toMainland) => toMainland ? toMainlandCaption : toGardenCaption;
+
+        public string OpenPrompt => openPrompt;
+
+        public string CaptionFor(ZoneId zone) => zone switch
+        {
+            ZoneId.Lagoon => toMainlandCaption,
+            ZoneId.CoralGarden => toGardenCaption,
+            _ => toDropOffCaption,
+        };
+
+        public string TitleFor(ZoneId zone) => zone switch
+        {
+            ZoneId.Lagoon => lagoonTitle,
+            ZoneId.CoralGarden => gardenTitle,
+            _ => dropOffTitle,
+        };
+
+        public string DetailFor(ZoneId zone, bool unlocked) => zone switch
+        {
+            ZoneId.Lagoon => lagoonDetail,
+            ZoneId.CoralGarden => unlocked ? gardenDetail : gardenLockedDetail,
+            _ => unlocked ? dropOffDetail : dropOffLockedDetail,
+        };
+
+        public static bool IsDestinationUnlocked(ZoneId zone, bool lagoonHealed, bool gardenHealed) => zone switch
+        {
+            ZoneId.Lagoon => true,
+            ZoneId.CoralGarden => lagoonHealed,
+            _ => gardenHealed,
+        };
+
+        public Vector3 RouteControl(ZoneId from, ZoneId to, Vector3 start, Vector3 end)
+        {
+            var legacy = (from == ZoneId.Lagoon && to == ZoneId.CoralGarden) || (from == ZoneId.CoralGarden && to == ZoneId.Lagoon);
+            if (legacy) return routeControl;
+            var mid = (start + end) * 0.5f;
+            var flat = Vector3.ProjectOnPlane(end - start, Vector3.up);
+            var side = flat.sqrMagnitude > 1e-4f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right;
+            return mid + side * routeBend;
+        }
+
+        public Quaternion ArrivalRotation(ZoneId zone) => zone switch
+        {
+            ZoneId.Lagoon => ArrivalRotation(true),
+            ZoneId.CoralGarden => ArrivalRotation(false),
+            _ => Quaternion.Euler(0f, zone3ArrivalYaw, 0f),
+        };
 
         public void Route(bool toMainland, Transform mainland, Transform zone2, out Vector3 start, out Vector3 control, out Vector3 end)
         {

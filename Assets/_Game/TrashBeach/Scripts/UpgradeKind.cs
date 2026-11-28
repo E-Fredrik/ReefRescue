@@ -8,6 +8,7 @@ namespace ReefRescue.TrashBeach
         Torch,
         NetCutter,
         Armor,
-        DangerGoggles
+        DangerGoggles,
+        TrashScanner
     }
 }

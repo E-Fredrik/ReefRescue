@@ -16,6 +16,8 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private float pulseSpeed = 2.8f;
         [SerializeField] private float idleOutlineWidth = 0.014f;
         [SerializeField] private float focusedOutlineWidth = 0.024f;
+        [SerializeField] private float scannerGlowBoost = 1.8f;
+        [SerializeField] private float scannerOutlineBoost = 1.7f;
 
         readonly List<Material> instancedMaterials = new List<Material>();
         readonly List<GameObject> outlineObjects = new List<GameObject>();
@@ -173,7 +175,8 @@ namespace ReefRescue.TrashBeach
             if (!trashItem) trashItem = GetComponent<TrashItem>();
             var rarity = trashItem && trashItem.Type ? trashItem.Type.Rarity : Rarity.Common;
             var baseColor = ColorFor(rarity);
-            var intensity = ComputeIntensity(time, phase, IsFocused, idleMin, idleMax, focusedIntensity, pulseSpeed);
+            var scan = TrashScanner.Owned;
+            var intensity = ComputeIntensity(time, phase, IsFocused, idleMin, idleMax, focusedIntensity, pulseSpeed) * (scan ? scannerGlowBoost : 1f);
             var emission = (IsFocused ? Color.Lerp(baseColor, Color.white, 0.35f) : baseColor) * intensity;
 
             foreach (var mat in instancedMaterials)
@@ -187,7 +190,7 @@ namespace ReefRescue.TrashBeach
                 var outlineBright = IsFocused ? 2.2f : Mathf.Lerp(1.1f, 1.65f, pulse01);
                 var outlineTint = Color.Lerp(baseColor, Color.white, IsFocused ? 0.55f : 0.15f) * outlineBright;
                 outlineMat.SetColor(OutlineColorId, outlineTint);
-                outlineMat.SetFloat(OutlineWidthId, IsFocused ? focusedOutlineWidth : idleOutlineWidth);
+                outlineMat.SetFloat(OutlineWidthId, (IsFocused ? focusedOutlineWidth : idleOutlineWidth) * (scan ? scannerOutlineBoost : 1f));
             }
         }
     }

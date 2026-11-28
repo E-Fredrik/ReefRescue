@@ -18,6 +18,10 @@ namespace ReefRescue.Player
         [SerializeField] GameObject torchModel;
         [SerializeField] Animator torchAnimator;
         [SerializeField] Light torchLight;
+        [SerializeField] float torchRange = 48f;
+        [SerializeField] float torchSpotAngle = 64f;
+        [SerializeField] float torchIntensity = 32f;
+        [SerializeField] Vector3 torchEyeOffset = new Vector3(0f, -0.08f, 0.3f);
         [SerializeField] GameObject cutterModel;
         [SerializeField] Animator cutterAnimator;
         [SerializeField] AudioSource sfx;
@@ -85,8 +89,21 @@ namespace ReefRescue.Player
             Changed?.Invoke();
         }
 
+        void MountTorchOnEye()
+        {
+            if (!torchLight || !eye || torchLight.transform.parent == eye) return;
+            torchLight.transform.SetParent(eye, false);
+            torchLight.transform.SetLocalPositionAndRotation(torchEyeOffset, Quaternion.identity);
+            torchLight.type = LightType.Spot;
+            torchLight.range = torchRange;
+            torchLight.spotAngle = torchSpotAngle;
+            torchLight.innerSpotAngle = torchSpotAngle * 0.55f;
+            torchLight.intensity = torchIntensity;
+        }
+
         public void SetTorch(bool on)
         {
+            MountTorchOnEye();
             TorchOn = on && Has(ToolKind.Torch);
             if (torchLight) torchLight.enabled = TorchOn;
         }

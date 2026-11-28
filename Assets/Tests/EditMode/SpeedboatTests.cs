@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using NUnit.Framework;
 using ReefRescue.Story;
 using ReefRescue.TrashBeach;
@@ -154,6 +155,45 @@ namespace ReefRescue.Tests
             {
                 Object.DestroyImmediate(defaults);
             }
+        }
+
+        [TestCase(ZoneId.Lagoon, false, false, true)]
+        [TestCase(ZoneId.CoralGarden, false, false, false)]
+        [TestCase(ZoneId.CoralGarden, true, false, true)]
+        [TestCase(ZoneId.DropOff, true, false, false)]
+        [TestCase(ZoneId.DropOff, true, true, true)]
+        public void SpeedboatDestinationsUnlockZoneByZone(ZoneId zone, bool lagoonHealed, bool gardenHealed, bool expected) =>
+            Assert.AreEqual(expected, SpeedboatSettings.IsDestinationUnlocked(zone, lagoonHealed, gardenHealed));
+
+        [Test]
+        public void ZoneThreeRouteBendsAwayFromTheStraightLine()
+        {
+            var settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
+            var start = new Vector3(8f, 0f, 136f);
+            var end = new Vector3(8f, 0f, 214f);
+            var control = settings.RouteControl(ZoneId.CoralGarden, ZoneId.DropOff, start, end);
+            Assert.AreEqual(175f, control.z, 0.001f);
+            Assert.Greater(Mathf.Abs(control.x - 8f), 5f);
+            Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void EveryZoneHasItsOwnTitleAndCaption()
+        {
+            var settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
+            Assert.AreNotEqual(settings.TitleFor(ZoneId.CoralGarden), settings.TitleFor(ZoneId.DropOff));
+            Assert.AreNotEqual(settings.CaptionFor(ZoneId.Lagoon), settings.CaptionFor(ZoneId.DropOff));
+            Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void ShopSellsTheTrashScannerForOneHundredFifty()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<ShopSettings>("Assets/_Game/TrashBeach/Data/SO_Shop.asset");
+            var scanner = asset.Upgrade(UpgradeKind.TrashScanner);
+            Assert.IsNotNull(scanner);
+            Assert.AreEqual(150, scanner.Cost(0));
+            Assert.IsNotNull(scanner.Icon);
         }
     }
 }

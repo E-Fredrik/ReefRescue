@@ -426,7 +426,7 @@ namespace ReefRescue.Tests
                 Assert.AreSame(slopeMesh, slopeMf.sharedMesh);
                 Assert.IsNotNull(slopeMr);
                 Assert.AreEqual(2, slopeMr.sharedMaterials.Length);
-                Assert.AreEqual("M_LagoonSlope", slopeMr.sharedMaterials[0].name);
+                Assert.AreEqual("M_SeabedBlend", slopeMr.sharedMaterials[0].name);
                 Assert.AreEqual("M_Caustics", slopeMr.sharedMaterials[1].name);
                 Assert.IsNull(slopeTf.GetComponent<BoxCollider>());
                 Assert.IsNotNull(slopeMc);
@@ -808,7 +808,7 @@ namespace ReefRescue.Tests
 
                 var wingWest = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/BeachSandWing_West")?.GetComponent<MeshCollider>();
                 var wingEast = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/BeachSandWing_East")?.GetComponent<MeshCollider>();
-                var townGround = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/TownGround")?.GetComponent<BoxCollider>();
+                var townGround = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/TownSkyline/TownGround")?.GetComponent<BoxCollider>();
                 Assert.IsNotNull(wingWest);
                 Assert.IsTrue(wingWest.enabled && !wingWest.isTrigger);
                 Assert.LessOrEqual(wingWest.bounds.min.x, -45f);
@@ -1056,5 +1056,50 @@ namespace ReefRescue.Tests
             }
             return best;
         }
+
+        [TestCase(10f, 0f, 0f)]
+        [TestCase(10f, 10f, 0f)]
+        [TestCase(10f, 13f, 1f)]
+        [TestCase(10f, 30f, 1f)]
+        public void HealedGrowthAppearsOnlyAfterTheWavePasses(float distance, float waveRadius, float expected) =>
+            Assert.AreEqual(expected, ZoneHealedSequence.GrowAmount(distance, waveRadius, 3f), 0.0001f);
+
+        [Test]
+        public void HealedGrowthIsHalfGrownMidWayThroughTheFront() =>
+            Assert.AreEqual(0.5f, ZoneHealedSequence.GrowAmount(10f, 11.5f, 3f), 0.0001f);
+
+        [Test]
+        public void BirdsGlideThenFlap()
+        {
+            Assert.AreEqual(8f, BirdFlock.FlapAngle(0f, 2.6f, 0.45f));
+            var flapping = false;
+            for (var t = 0f; t < 2f; t += 0.02f)
+                if (Mathf.Abs(BirdFlock.FlapAngle(t, 2.6f, 0.45f)) > 20f) flapping = true;
+            Assert.IsTrue(flapping);
+        }
+
+        [TestCase(0f, 0f)]
+        [TestCase(-60f, -38f)]
+        public void WorldMapPutsTheOriginAtItsCorner(float x, float z)
+        {
+            var uv = ReefRescue.Player.WorldMap.MapUv(new Vector3(x, 5f, z), new Vector2(x, z), 300f);
+            Assert.AreEqual(Vector2.zero, uv);
+        }
+
+        [Test]
+        public void WorldMapScalesByTheSpan()
+        {
+            var uv = ReefRescue.Player.WorldMap.MapUv(new Vector3(150f, 0f, 75f), Vector2.zero, 300f);
+            Assert.AreEqual(0.5f, uv.x, 0.0001f);
+            Assert.AreEqual(0.25f, uv.y, 0.0001f);
+        }
+
+        [TestCase(false, false, -5f, false)]
+        [TestCase(true, false, -0.5f, false)]
+        [TestCase(true, false, -1f, true)]
+        [TestCase(true, true, -0.5f, true)]
+        [TestCase(true, true, -0.3f, false)]
+        public void DiversGoProneOnlyBelowTheSurface(bool swimming, bool wasDiving, float bodyY, bool expected) =>
+            Assert.AreEqual(expected, ReefRescue.Player.SwimController.ComputeDivingState(swimming, wasDiving, bodyY, 0f, 0.75f, 0.45f));
     }
 }

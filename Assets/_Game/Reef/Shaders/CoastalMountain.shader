@@ -112,24 +112,19 @@ Shader "Reef Rescue/Coastal Mountain"
                 float nMacro = Fbm3D(posWS * _NoiseScale);
                 float nDetail = Noise3D(posWS * (_NoiseScale * 3.1));
 
-                // Smooth organic cliff rock mix (zero horizontal rings)
                 float rockMix = saturate(nMacro * 0.85 + nDetail * 0.35 - 0.12);
                 half3 rockCol = lerp(_RockDark.rgb, _RockLight.rgb, rockMix);
-                // Slight crevice darkening on steep faces
                 float steepness = saturate(1.0 - max(0.0, n.y));
                 rockCol *= lerp(1.0, 0.88, steepness * 0.6);
 
-                // Smoothly feathered shoreline sand base
-                float sandHeight = 1.8 + (nMacro - 0.5) * 1.4;
-                float sandMask = 1.0 - smoothstep(sandHeight - 0.4, sandHeight + 1.2, posWS.y);
+                float wetLine = 1.0 - smoothstep(0.2, 1.6 + nMacro, posWS.y);
 
-                // Smoothly feathered lush green foliage caps on gentler upward-facing upper ridges
                 float slopeUp = smoothstep(0.60, 0.84, n.y + (nMacro - 0.5) * 0.14);
-                float grassAlt = smoothstep(2.4, 5.8, posWS.y + (nMacro - 0.5) * 2.4);
+                float grassAlt = smoothstep(0.9, 3.6, posWS.y + (nMacro - 0.5) * 2.4);
                 float grassMask = saturate(slopeUp * grassAlt);
                 half3 grassCol = lerp(_GrassColor.rgb, _GrassLight.rgb, saturate(nDetail * 0.8 + nMacro * 0.4));
 
-                half3 albedo = lerp(rockCol, _SandColor.rgb, sandMask);
+                half3 albedo = rockCol * lerp(1.0, 0.72, wetLine);
                 albedo = lerp(albedo, grassCol, grassMask);
 
                 Light mainLight = GetMainLight();

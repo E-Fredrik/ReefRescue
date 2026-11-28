@@ -112,7 +112,7 @@ namespace ReefRescue.Story
             if (rainScreen == null) return;
             if (!string.IsNullOrEmpty(title) && rainTitle != null) rainTitle.text = title;
             if (!string.IsNullOrEmpty(sub) && rainSub != null) rainSub.text = sub;
-            rainScreen.EnableInClassList("hidden", !visible);
+            Reveal(rainScreen, visible);
         }
 
         public void ShowCard(StoryCard card)
@@ -121,7 +121,7 @@ namespace ReefRescue.Story
             if (rainEyebrow != null) rainEyebrow.text = card.eyebrow ?? string.Empty;
             if (rainTitle != null) rainTitle.text = card.title ?? string.Empty;
             if (rainSub != null) rainSub.text = card.sub ?? string.Empty;
-            rainScreen.RemoveFromClassList("hidden");
+            Reveal(rainScreen, true);
         }
 
         public void HideCard() => ShowRainNight(false);
@@ -129,7 +129,7 @@ namespace ReefRescue.Story
         public void ShowCutsceneLetterbox(bool visible, string eyebrow = null, string caption = null, bool showSkip = true)
         {
             if (cutsceneLetterbox == null) return;
-            cutsceneLetterbox.EnableInClassList("hidden", !visible);
+            Reveal(cutsceneLetterbox, visible);
             if (!visible) return;
             if (cutsceneEyebrow != null)
             {
@@ -147,6 +147,28 @@ namespace ReefRescue.Story
                 cutsceneSkip.EnableInClassList("hidden", !showSkip);
             }
         }
+
+        public static void Reveal(VisualElement panel, bool visible)
+        {
+            if (panel == null) return;
+            panel.AddToClassList("story-anim");
+            if (visible)
+            {
+                if (!panel.ClassListContains("hidden") && !panel.ClassListContains("story-out")) return;
+                panel.AddToClassList("story-out");
+                panel.RemoveFromClassList("hidden");
+                panel.schedule.Execute(() => panel.RemoveFromClassList("story-out")).StartingIn(30);
+                return;
+            }
+            if (panel.ClassListContains("hidden")) return;
+            panel.AddToClassList("story-out");
+            panel.schedule.Execute(() =>
+            {
+                if (panel.ClassListContains("story-out")) panel.AddToClassList("hidden");
+            }).StartingIn(RevealOutMs);
+        }
+
+        public const long RevealOutMs = 650;
 
         public void SetFade(float alpha)
         {
@@ -214,7 +236,7 @@ namespace ReefRescue.Story
             if (choiceACard != null) choiceACard.EnableInClassList("locked", !canFund);
             if (btnFundPlan != null) btnFundPlan.SetEnabled(canFund);
 
-            meetingScreen.RemoveFromClassList("hidden");
+            Reveal(meetingScreen, true);
             ModalUiCoordinator.Register(this, CloseMeetingForLater);
             if (swim) swim.SetLocked(this, true);
         }
@@ -247,7 +269,7 @@ namespace ReefRescue.Story
             if (btnReplayMeeting != null)
                 btnReplayMeeting.EnableInClassList("hidden", endingA);
 
-            sdgScreen.RemoveFromClassList("hidden");
+            Reveal(sdgScreen, true);
             ModalUiCoordinator.Register(this, () => { HideAllModals(); onContinueWorld?.Invoke(); });
             if (swim) swim.SetLocked(this, true);
         }

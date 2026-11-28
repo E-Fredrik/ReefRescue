@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/TrashBeach/UI/Speedboat.uss" />
+    <ui:VisualElement name="boat-screen" class="boat-screen hidden">
+        <ui:VisualElement class="boat-shade" />
+        <ui:VisualElement class="boat-card">
+            <ui:Label name="boat-eyebrow" text="SPEEDBOAT" class="boat-eyebrow" />
+            <ui:Label name="boat-title" text="Where to?" class="display boat-title" />
+            <ui:VisualElement name="boat-options" class="boat-options" />
+            <ui:Button name="boat-cancel" text="Stay here" class="boat-cancel" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
