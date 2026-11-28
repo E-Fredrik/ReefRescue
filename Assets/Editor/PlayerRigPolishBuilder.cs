@@ -1,5 +1,6 @@
 using System;
 using ReefRescue.Player;
+using ReefRescue.Reef;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -56,15 +57,23 @@ namespace ReefRescue.Editor
                 if (swimComp)
                 {
                     var soSwim = new SerializedObject(swimComp);
-                    soSwim.FindProperty("gravity").floatValue = -24f;
-                    soSwim.FindProperty("jumpSpeed").floatValue = 9.0f;
-                    soSwim.FindProperty("fallGravityMultiplier").floatValue = 1.25f;
-                    soSwim.FindProperty("landSprintDrain").floatValue = 10f;
-                    soSwim.FindProperty("swimSprintDrain").floatValue = 8.5f;
-                    soSwim.FindProperty("staminaRegen").floatValue = 22f;
-                    soSwim.FindProperty("staminaRegenDelay").floatValue = 0.45f;
+                    SetFloatProp(soSwim, "gravity", -24f);
+                    SetFloatProp(soSwim, "jumpSpeed", 9.0f);
+                    SetFloatProp(soSwim, "fallGravityMultiplier", 1.25f);
                     soSwim.ApplyModifiedPropertiesWithoutUndo();
                     EditorUtility.SetDirty(swimComp);
+                }
+
+                var playerStats = AssetDatabase.LoadAssetAtPath<PlayerStats>("Assets/_Game/Player/Data/SO_PlayerStats.asset");
+                if (playerStats)
+                {
+                    var soStats = new SerializedObject(playerStats);
+                    SetFloatProp(soStats, "landSprintDrain", 10f);
+                    SetFloatProp(soStats, "swimSprintDrain", 8.5f);
+                    SetFloatProp(soStats, "staminaRegen", 22f);
+                    SetFloatProp(soStats, "staminaRegenDelay", 0.45f);
+                    soStats.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(playerStats);
                 }
 
                 // Calibrate held tools inside Left & Right hand bones
@@ -130,13 +139,22 @@ namespace ReefRescue.Editor
                     if (oldRope) UnityEngine.Object.DestroyImmediate(oldRope.gameObject);
 
                     var boatPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_FishingBoat.prefab");
-                    var boatGo = boatPrefab
-                        ? (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, rig)
-                        : GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    GameObject boatGo;
+                    if (boatPrefab)
+                    {
+                        boatGo = (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, rig);
+                    }
+                    else
+                    {
+                        boatGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        boatGo.transform.SetParent(rig, false);
+                    }
                     boatGo.name = "RescueBoat";
                     boatGo.transform.localPosition = new Vector3(0f, -0.05f, 3.25f);
                     boatGo.transform.localRotation = Quaternion.identity;
                     boatGo.transform.localScale = Vector3.one;
+                    foreach (var bob in boatGo.GetComponentsInChildren<BoatBob>(true))
+                        UnityEngine.Object.DestroyImmediate(bob);
                     foreach (var col in boatGo.GetComponentsInChildren<Collider>(true))
                         UnityEngine.Object.DestroyImmediate(col);
 
@@ -226,6 +244,12 @@ namespace ReefRescue.Editor
                 doc.sortingOrder = sortOrder;
                 EditorUtility.SetDirty(doc);
             }
+        }
+
+        static void SetFloatProp(SerializedObject so, string propName, float value)
+        {
+            var prop = so.FindProperty(propName);
+            if (prop != null) prop.floatValue = value;
         }
 
         static Transform FindChildRecursive(Transform root, string targetName)

@@ -8,19 +8,32 @@ namespace ReefRescue.Core
     {
         static readonly List<(object owner, Action closeAction)> Stack = new List<(object, Action)>();
 
-        public static bool HasOpenModal => Stack.Count > 0;
-        public static int OpenCount => Stack.Count;
+        public static bool HasOpenModal
+        {
+            get
+            {
+                PruneDeadOwners();
+                return Stack.Count > 0;
+            }
+        }
+
+        public static int OpenCount
+        {
+            get
+            {
+                PruneDeadOwners();
+                return Stack.Count;
+            }
+        }
 
         public static void Register(object owner, Action closeAction)
         {
             if (owner == null || closeAction == null) return;
-            for (var i = 0; i < Stack.Count; i++)
+            PruneDeadOwners();
+            for (var i = Stack.Count - 1; i >= 0; i--)
             {
                 if (ReferenceEquals(Stack[i].owner, owner))
-                {
-                    Stack[i] = (owner, closeAction);
-                    return;
-                }
+                    Stack.RemoveAt(i);
             }
             Stack.Add((owner, closeAction));
         }
@@ -37,6 +50,7 @@ namespace ReefRescue.Core
 
         public static bool TryCloseTopModal()
         {
+            PruneDeadOwners();
             if (Stack.Count == 0) return false;
             var top = Stack[Stack.Count - 1];
             Stack.RemoveAt(Stack.Count - 1);
@@ -46,11 +60,22 @@ namespace ReefRescue.Core
 
         public static void CloseAllModals()
         {
+            PruneDeadOwners();
             while (Stack.Count > 0)
             {
                 var top = Stack[Stack.Count - 1];
                 Stack.RemoveAt(Stack.Count - 1);
                 top.closeAction?.Invoke();
+                PruneDeadOwners();
+            }
+        }
+
+        static void PruneDeadOwners()
+        {
+            for (var i = Stack.Count - 1; i >= 0; i--)
+            {
+                if (Stack[i].owner is UnityEngine.Object uo && !uo)
+                    Stack.RemoveAt(i);
             }
         }
 

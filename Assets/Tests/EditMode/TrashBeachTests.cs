@@ -16,7 +16,70 @@ namespace ReefRescue.Tests
         public void CreateType() => bottle = ScriptableObject.CreateInstance<TrashType>();
 
         [TearDown]
-        public void DestroyType() => Object.DestroyImmediate(bottle);
+        public void DestroyType()
+        {
+            if (bottle) Object.DestroyImmediate(bottle);
+            ModalUiCoordinator.Clear();
+            PromptCoordinator.ClearAll();
+            GameEvents.ClearListeners();
+        }
+
+        static (UnityEngine.SceneManagement.Scene scene, bool openedByTest) OpenMainSceneAdditive()
+        {
+            var existing = UnityEngine.SceneManagement.SceneManager.GetSceneByPath("Assets/Scenes/Main.unity");
+            if (existing.IsValid() && existing.isLoaded)
+                return (existing, false);
+            return (UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive), true);
+        }
+
+        static void CloseIfOpenedByTest(UnityEngine.SceneManagement.Scene scene, bool openedByTest)
+        {
+            if (openedByTest && scene.IsValid() && scene.isLoaded)
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+        }
+
+        static GameObject FindInScene(UnityEngine.SceneManagement.Scene scene, string path)
+        {
+            if (!scene.IsValid() || string.IsNullOrEmpty(path)) return null;
+            var parts = path.Split('/');
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (parts.Length == 1)
+                {
+                    if (root.name == parts[0]) return root;
+                    foreach (var tf in root.GetComponentsInChildren<Transform>(true))
+                        if (tf.name == parts[0] && tf.gameObject.activeInHierarchy) return tf.gameObject;
+                    continue;
+                }
+                if (root.name != parts[0]) continue;
+                Transform cur = root.transform;
+                for (var i = 1; i < parts.Length && cur != null; i++)
+                    cur = cur.Find(parts[i]);
+                if (cur) return cur.gameObject;
+            }
+            return null;
+        }
+
+        static System.Collections.Generic.List<T> FindAllInScene<T>(UnityEngine.SceneManagement.Scene scene) where T : Component
+        {
+            var list = new System.Collections.Generic.List<T>();
+            if (!scene.IsValid()) return list;
+            foreach (var root in scene.GetRootGameObjects())
+                list.AddRange(root.GetComponentsInChildren<T>(true));
+            return list;
+        }
+
+        static T FindFirstInScene<T>(UnityEngine.SceneManagement.Scene scene) where T : Component
+        {
+            if (!scene.IsValid()) return null;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                var found = root.GetComponentInChildren<T>(true);
+                if (found) return found;
+            }
+            return null;
+        }
 
         [Test]
         public void BagAcceptsItemsUpToCapacity()
@@ -91,63 +154,93 @@ namespace ReefRescue.Tests
         public void WalletAddsAndChargesMoney()
         {
             var owner = new GameObject("Wallet");
-            var wallet = owner.AddComponent<Wallet>();
-            wallet.Add(10);
-            Assert.AreEqual(4, wallet.Charge(4));
-            Assert.AreEqual(6, wallet.Balance);
-            Object.DestroyImmediate(owner);
+            try
+            {
+                var wallet = owner.AddComponent<Wallet>();
+                wallet.Add(10);
+                Assert.AreEqual(4, wallet.Charge(4));
+                Assert.AreEqual(6, wallet.Balance);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
         }
 
         [Test]
         public void WalletNeverGoesBelowZero()
         {
             var owner = new GameObject("Wallet");
-            var wallet = owner.AddComponent<Wallet>();
-            wallet.Add(5);
-            Assert.AreEqual(5, wallet.Charge(20));
-            Assert.AreEqual(0, wallet.Balance);
-            Assert.AreEqual(0, wallet.Charge(3));
-            Object.DestroyImmediate(owner);
+            try
+            {
+                var wallet = owner.AddComponent<Wallet>();
+                wallet.Add(5);
+                Assert.AreEqual(5, wallet.Charge(20));
+                Assert.AreEqual(0, wallet.Balance);
+                Assert.AreEqual(0, wallet.Charge(3));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
         }
 
         [Test]
         public void WalletIgnoresNegativeAmounts()
         {
             var owner = new GameObject("Wallet");
-            var wallet = owner.AddComponent<Wallet>();
-            wallet.Add(5);
-            wallet.Add(-3);
-            Assert.AreEqual(0, wallet.Charge(-2));
-            Assert.AreEqual(5, wallet.Balance);
-            Assert.IsTrue(wallet.CanAfford(5));
-            Assert.IsFalse(wallet.CanAfford(6));
-            Object.DestroyImmediate(owner);
+            try
+            {
+                var wallet = owner.AddComponent<Wallet>();
+                wallet.Add(5);
+                wallet.Add(-3);
+                Assert.AreEqual(0, wallet.Charge(-2));
+                Assert.AreEqual(5, wallet.Balance);
+                Assert.IsTrue(wallet.CanAfford(5));
+                Assert.IsFalse(wallet.CanAfford(6));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
         }
 
         [Test]
         public void CorrectBinPaysPricePlusBonus()
         {
             var can = MakeType(BinType.Metal, 6);
-            var bag = new Bag(3);
-            bag.TryAdd(can);
-            var outcome = Sorting.Sort(bag, BinType.Metal);
-            Assert.IsTrue(outcome.Correct);
-            Assert.AreEqual(6 + Sorting.CorrectBonus, outcome.Pay);
-            Assert.AreEqual(0, bag.Count);
-            Object.DestroyImmediate(can);
+            try
+            {
+                var bag = new Bag(3);
+                bag.TryAdd(can);
+                var outcome = Sorting.Sort(bag, BinType.Metal);
+                Assert.IsTrue(outcome.Correct);
+                Assert.AreEqual(6 + Sorting.CorrectBonus, outcome.Pay);
+                Assert.AreEqual(0, bag.Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(can);
+            }
         }
 
         [Test]
         public void WrongBinPaysPriceWithoutBonus()
         {
             var can = MakeType(BinType.Metal, 6);
-            var bag = new Bag(3);
-            bag.TryAdd(can);
-            var outcome = Sorting.Sort(bag, BinType.Plastic);
-            Assert.IsFalse(outcome.Correct);
-            Assert.AreEqual(6, outcome.Pay);
-            Assert.AreEqual(0, outcome.Bonus);
-            Object.DestroyImmediate(can);
+            try
+            {
+                var bag = new Bag(3);
+                bag.TryAdd(can);
+                var outcome = Sorting.Sort(bag, BinType.Plastic);
+                Assert.IsFalse(outcome.Correct);
+                Assert.AreEqual(6, outcome.Pay);
+                Assert.AreEqual(0, outcome.Bonus);
+            }
+            finally
+            {
+                Object.DestroyImmediate(can);
+            }
         }
 
         [Test]
@@ -155,13 +248,19 @@ namespace ReefRescue.Tests
         {
             var can = MakeType(BinType.Metal, 6);
             var bottle = MakeType(BinType.Plastic, 5);
-            var bag = new Bag(3);
-            bag.TryAdd(can);
-            bag.TryAdd(bottle);
-            Assert.AreSame(can, Sorting.Sort(bag, BinType.Metal).Item);
-            Assert.AreSame(bottle, bag.Items[0]);
-            Object.DestroyImmediate(can);
-            Object.DestroyImmediate(bottle);
+            try
+            {
+                var bag = new Bag(3);
+                bag.TryAdd(can);
+                bag.TryAdd(bottle);
+                Assert.AreSame(can, Sorting.Sort(bag, BinType.Metal).Item);
+                Assert.AreSame(bottle, bag.Items[0]);
+            }
+            finally
+            {
+                Object.DestroyImmediate(can);
+                Object.DestroyImmediate(bottle);
+            }
         }
 
         [Test]
@@ -177,14 +276,20 @@ namespace ReefRescue.Tests
         {
             var can = MakeType(BinType.Metal, 6);
             var bottle = MakeType(BinType.Plastic, 5);
-            var bag = new Bag(3);
-            bag.TryAdd(can);
-            bag.TryAdd(bottle);
-            Assert.AreEqual(5, Sorting.Dump(bag));
-            Assert.AreEqual(0, bag.Count);
-            Assert.AreEqual(0, Sorting.Dump(bag));
-            Object.DestroyImmediate(can);
-            Object.DestroyImmediate(bottle);
+            try
+            {
+                var bag = new Bag(3);
+                bag.TryAdd(can);
+                bag.TryAdd(bottle);
+                Assert.AreEqual(5, Sorting.Dump(bag));
+                Assert.AreEqual(0, bag.Count);
+                Assert.AreEqual(0, Sorting.Dump(bag));
+            }
+            finally
+            {
+                Object.DestroyImmediate(can);
+                Object.DestroyImmediate(bottle);
+            }
         }
 
         [Test]
@@ -257,7 +362,18 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void NothingSpillsForAMissingType() => Assert.IsNull(ScriptableObject.CreateInstance<SpillSettings>().PrefabFor(null));
+        public void NothingSpillsForAMissingType()
+        {
+            var spill = ScriptableObject.CreateInstance<SpillSettings>();
+            try
+            {
+                Assert.IsNull(spill.PrefabFor(null));
+            }
+            finally
+            {
+                Object.DestroyImmediate(spill);
+            }
+        }
 
         [Test]
         public void UpgradeCostsRunOutAtMaxLevel()
@@ -293,25 +409,30 @@ namespace ReefRescue.Tests
         {
             var settings = ScriptableObject.CreateInstance<ShopSettings>();
             var go = new GameObject("Shop");
-            var wallet = go.AddComponent<Wallet>();
-            var shop = go.AddComponent<Shop>();
-            shop.Init(settings, wallet);
-            var upgraded = 0;
-            shop.Upgraded += kind => upgraded++;
-            var cost = settings.Upgrade(UpgradeKind.Bag).Cost(0);
+            try
+            {
+                var wallet = go.AddComponent<Wallet>();
+                var shop = go.AddComponent<Shop>();
+                shop.Init(settings, wallet);
+                var upgraded = 0;
+                shop.Upgraded += kind => upgraded++;
+                var cost = settings.Upgrade(UpgradeKind.Bag).Cost(0);
 
-            Assert.AreEqual(PurchaseState.TooPoor, shop.TryBuy(UpgradeKind.Bag));
-            Assert.AreEqual(0, shop.Level(UpgradeKind.Bag));
+                Assert.AreEqual(PurchaseState.TooPoor, shop.TryBuy(UpgradeKind.Bag));
+                Assert.AreEqual(0, shop.Level(UpgradeKind.Bag));
 
-            wallet.Add(cost + 5);
-            Assert.AreEqual(PurchaseState.Ready, shop.TryBuy(UpgradeKind.Bag));
-            Assert.AreEqual(1, shop.Level(UpgradeKind.Bag));
-            Assert.AreEqual(5, wallet.Balance);
-            Assert.AreEqual(1, upgraded);
-            Assert.AreEqual(0, shop.Level(UpgradeKind.Tank));
-
-            Object.DestroyImmediate(go);
-            Object.DestroyImmediate(settings);
+                wallet.Add(cost + 5);
+                Assert.AreEqual(PurchaseState.Ready, shop.TryBuy(UpgradeKind.Bag));
+                Assert.AreEqual(1, shop.Level(UpgradeKind.Bag));
+                Assert.AreEqual(5, wallet.Balance);
+                Assert.AreEqual(1, upgraded);
+                Assert.AreEqual(0, shop.Level(UpgradeKind.Tank));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(settings);
+            }
         }
 
         [Test]
@@ -319,10 +440,16 @@ namespace ReefRescue.Tests
         {
             var settings = ScriptableObject.CreateInstance<ShopSettings>();
             var bag = ScriptableObject.CreateInstance<BagSettings>();
-            Assert.AreEqual(bag.StartCapacity, Mathf.RoundToInt(settings.Upgrade(UpgradeKind.Bag).Value(0)));
-            Assert.AreEqual(1f, settings.Upgrade(UpgradeKind.Fins).Value(0));
-            Object.DestroyImmediate(settings);
-            Object.DestroyImmediate(bag);
+            try
+            {
+                Assert.AreEqual(bag.StartCapacity, Mathf.RoundToInt(settings.Upgrade(UpgradeKind.Bag).Value(0)));
+                Assert.AreEqual(1f, settings.Upgrade(UpgradeKind.Fins).Value(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+                Object.DestroyImmediate(bag);
+            }
         }
 
         [TestCase(Rarity.Common, 5)]
@@ -332,8 +459,14 @@ namespace ReefRescue.Tests
         public void DiscoveryBonusGrowsWithRarity(Rarity rarity, int expected)
         {
             var settings = ScriptableObject.CreateInstance<TrashLogSettings>();
-            Assert.AreEqual(expected, settings.Bonus(rarity));
-            Object.DestroyImmediate(settings);
+            try
+            {
+                Assert.AreEqual(expected, settings.Bonus(rarity));
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
         }
 
         [Test]
@@ -341,57 +474,73 @@ namespace ReefRescue.Tests
         {
             var settings = ScriptableObject.CreateInstance<TrashLogSettings>();
             var go = new GameObject("Log");
-            var wallet = go.AddComponent<Wallet>();
-            var log = go.AddComponent<TrashLog>();
-            log.Init(settings, wallet);
-            var events = 0;
-            log.Discovered += (type, bonus) => events++;
+            try
+            {
+                var wallet = go.AddComponent<Wallet>();
+                var log = go.AddComponent<TrashLog>();
+                log.Init(settings, wallet);
+                var events = 0;
+                log.Discovered += (type, bonus) => events++;
 
-            Assert.IsFalse(log.IsFound(bottle));
-            Assert.AreEqual(5, log.Record(bottle));
-            Assert.AreEqual(0, log.Record(bottle));
-            Assert.AreEqual(0, log.Record(null));
-            Assert.IsTrue(log.IsFound(bottle));
-            Assert.AreEqual(1, log.FoundCount);
-            Assert.AreEqual(5, wallet.Balance);
-            Assert.AreEqual(1, events);
-
-            Object.DestroyImmediate(go);
-            Object.DestroyImmediate(settings);
+                Assert.IsFalse(log.IsFound(bottle));
+                Assert.AreEqual(5, log.Record(bottle));
+                Assert.AreEqual(0, log.Record(bottle));
+                Assert.AreEqual(0, log.Record(null));
+                Assert.IsTrue(log.IsFound(bottle));
+                Assert.AreEqual(1, log.FoundCount);
+                Assert.AreEqual(5, wallet.Balance);
+                Assert.AreEqual(1, events);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(settings);
+            }
         }
 
         [Test]
         public void FoundSourcesListEachSourceOnceAndOnlyForFoundTrash()
         {
             var go = new GameObject("Log");
-            var log = go.AddComponent<TrashLog>();
             var cup = ScriptableObject.CreateInstance<TrashType>();
             var net = ScriptableObject.CreateInstance<TrashType>();
-            var so = new SerializedObject(net);
-            so.FindProperty("source").enumValueIndex = (int)TrashSource.FishingBoats;
-            so.ApplyModifiedPropertiesWithoutUndo();
+            try
+            {
+                var log = go.AddComponent<TrashLog>();
+                var so = new SerializedObject(net);
+                so.FindProperty("source").enumValueIndex = (int)TrashSource.FishingBoats;
+                so.ApplyModifiedPropertiesWithoutUndo();
 
-            CollectionAssert.IsEmpty(log.GetFoundSources());
-            log.Record(cup);
-            log.Record(bottle);
-            CollectionAssert.AreEquivalent(new[] { TrashSource.SarisShack }, log.GetFoundSources());
-            log.Record(net);
-            CollectionAssert.AreEquivalent(new[] { TrashSource.SarisShack, TrashSource.FishingBoats }, log.GetFoundSources());
-
-            Object.DestroyImmediate(go);
-            Object.DestroyImmediate(cup);
-            Object.DestroyImmediate(net);
+                CollectionAssert.IsEmpty(log.GetFoundSources());
+                log.Record(cup);
+                log.Record(bottle);
+                CollectionAssert.AreEquivalent(new[] { TrashSource.SarisShack }, log.GetFoundSources());
+                log.Record(net);
+                CollectionAssert.AreEquivalent(new[] { TrashSource.SarisShack, TrashSource.FishingBoats }, log.GetFoundSources());
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(cup);
+                Object.DestroyImmediate(net);
+            }
         }
 
         [Test]
         public void SourceAndRarityNamesAreReadable()
         {
             var settings = ScriptableObject.CreateInstance<TrashLogSettings>();
-            Assert.AreEqual("Sari's Shack", settings.SourceName(TrashSource.SarisShack));
-            Assert.AreEqual("The storm drain", settings.SourceName(TrashSource.StormDrain));
-            Assert.AreEqual("Uncommon", settings.RarityName(Rarity.Uncommon));
-            Assert.AreEqual("7 / 15 found", settings.FoundCount(7, 15));
-            Object.DestroyImmediate(settings);
+            try
+            {
+                Assert.AreEqual("Sari's Shack", settings.SourceName(TrashSource.SarisShack));
+                Assert.AreEqual("The storm drain", settings.SourceName(TrashSource.StormDrain));
+                Assert.AreEqual("Uncommon", settings.RarityName(Rarity.Uncommon));
+                Assert.AreEqual("7 / 15 found", settings.FoundCount(7, 15));
+            }
+            finally
+            {
+                Object.DestroyImmediate(settings);
+            }
         }
 
         [Test]
@@ -489,13 +638,19 @@ namespace ReefRescue.Tests
             Assert.AreEqual("Reef Rescue/Trash Outline", outlineMat.shader.name);
 
             var go = new GameObject("TrashHighlightTest");
-            var item = go.AddComponent<TrashItem>();
-            var highlight = go.AddComponent<TrashHighlight>();
-            item.SetFocused(true);
-            Assert.IsTrue(highlight.IsFocused);
-            item.SetFocused(false);
-            Assert.IsFalse(highlight.IsFocused);
-            Object.DestroyImmediate(go);
+            try
+            {
+                var item = go.AddComponent<TrashItem>();
+                var highlight = go.AddComponent<TrashHighlight>();
+                item.SetFocused(true);
+                Assert.IsTrue(highlight.IsFocused);
+                item.SetFocused(false);
+                Assert.IsFalse(highlight.IsFocused);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         [Test]
@@ -532,41 +687,46 @@ namespace ReefRescue.Tests
             Assert.Greater(standLocal.z, seatLocal.z);
 
             var towerGo = Object.Instantiate(towerPrefab);
-            var chair = towerGo.AddComponent<LifeguardChair>();
-
-            var actionsPath = AssetDatabase.GUIDToAssetPath("052faaac586de48259a63d0c4782560b");
-            var actionsAsset = AssetDatabase.LoadMainAssetAtPath(actionsPath);
-            Assert.IsNotNull(actionsAsset);
-
             var playerGo = new GameObject("PlayerChairTest");
-            playerGo.SetActive(false);
-            var pivot = new GameObject("CameraPivot").transform;
-            pivot.SetParent(playerGo.transform, false);
-            pivot.localPosition = new Vector3(0f, 1.6f, 0f);
-            playerGo.AddComponent<CharacterController>();
-            var swim = playerGo.AddComponent<ReefRescue.Player.SwimController>();
-            var so = new SerializedObject(swim);
-            so.FindProperty("actions").objectReferenceValue = actionsAsset;
-            so.FindProperty("cameraPivot").objectReferenceValue = pivot;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            playerGo.SetActive(true);
-            typeof(ReefRescue.Player.SwimController)
-                .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .Invoke(swim, null);
+            try
+            {
+                var chair = towerGo.AddComponent<LifeguardChair>();
 
-            Assert.IsTrue(chair.TrySit(swim, pivot));
-            Assert.IsTrue(chair.IsOccupied);
-            Assert.IsTrue(swim.IsLocked);
-            Assert.AreEqual(chair.SeatWorldPosition.y + 0.78f, pivot.position.y, 0.02f);
+                var actionsPath = AssetDatabase.GUIDToAssetPath("052faaac586de48259a63d0c4782560b");
+                var actionsAsset = AssetDatabase.LoadMainAssetAtPath(actionsPath);
+                Assert.IsNotNull(actionsAsset);
 
-            chair.StandUp();
-            Assert.IsFalse(chair.IsOccupied);
-            Assert.IsFalse(swim.IsLocked);
-            Assert.AreEqual(chair.StandWorldPosition.x, playerGo.transform.position.x, 0.02f);
-            Assert.AreEqual(chair.StandWorldPosition.z, playerGo.transform.position.z, 0.02f);
+                playerGo.SetActive(false);
+                var pivot = new GameObject("CameraPivot").transform;
+                pivot.SetParent(playerGo.transform, false);
+                pivot.localPosition = new Vector3(0f, 1.6f, 0f);
+                playerGo.AddComponent<CharacterController>();
+                var swim = playerGo.AddComponent<ReefRescue.Player.SwimController>();
+                var so = new SerializedObject(swim);
+                so.FindProperty("actions").objectReferenceValue = actionsAsset;
+                so.FindProperty("cameraPivot").objectReferenceValue = pivot;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                playerGo.SetActive(true);
+                typeof(ReefRescue.Player.SwimController)
+                    .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(swim, null);
 
-            Object.DestroyImmediate(playerGo);
-            Object.DestroyImmediate(towerGo);
+                Assert.IsTrue(chair.TrySit(swim, pivot));
+                Assert.IsTrue(chair.IsOccupied);
+                Assert.IsTrue(swim.IsLocked);
+                Assert.AreEqual(chair.SeatWorldPosition.y + 0.78f, pivot.position.y, 0.02f);
+
+                chair.StandUp();
+                Assert.IsFalse(chair.IsOccupied);
+                Assert.IsFalse(swim.IsLocked);
+                Assert.AreEqual(chair.StandWorldPosition.x, playerGo.transform.position.x, 0.02f);
+                Assert.AreEqual(chair.StandWorldPosition.z, playerGo.transform.position.z, 0.02f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(playerGo);
+                Object.DestroyImmediate(towerGo);
+            }
         }
 
         [Test]
@@ -605,13 +765,19 @@ namespace ReefRescue.Tests
             Assert.IsTrue(TrashCollector.ShouldShowCollectedToast(false, false));
 
             var go = new GameObject("SpillToastTest");
-            var toast = go.AddComponent<SpillToast>();
-            toast.Show("Soda can collected", "Common · Added to your bag", 2f);
-            Assert.IsTrue(toast.IsShowing);
-            Assert.IsTrue(toast.ShownThisFrame);
-            toast.Hide();
-            Assert.IsFalse(toast.IsShowing);
-            Object.DestroyImmediate(go);
+            try
+            {
+                var toast = go.AddComponent<SpillToast>();
+                toast.Show("Soda can collected", "Common · Added to your bag", 2f);
+                Assert.IsTrue(toast.IsShowing);
+                Assert.IsTrue(toast.ShownThisFrame);
+                toast.Hide();
+                Assert.IsFalse(toast.IsShowing);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
 
             var spillUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/SpillToast.uss");
             StringAssert.Contains(".toast.stacked", spillUss);
@@ -651,11 +817,10 @@ namespace ReefRescue.Tests
         [Test]
         public void DockFoundationPilingsReachIntoSandWithoutFloating()
         {
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainSceneAdditive();
             try
             {
-                var dock = GameObject.Find("P_Dock");
+                var dock = FindInScene(scene, "P_Dock");
                 Assert.IsNotNull(dock, "P_Dock missing in Main scene");
                 var foundation = dock.transform.Find("DockFoundation");
                 Assert.IsNotNull(foundation, "DockFoundation missing on P_Dock");
@@ -663,7 +828,7 @@ namespace ReefRescue.Tests
                 var groundColliders = new System.Collections.Generic.List<Collider>();
                 foreach (var path in new[] { "P_Beach", "GreyBox/Zone1_Lagoon/Slope", "P_Seabed_Lagoon" })
                 {
-                    var go = GameObject.Find(path);
+                    var go = FindInScene(scene, path);
                     if (!go) continue;
                     foreach (var col in go.GetComponentsInChildren<Collider>(true))
                         groundColliders.Add(col);
@@ -699,7 +864,7 @@ namespace ReefRescue.Tests
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpenedByTest(scene, openedByTest);
             }
         }
 
@@ -763,35 +928,33 @@ namespace ReefRescue.Tests
                 Object.DestroyImmediate(propA);
             }
 
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainSceneAdditive();
             try
             {
                 var uniqueTypes = new System.Collections.Generic.HashSet<TrashType>();
-                foreach (var item in Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
+                foreach (var item in FindAllInScene<TrashItem>(scene))
                     if (item && item.Type) uniqueTypes.Add(item.Type);
                 Assert.GreaterOrEqual(uniqueTypes.Count, 15, "All 15 trash types should be placed across Zones 1-3");
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpenedByTest(scene, openedByTest);
             }
         }
 
         [Test]
         public void NoSceneTrashSpawnsOnDockAndAllSceneTrashIsUnderwater()
         {
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainSceneAdditive();
             try
             {
-                var dock = GameObject.Find("P_Dock");
+                var dock = FindInScene(scene, "P_Dock");
                 Assert.IsNotNull(dock);
                 var rends = dock.GetComponentsInChildren<Renderer>(true);
                 var dockBounds = rends[0].bounds;
                 for (var i = 1; i < rends.Length; i++) dockBounds.Encapsulate(rends[i].bounds);
 
-                foreach (var item in Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
+                foreach (var item in FindAllInScene<TrashItem>(scene))
                 {
                     if (!item) continue;
                     var p = item.transform.position;
@@ -803,7 +966,7 @@ namespace ReefRescue.Tests
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpenedByTest(scene, openedByTest);
             }
         }
 
@@ -941,11 +1104,10 @@ namespace ReefRescue.Tests
         [Test]
         public void MainSceneHasClinicTreesBoatsCloudsCityAndMountains()
         {
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainSceneAdditive();
             try
             {
-                var clinicGo = GameObject.Find("P_Clinic");
+                var clinicGo = FindInScene(scene, "P_Clinic");
                 Assert.IsNotNull(clinicGo, "P_Clinic missing in Main.unity");
                 var clinicComp = clinicGo.GetComponent<Clinic>();
                 Assert.IsNotNull(clinicComp);
@@ -957,16 +1119,16 @@ namespace ReefRescue.Tests
                 Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/WallBack"));
                 Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/DoorHeader"));
 
-                var collector = Object.FindFirstObjectByType<TrashCollector>(FindObjectsInactive.Include);
+                var collector = FindFirstInScene<TrashCollector>(scene);
                 Assert.IsNotNull(collector);
                 var soCollector = new SerializedObject(collector);
                 Assert.AreSame(clinicComp, soCollector.FindProperty("clinic").objectReferenceValue, "TrashCollector.clinic must be wired");
 
-                var cloudsRoot = GameObject.Find("WorldBackdrop/SkyClouds");
+                var cloudsRoot = FindInScene(scene, "WorldBackdrop/SkyClouds");
                 Assert.IsNotNull(cloudsRoot, "SkyClouds missing");
                 Assert.GreaterOrEqual(cloudsRoot.GetComponentsInChildren<CloudDrift>(true).Length, 15);
 
-                var boatsRoot = GameObject.Find("WorldBackdrop/Boats");
+                var boatsRoot = FindInScene(scene, "WorldBackdrop/Boats");
                 Assert.IsNotNull(boatsRoot, "WorldBackdrop/Boats missing");
                 Assert.GreaterOrEqual(boatsRoot.transform.childCount, 12);
                 var boatMeshes = new System.Collections.Generic.HashSet<string>();
@@ -974,25 +1136,25 @@ namespace ReefRescue.Tests
                     if (mf.sharedMesh) boatMeshes.Add(mf.sharedMesh.name);
                 Assert.IsTrue(boatMeshes.Count >= 6, $"Expected multiple boat/jetski meshes, got {boatMeshes.Count}");
 
-                var townRoot = GameObject.Find("WorldBackdrop/CoastalTownAndHills");
+                var townRoot = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills");
                 Assert.IsNotNull(townRoot, "CoastalTownAndHills missing");
                 var cityCount = 0;
                 foreach (Transform child in townRoot.transform)
                     if (child.name.StartsWith("CityRow")) cityCount++;
                 Assert.GreaterOrEqual(cityCount, 30, "Expected dense multi-row city behind shops");
 
-                var mountainsRoot = GameObject.Find("WorldBackdrop/MountainBackdrop");
+                var mountainsRoot = FindInScene(scene, "WorldBackdrop/MountainBackdrop");
                 Assert.IsNotNull(mountainsRoot, "MountainBackdrop missing");
                 var mountainCount = 0;
                 foreach (Transform child in mountainsRoot.transform)
                     if (child.name.Contains("Mountain") || child.name.Contains("HorizonIsland")) mountainCount++;
                 Assert.GreaterOrEqual(mountainCount, 15, "Expected mountains behind city, headlands, and horizon");
 
-                var beachPalms = GameObject.Find("BeachDockHut/BeachPalms");
+                var beachPalms = FindInScene(scene, "BeachDockHut/BeachPalms");
                 Assert.IsNotNull(beachPalms, "BeachPalms missing");
                 Assert.GreaterOrEqual(beachPalms.transform.childCount, 12, "Expected expanded beach trees");
 
-                var recycling = GameObject.Find("P_RecyclingStation");
+                var recycling = FindInScene(scene, "P_RecyclingStation");
                 Assert.IsNotNull(recycling, "P_RecyclingStation missing");
                 Assert.GreaterOrEqual(recycling.transform.position.z, -7.5f, "Recycling bin should be placed closer to the shoreline");
 
@@ -1017,7 +1179,7 @@ namespace ReefRescue.Tests
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpenedByTest(scene, openedByTest);
             }
 
             var logUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/TrashLog.uss");

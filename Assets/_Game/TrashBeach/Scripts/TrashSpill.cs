@@ -17,6 +17,7 @@ namespace ReefRescue.TrashBeach
 
         public bool HasSpill => spilled.Count > 0;
         public int SpilledCount => spilled.Count;
+        public int LastSpillCount { get; private set; }
         public Vector3 SpillPosition { get; private set; }
 
         public event Action SpillChanged;
@@ -32,11 +33,13 @@ namespace ReefRescue.TrashBeach
 
         public void Spill(Vector3 where)
         {
+            LastSpillCount = 0;
             var items = collector.Bag.TakeAll();
             if (items.Count == 0) return;
             collector.PlaySound(TrashSounds.Spill);
             collector.RaiseBagChanged();
             SpillPosition = Ground(where, out _, out _);
+            var spawned = 0;
             for (var i = 0; i < items.Count; i++)
             {
                 var prefab = settings.PrefabFor(items[i]);
@@ -47,7 +50,9 @@ namespace ReefRescue.TrashBeach
                 item.Setup(items[i], prefab.Zone, true);
                 item.Collected += OnRecovered;
                 spilled.Add(item);
+                spawned++;
             }
+            LastSpillCount = spawned;
             SpillChanged?.Invoke();
         }
 

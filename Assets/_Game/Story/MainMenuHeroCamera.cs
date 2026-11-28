@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 
@@ -17,20 +18,28 @@ namespace ReefRescue.Story
         Camera heroCam;
         Camera playerCam;
         bool blendingToPlayer;
+        bool armsHidden;
         float blendElapsed;
         Vector3 blendStartPos;
         Quaternion blendStartRot;
 
+        public bool IsBlending => blendingToPlayer;
+
         void Awake()
         {
             heroCam = GetComponent<Camera>();
-            if (heroCam) heroCam.depth = 5f;
+            if (heroCam) heroCam.depth = 20f;
         }
 
         void Start()
         {
             if (playerSwim) playerCam = playerSwim.GetComponentInChildren<Camera>(true);
             SyncImmediate();
+        }
+
+        void OnDisable()
+        {
+            if (heroCam) ActiveCameraResolver.Pop(heroCam);
         }
 
         public void SnapToHero()
@@ -46,14 +55,42 @@ namespace ReefRescue.Story
             blendElapsed = 0f;
             blendStartPos = transform.position;
             blendStartRot = transform.rotation;
+            SetHeroCamEnabled(true);
+            SetArmsVisibleCached(false);
+        }
+
+        public void CancelAndDisable()
+        {
+            blendingToPlayer = false;
+            SetHeroCamEnabled(false);
+            SetArmsVisibleCached(true);
         }
 
         void SyncImmediate()
         {
             if (!heroCam) return;
             var showHero = menus && menus.IsMainMenuOpen;
-            heroCam.enabled = showHero;
-            if (diverArms) diverArms.SetArmsVisible(!showHero && !blendingToPlayer);
+            SetHeroCamEnabled(showHero);
+            var visible = !showHero && !blendingToPlayer;
+            armsHidden = !visible;
+            if (diverArms) diverArms.SetArmsVisible(visible);
+        }
+
+        void SetHeroCamEnabled(bool on)
+        {
+            if (!heroCam) return;
+            if (heroCam.enabled != on) heroCam.enabled = on;
+            if (on) ActiveCameraResolver.Push(heroCam);
+            else ActiveCameraResolver.Pop(heroCam);
+        }
+
+        void SetArmsVisibleCached(bool visible)
+        {
+            if (!diverArms) return;
+            var wantHidden = !visible;
+            if (armsHidden == wantHidden) return;
+            armsHidden = wantHidden;
+            diverArms.SetArmsVisible(visible);
         }
 
         void LateUpdate()
@@ -62,8 +99,8 @@ namespace ReefRescue.Story
 
             if (menus && menus.IsMainMenuOpen && !blendingToPlayer)
             {
-                if (!heroCam.enabled) heroCam.enabled = true;
-                if (diverArms) diverArms.SetArmsVisible(false);
+                SetHeroCamEnabled(true);
+                SetArmsVisibleCached(false);
 
                 var t = Time.unscaledTime;
                 var pos = heroOrbitCenter + heroBaseOffset + new Vector3(
@@ -86,16 +123,16 @@ namespace ReefRescue.Story
                 if (p >= 1f)
                 {
                     blendingToPlayer = false;
-                    heroCam.enabled = false;
-                    if (diverArms) diverArms.SetArmsVisible(true);
+                    SetHeroCamEnabled(false);
+                    SetArmsVisibleCached(true);
                 }
                 return;
             }
 
             if (heroCam.enabled)
             {
-                heroCam.enabled = false;
-                if (diverArms) diverArms.SetArmsVisible(true);
+                SetHeroCamEnabled(false);
+                SetArmsVisibleCached(true);
             }
         }
     }

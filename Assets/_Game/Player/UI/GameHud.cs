@@ -72,6 +72,10 @@ namespace ReefRescue.Player
         int shownOxygen = -1;
         int shownHealth = -1;
         int shownStamina = -1;
+        int shownMoney = int.MinValue;
+        int shownRating = int.MinValue;
+        string shownWarningTitle;
+        string shownWarningSub;
         int targetMoney;
         float countedMoney;
         int targetRating;
@@ -102,6 +106,13 @@ namespace ReefRescue.Player
 
         void OnEnable()
         {
+            shownOxygen = -1;
+            shownHealth = -1;
+            shownStamina = -1;
+            shownMoney = int.MinValue;
+            shownRating = int.MinValue;
+            shownWarningTitle = null;
+            shownWarningSub = null;
             var root = GetComponent<UIDocument>().rootVisualElement;
             vitals = root.Q("vitals");
             oxygenFill = root.Q("oxygen-fill");
@@ -237,8 +248,9 @@ namespace ReefRescue.Player
 
         public void ShowChapter(string eyebrow, string title)
         {
-            chapterEyebrow.text = eyebrow;
-            chapterTitle.text = title;
+            if (chapter == null) return;
+            if (chapterEyebrow != null) chapterEyebrow.text = eyebrow;
+            if (chapterTitle != null) chapterTitle.text = title;
             chapterHide?.Pause();
             chapter.RemoveFromClassList("show");
             chapter.schedule.Execute(() => chapter.AddToClassList("show")).StartingIn(16);
@@ -249,12 +261,18 @@ namespace ReefRescue.Player
         {
             if (tutorialCard == null) return;
             tutorialCard.RemoveFromClassList("hidden");
-            tutorialTitle.text = title;
-            tutorialHint.text = hint;
-            tutorialKeys.text = keys;
-            tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(keys));
-            tutorialDist.text = showDirection ? $"{Mathf.RoundToInt(distanceMeters)}m" : string.Empty;
-            if (tutorialDist != null) tutorialDist.EnableInClassList("hidden", !showDirection);
+            if (tutorialTitle != null) tutorialTitle.text = title;
+            if (tutorialHint != null) tutorialHint.text = hint;
+            if (tutorialKeys != null)
+            {
+                tutorialKeys.text = keys;
+                tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(keys));
+            }
+            if (tutorialDist != null)
+            {
+                tutorialDist.text = showDirection ? $"{Mathf.RoundToInt(distanceMeters)}m" : string.Empty;
+                tutorialDist.EnableInClassList("hidden", !showDirection);
+            }
             if (tutorialArrow != null)
             {
                 tutorialArrow.EnableInClassList("hidden", !showDirection);
@@ -310,8 +328,16 @@ namespace ReefRescue.Player
                 lowOxygen.EnableInClassList("flash-dark", critical && beat);
             }
             var (title, sub) = WarningText(critical, lowHealth);
-            if (warningTitle != null) warningTitle.text = title;
-            if (warningSub != null) warningSub.text = sub;
+            if (warningTitle != null && title != shownWarningTitle)
+            {
+                shownWarningTitle = title;
+                warningTitle.text = title;
+            }
+            if (warningSub != null && sub != shownWarningSub)
+            {
+                shownWarningSub = sub;
+                warningSub.text = sub;
+            }
 
             if (oxygenFill != null) oxygenFill.EnableInClassList("pulse", low > 0f && beat);
             if (healthIcon != null && health)
@@ -331,9 +357,19 @@ namespace ReefRescue.Player
             }
 
             countedMoney = CountTowards(countedMoney, targetMoney, Time.unscaledDeltaTime, countUpSeconds);
-            money.text = MoneyText(Mathf.RoundToInt(countedMoney));
+            var displayMoney = Mathf.RoundToInt(countedMoney);
+            if (money != null && displayMoney != shownMoney)
+            {
+                shownMoney = displayMoney;
+                money.text = MoneyText(displayMoney);
+            }
             countedRating = CountTowards(countedRating, targetRating, Time.unscaledDeltaTime, countUpSeconds);
-            ratingValue.text = RatingText(Mathf.RoundToInt(countedRating));
+            var displayRating = Mathf.RoundToInt(countedRating);
+            if (ratingValue != null && displayRating != shownRating)
+            {
+                shownRating = displayRating;
+                ratingValue.text = RatingText(displayRating);
+            }
 
             checklistTimer -= Time.unscaledDeltaTime;
             if (checklistTimer <= 0f)
@@ -364,8 +400,8 @@ namespace ReefRescue.Player
             if (cleanSeaFill == null) return;
             var zone = ZoneAt(swim ? swim.transform.position.z : 0f);
             var value = zoneCleanliness[(int)zone];
-            cleanSeaZone.text = ZoneTitle(zone);
-            cleanSeaValue.text = CleanlinessText(value);
+            if (cleanSeaZone != null) cleanSeaZone.text = ZoneTitle(zone);
+            if (cleanSeaValue != null) cleanSeaValue.text = CleanlinessText(value);
             SetFill(cleanSeaFill, value);
         }
 
@@ -416,16 +452,16 @@ namespace ReefRescue.Player
         void ShowMoney(int amount)
         {
             targetMoney = amount;
-            Bump(money, amount >= Mathf.RoundToInt(countedMoney) ? "gain" : "spend");
+            if (money != null) Bump(money, amount >= Mathf.RoundToInt(countedMoney) ? "gain" : "spend");
         }
 
         void ShowBag(int count, int capacity)
         {
-            bag.text = BagText(count, capacity);
+            if (bag != null) bag.text = BagText(count, capacity);
             var full = IsBagFull(count, capacity);
-            bagItem.EnableInClassList("full", full);
-            if (full && !bagWasFull) Shake(bagItem);
-            else Bump(bag, "gain");
+            if (bagItem != null) bagItem.EnableInClassList("full", full);
+            if (full && !bagWasFull && bagItem != null) Shake(bagItem);
+            else if (bag != null) Bump(bag, "gain");
             bagWasFull = full;
         }
 
@@ -448,7 +484,7 @@ namespace ReefRescue.Player
             }
             if (!changed || !objective.ClassListContains("show"))
             {
-                objectiveText.text = next;
+                if (objectiveText != null) objectiveText.text = next;
                 objective.AddToClassList("show");
                 Flash(objective);
                 return;
@@ -456,7 +492,7 @@ namespace ReefRescue.Player
             objective.AddToClassList("swap");
             objective.schedule.Execute(() =>
             {
-                objectiveText.text = currentObjective;
+                if (objectiveText != null) objectiveText.text = currentObjective;
                 objective.RemoveFromClassList("swap");
                 Flash(objective);
             }).StartingIn(objectiveSwapMs);
@@ -464,13 +500,20 @@ namespace ReefRescue.Player
 
         void ShowArmor()
         {
-            gear.EnableInClassList("hidden", !armor.IsOwned);
-            gear.EnableInClassList("broken", armor.IsBroken);
-            armorStatus.text = armor.IsBroken ? "Broken" : "Equipped";
+            if (!armor) return;
+            if (gear != null)
+            {
+                gear.EnableInClassList("hidden", !armor.IsOwned);
+                gear.EnableInClassList("broken", armor.IsBroken);
+            }
+            if (armorStatus != null) armorStatus.text = armor.IsBroken ? "Broken" : "Equipped";
             SetFill(armorFill, armor.Normalized);
         }
 
-        void ShowArmorBlock(float damage) => Shake(gear);
+        void ShowArmorBlock(float damage)
+        {
+            if (gear != null) Shake(gear);
+        }
 
         void ShowPrompt(string text)
         {
@@ -478,25 +521,35 @@ namespace ReefRescue.Player
             var visible = !string.IsNullOrEmpty(label);
             if (visible)
             {
-                promptKey.text = key;
-                promptKey.EnableInClassList("hidden", string.IsNullOrEmpty(key));
-                promptText.text = label;
+                if (promptKey != null)
+                {
+                    promptKey.text = key;
+                    promptKey.EnableInClassList("hidden", string.IsNullOrEmpty(key));
+                }
+                if (promptText != null) promptText.text = label;
             }
-            prompt.EnableInClassList("show", visible);
-            crosshair.EnableInClassList("aim", visible);
+            if (prompt != null) prompt.EnableInClassList("show", visible);
+            if (crosshair != null) crosshair.EnableInClassList("aim", visible);
         }
 
         void ShowDamage(float amount)
         {
-            vitals.AddToClassList("hurt");
-            healthFill.AddToClassList("flash");
-            Shake(vitals);
-            healthFill.schedule.Execute(() => healthFill.RemoveFromClassList("flash")).StartingIn(160);
-            vitals.schedule.Execute(() => vitals.RemoveFromClassList("hurt")).StartingIn(400);
+            if (vitals != null)
+            {
+                vitals.AddToClassList("hurt");
+                Shake(vitals);
+                vitals.schedule.Execute(() => vitals.RemoveFromClassList("hurt")).StartingIn(400);
+            }
+            if (healthFill != null)
+            {
+                healthFill.AddToClassList("flash");
+                healthFill.schedule.Execute(() => healthFill.RemoveFromClassList("flash")).StartingIn(160);
+            }
         }
 
         static void Bump(VisualElement element, string tone)
         {
+            if (element == null) return;
             element.AddToClassList("bump");
             element.AddToClassList(tone);
             element.schedule.Execute(() => element.RemoveFromClassList("bump")).StartingIn(150);
@@ -505,6 +558,7 @@ namespace ReefRescue.Player
 
         static void Shake(VisualElement element)
         {
+            if (element == null) return;
             element.AddToClassList("shake");
             element.schedule.Execute(() => element.RemoveFromClassList("shake")).StartingIn(90);
             element.schedule.Execute(() => element.AddToClassList("shake-back")).StartingIn(90);
@@ -513,20 +567,25 @@ namespace ReefRescue.Player
 
         static void Flash(VisualElement element)
         {
+            if (element == null) return;
             element.AddToClassList("fresh");
             element.schedule.Execute(() => element.RemoveFromClassList("fresh")).StartingIn(700);
         }
 
         static void ShowPercent(Label label, float normalized, ref int shown)
         {
+            if (label == null) return;
             var percent = Mathf.RoundToInt(FillPercent(normalized));
             if (percent == shown) return;
             shown = percent;
             label.text = $"{percent}%";
         }
 
-        static void SetFill(VisualElement fill, float normalized) =>
+        static void SetFill(VisualElement fill, float normalized)
+        {
+            if (fill == null) return;
             fill.style.width = Length.Percent(FillPercent(normalized));
+        }
 
         public static (string title, string sub) WarningText(bool drowning, bool lowHealth)
         {

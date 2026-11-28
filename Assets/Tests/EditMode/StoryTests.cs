@@ -1,5 +1,7 @@
 using NUnit.Framework;
 using ReefRescue.Core;
+using ReefRescue.Creatures;
+using ReefRescue.Reef;
 using ReefRescue.Story;
 using UnityEngine;
 
@@ -7,6 +9,14 @@ namespace ReefRescue.Tests
 {
     public class StoryTests
     {
+        [TearDown]
+        public void TearDown()
+        {
+            DialogueBox.ResetStatics();
+            PromptCoordinator.ClearAll();
+            CutsceneState.Clear();
+            GameEvents.ClearListeners();
+        }
         [Test]
         public void TyperRevealsCharactersOverTime()
         {
@@ -107,9 +117,15 @@ namespace ReefRescue.Tests
         [Test]
         public void ScriptFindsTheBeatForAStep()
         {
-            var script = ScriptableObject.CreateInstance<ChapterOneScript>();
-            Assert.IsNull(script.Beat(ChapterOneStep.FirstDive));
-            Object.DestroyImmediate(script);
+            var emptyScript = ScriptableObject.CreateInstance<ChapterOneScript>();
+            Assert.IsNull(emptyScript.Beat(ChapterOneStep.FirstDive));
+            Object.DestroyImmediate(emptyScript);
+
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<ChapterOneScript>("Assets/_Game/Story/Data/SO_ChapterOne.asset");
+            Assert.IsNotNull(asset);
+            var beat = asset.Beat(ChapterOneStep.FirstDive);
+            Assert.IsNotNull(beat);
+            Assert.AreEqual(ChapterOneStep.FirstDive, beat.step);
         }
 
         [Test]
@@ -244,6 +260,85 @@ namespace ReefRescue.Tests
             Assert.AreEqual(TutorialStage.Completed, TutorialGuide.StageFromSave(null, 99, false));
             Assert.AreEqual(TutorialStage.CollectTrash, TutorialGuide.StageFromSave("NotAStage", 2, false));
             Assert.AreEqual(TutorialStage.Completed, TutorialGuide.StageFromSave("Walk", 1, true));
+        }
+
+        [Test]
+        public void StoryCutsceneCameraBuildsOpeningAndZone2TourShots()
+        {
+            var opening = StoryCutsceneCamera.BuildOpeningTourShots();
+            Assert.IsNotNull(opening);
+            Assert.AreEqual(4, opening.Length);
+            for (var i = 0; i < opening.Length; i++)
+            {
+                Assert.Greater(opening[i].duration, 0f);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(opening[i].caption));
+            }
+
+            var zone2 = StoryCutsceneCamera.BuildZone2PreviewShots();
+            Assert.IsNotNull(zone2);
+            Assert.AreEqual(2, zone2.Length);
+            for (var i = 0; i < zone2.Length; i++)
+            {
+                Assert.Greater(zone2[i].duration, 0f);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(zone2[i].caption));
+            }
+        }
+
+        [Test]
+        public void ArmorDurabilityRestoreSetsStateWithoutEvents()
+        {
+            var durability = new ArmorDurability(80f);
+            durability.Restore(true, 45f);
+            Assert.IsTrue(durability.IsOwned);
+            Assert.AreEqual(45f, durability.Current, 0.01f);
+            Assert.IsTrue(durability.IsProtecting);
+
+            durability.Restore(true, 999f);
+            Assert.AreEqual(80f, durability.Current, 0.01f);
+
+            durability.Restore(false, 50f);
+            Assert.IsFalse(durability.IsOwned);
+            Assert.AreEqual(0f, durability.Current, 0.01f);
+
+            var stats = ScriptableObject.CreateInstance<CreatureStats>();
+            var go = new GameObject("ArmorRestoreTest");
+            try
+            {
+                var armor = go.AddComponent<Armor>();
+                armor.Init(stats);
+                var blockedRaised = false;
+                var brokeRaised = false;
+                armor.Blocked += _ => blockedRaised = true;
+                armor.Broke += () => brokeRaised = true;
+
+                armor.RestoreDurability(true, 25f);
+                Assert.IsTrue(armor.IsOwned);
+                Assert.AreEqual(25f, armor.Durability, 0.01f);
+                Assert.IsFalse(blockedRaised);
+                Assert.IsFalse(brokeRaised);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(stats);
+            }
+        }
+
+        [Test]
+        public void ZoneOneCanRehealAfterRainNightSetback()
+        {
+            var meter = new ZoneHealthMeter(trashGain: 0.05f, plantGain: 0.1f, plantingSpots: 3);
+            for (var i = 0; i < 14; i++) meter.RemoveTrash();
+            for (var i = 0; i < 3; i++) meter.PlantCoral();
+            Assert.IsTrue(meter.IsHealed);
+
+            meter.Add(-0.25f);
+            Assert.AreEqual(0.75f, meter.Value, 0.001f);
+            Assert.IsFalse(meter.IsHealed);
+
+            for (var i = 0; i < 5; i++) meter.RemoveTrash();
+            Assert.IsTrue(meter.IsHealed);
+            Assert.AreEqual(1f, meter.Value, 0.001f);
         }
     }
 }

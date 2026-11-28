@@ -78,6 +78,23 @@ namespace ReefRescue.TrashBeach
             }
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            active.Clear();
+            sceneHooked = false;
+        }
+
+        public static void StandUpAny()
+        {
+            for (var i = active.Count - 1; i >= 0; i--)
+            {
+                var chair = active[i];
+                if (chair && chair.IsOccupied)
+                    chair.StandUp();
+            }
+        }
+
         public string SitPrompt => useCustomSeat && !string.IsNullOrEmpty(customSitPrompt) ? customSitPrompt : "[E] Sit on lifeguard chair";
         public string StandPrompt => "[E] or [Space] Stand up";
         public float Reach => useCustomSeat ? customReach : 2.6f;
@@ -230,6 +247,7 @@ namespace ReefRescue.TrashBeach
         void OnDisable()
         {
             StandUp();
+            PromptCoordinator.Clear(this);
             GameEvents.PlayerBlackedOut -= OnBlackedOut;
             active.Remove(this);
         }
@@ -266,7 +284,7 @@ namespace ReefRescue.TrashBeach
                 StandUp();
                 return;
             }
-            if (Time.timeScale == 0f) return;
+            if (Time.timeScale == 0f || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal) return;
 
             var dt = Time.deltaTime;
             if (animState == SeatAnimState.SittingDown)
@@ -332,7 +350,7 @@ namespace ReefRescue.TrashBeach
 
         public bool TrySit(SwimController swim, Transform eye)
         {
-            if (IsOccupied || !swim || !eye) return false;
+            if (IsOccupied || !swim || !eye || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal) return false;
             EnsureLayout();
 
             IsOccupied = true;
@@ -371,7 +389,7 @@ namespace ReefRescue.TrashBeach
                 moveAction.Enable();
 
                 var src = swim.GetComponent<AudioSource>();
-                if (src) src.PlayOneShot(UiSounds.Click);
+                if (src) src.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
             }
             else
             {
@@ -382,7 +400,7 @@ namespace ReefRescue.TrashBeach
                 occupantArms?.SetSeated(true, IsCounterStool);
             }
 
-            GameEvents.RaisePromptChanged(StandPrompt);
+            PromptCoordinator.Set(this, PromptCoordinator.PriorityOccupied, StandPrompt);
             return true;
         }
 
@@ -399,7 +417,7 @@ namespace ReefRescue.TrashBeach
             occupantArms?.SetSeated(false, false);
 
             var src = occupant ? occupant.GetComponent<AudioSource>() : null;
-            if (src) src.PlayOneShot(UiSounds.Click);
+            if (src) src.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
         }
 
         public void StandUp() => FinishStandUpImmediate();
@@ -427,7 +445,7 @@ namespace ReefRescue.TrashBeach
             occupantArms = null;
             occupantEye = null;
             occupantBody = null;
-            GameEvents.RaisePromptChanged(string.Empty);
+            PromptCoordinator.Clear(this);
         }
 
         void OnBlackedOut(Vector3 where, BlackoutCause cause) => StandUp();

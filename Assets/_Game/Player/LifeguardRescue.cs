@@ -38,6 +38,14 @@ namespace ReefRescue.Player
         void OnDisable()
         {
             CutsceneState.Exit(this);
+            if (swim) swim.SetLocked(this, false);
+            IsRescuing = false;
+            if (pov) pov.EndTow();
+            if (towCutscene)
+            {
+                towCutscene.Stop();
+                towCutscene.gameObject.SetActive(false);
+            }
             GameEvents.PlayerBlackedOut -= OnBlackedOut;
         }
 
@@ -50,21 +58,23 @@ namespace ReefRescue.Player
         IEnumerator Rescue(Vector3 where, BlackoutCause cause)
         {
             IsRescuing = true;
+            ModalUiCoordinator.CloseAllModals();
+            LifeguardChair.StandUpAny();
             CutsceneState.Enter(this);
-            swim.SetLocked(this, true);
-            if (sfx) sfx.PlayOneShot(RescueSounds.Whistle);
-            yield return card.Fade(1f, settings.fadeSeconds);
+            if (swim) swim.SetLocked(this, true);
+            if (sfx) sfx.PlayOneShot(RescueSounds.Whistle, GameAudioSettings.ScaleSfx(1f));
+            if (card) yield return card.Fade(1f, settings.fadeSeconds);
 
             PlaceTow(where);
             // Eyelid blink modulation over drowned-body POV tow back to shore
-            yield return card.Fade(0.18f, settings.fadeSeconds * 0.9f);
+            if (card) yield return card.Fade(0.18f, settings.fadeSeconds * 0.9f);
             var towRemaining = Mathf.Max(0.5f, settings.towSeconds);
             var half = towRemaining * 0.48f;
             yield return new WaitForSeconds(half * 0.5f);
-            yield return card.Fade(0.55f, half * 0.35f);
-            yield return card.Fade(0.15f, half * 0.35f);
+            if (card) yield return card.Fade(0.55f, half * 0.35f);
+            if (card) yield return card.Fade(0.15f, half * 0.35f);
             yield return new WaitForSeconds(Mathf.Max(0f, towRemaining - half * 1.2f));
-            yield return card.Fade(1f, settings.fadeSeconds);
+            if (card) yield return card.Fade(1f, settings.fadeSeconds);
 
             if (pov) pov.EndTow();
             if (towCutscene)
@@ -73,23 +83,21 @@ namespace ReefRescue.Player
                 towCutscene.gameObject.SetActive(false);
             }
 
-            if (shore) swim.Teleport(shore.position, shore.rotation);
+            if (shore && swim) swim.Teleport(shore.position, shore.rotation);
             var charged = wallet ? wallet.Charge(settings.FeeFor(cause)) : 0;
-            var spilled = spill ? spill.SpilledCount : 0;
+            var spilled = spill ? spill.LastSpillCount : 0;
             GameEvents.RaisePlayerRescued();
-            yield return card.Fade(0f, settings.fadeSeconds);
-            if (sfx) sfx.PlayOneShot(PlayerSounds.Gasp, 0.7f);
+            if (card) yield return card.Fade(0f, settings.fadeSeconds);
+            if (sfx) sfx.PlayOneShot(PlayerSounds.Gasp, GameAudioSettings.ScaleSfx(0.7f));
 
-            card.Show(cause, charged, spilled);
-            if (sfx && charged > 0) sfx.PlayOneShot(RescueSounds.Register);
-            var talking = true;
-            dialogue.Play(settings.LinesFor(cause, RescueCount == 0), () => talking = false);
-            while (talking) yield return null;
+            if (card) card.Show(cause, charged, spilled);
+            if (sfx && charged > 0) sfx.PlayOneShot(RescueSounds.Register, GameAudioSettings.ScaleSfx(1f));
+            if (dialogue) yield return dialogue.PlayRoutine(settings.LinesFor(cause, RescueCount == 0));
 
-            card.Hide();
+            if (card) card.Hide();
             RescueCount++;
             CutsceneState.Exit(this);
-            swim.SetLocked(this, false);
+            if (swim) swim.SetLocked(this, false);
             IsRescuing = false;
         }
 

@@ -1,15 +1,85 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using ReefRescue.Core;
+using ReefRescue.Creatures;
 using ReefRescue.Reef;
+using ReefRescue.Story;
+using ReefRescue.TrashBeach;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace ReefRescue.Tests
 {
     public class ReefTests
     {
+        const string MainScenePath = "Assets/Scenes/Main.unity";
+
         static UnderwaterSettings Underwater =>
             AssetDatabase.LoadAssetAtPath<UnderwaterSettings>("Assets/_Game/Reef/Data/SO_Underwater.asset");
+
+        static (Scene scene, bool openedByTest) OpenMainAdditive()
+        {
+            var existing = SceneManager.GetSceneByPath(MainScenePath);
+            if (existing.IsValid() && existing.isLoaded)
+                return (existing, false);
+            return (EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Additive), true);
+        }
+
+        static void CloseIfOpened(Scene scene, bool openedByTest)
+        {
+            if (openedByTest && scene.IsValid() && scene.isLoaded)
+                EditorSceneManager.CloseScene(scene, true);
+        }
+
+        static GameObject FindInScene(Scene scene, string pathOrName)
+        {
+            if (!scene.IsValid() || !scene.isLoaded) return null;
+            var roots = scene.GetRootGameObjects();
+            if (pathOrName.Contains("/"))
+            {
+                var slash = pathOrName.IndexOf('/');
+                var rootName = pathOrName.Substring(0, slash);
+                var subPath = pathOrName.Substring(slash + 1);
+                foreach (var r in roots)
+                {
+                    if (r.name != rootName) continue;
+                    var tf = r.transform.Find(subPath);
+                    if (tf) return tf.gameObject;
+                }
+                return null;
+            }
+
+            foreach (var r in roots)
+            {
+                if (r.name == pathOrName) return r;
+                foreach (var tf in r.GetComponentsInChildren<Transform>(true))
+                    if (tf.name == pathOrName) return tf.gameObject;
+            }
+            return null;
+        }
+
+        static T FindFirstInScene<T>(Scene scene) where T : Component
+        {
+            if (!scene.IsValid() || !scene.isLoaded) return null;
+            foreach (var r in scene.GetRootGameObjects())
+            {
+                var comp = r.GetComponentInChildren<T>(true);
+                if (comp) return comp;
+            }
+            return null;
+        }
+
+        static List<T> FindAllInScene<T>(Scene scene) where T : Component
+        {
+            var list = new List<T>();
+            if (!scene.IsValid() || !scene.isLoaded) return list;
+            foreach (var r in scene.GetRootGameObjects())
+                list.AddRange(r.GetComponentsInChildren<T>(true));
+            return list;
+        }
 
         [Test]
         public void FogGetsDenserWithDepth()
@@ -38,10 +108,16 @@ namespace ReefRescue.Tests
         public void HealedAmountIsClamped(float amount, float expected)
         {
             var zone = new GameObject("Zone", typeof(ZoneAtmosphere));
-            var atmosphere = zone.GetComponent<ZoneAtmosphere>();
-            atmosphere.SetHealed(amount);
-            Assert.AreEqual(expected, atmosphere.HealedAmount);
-            Object.DestroyImmediate(zone);
+            try
+            {
+                var atmosphere = zone.GetComponent<ZoneAtmosphere>();
+                atmosphere.SetHealed(amount);
+                Assert.AreEqual(expected, atmosphere.HealedAmount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(zone);
+            }
         }
 
         [TestCase("Brain")]
@@ -52,19 +128,25 @@ namespace ReefRescue.Tests
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Reef/Prefabs/P_Coral_{coral}.prefab");
             var instance = Object.Instantiate(prefab);
-            var health = instance.GetComponent<CoralHealth>();
-            var renderer = instance.GetComponentInChildren<Renderer>();
-            var material = renderer.sharedMaterial;
-            Assert.AreEqual($"T_{coral}Coral_Bleached_BaseColor", material.GetTexture("_BleachedMap").name);
-            Assert.AreEqual($"T_{coral}Coral_BaseColor", material.GetTexture("_HealthyMap").name);
+            try
+            {
+                var health = instance.GetComponent<CoralHealth>();
+                var renderer = instance.GetComponentInChildren<Renderer>();
+                var material = renderer.sharedMaterial;
+                Assert.AreEqual($"T_{coral}Coral_Bleached_BaseColor", material.GetTexture("_BleachedMap").name);
+                Assert.AreEqual($"T_{coral}Coral_BaseColor", material.GetTexture("_HealthyMap").name);
 
-            health.SetHealth(0.5f);
-            Assert.AreEqual(0.5f, AppliedHealth(renderer));
-            health.SetHealth(7f);
-            Assert.AreEqual(1f, AppliedHealth(renderer));
-            health.SetHealth(-1f);
-            Assert.AreEqual(0f, AppliedHealth(renderer));
-            Object.DestroyImmediate(instance);
+                health.SetHealth(0.5f);
+                Assert.AreEqual(0.5f, AppliedHealth(renderer));
+                health.SetHealth(7f);
+                Assert.AreEqual(1f, AppliedHealth(renderer));
+                health.SetHealth(-1f);
+                Assert.AreEqual(0f, AppliedHealth(renderer));
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
         }
 
         [TearDown]
@@ -99,53 +181,65 @@ namespace ReefRescue.Tests
         public void ZoneHealthReportsChangesAndHealsOnce()
         {
             var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
-            var zone = instance.GetComponent<ZoneHealth>();
-            zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
-            var reported = -1f;
-            var healed = 0;
-            GameEvents.ZoneHealthChanged += (id, health) => reported = health;
-            GameEvents.ZoneHealed += id => healed++;
-
-            zone.OnTrashRemoved(ZoneId.DropOff);
-            Assert.AreEqual(-1f, reported);
-            for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
-            Assert.AreEqual(zone.Value, reported);
-            Assert.AreEqual(0, healed);
-            foreach (var coral in instance.GetComponentsInChildren<CoralHealth>()) Assert.AreEqual(zone.Value * zone.Settings.ColourBeforeHealed, coral.Health, 0.0001f);
-
-            foreach (var spot in zone.Spots)
+            try
             {
-                zone.Plant(spot);
-                zone.Plant(spot);
-                Assert.IsTrue(spot.IsPlanted);
+                var zone = instance.GetComponent<ZoneHealth>();
+                zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+                var reported = -1f;
+                var healed = 0;
+                GameEvents.ZoneHealthChanged += (id, health) => reported = health;
+                GameEvents.ZoneHealed += id => healed++;
+
+                zone.OnTrashRemoved(ZoneId.DropOff);
+                Assert.AreEqual(-1f, reported);
+                for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+                Assert.AreEqual(zone.Value, reported);
+                Assert.AreEqual(0, healed);
+                foreach (var coral in instance.GetComponentsInChildren<CoralHealth>()) Assert.AreEqual(zone.Value * zone.Settings.ColourBeforeHealed, coral.Health, 0.0001f);
+
+                foreach (var spot in zone.Spots)
+                {
+                    zone.Plant(spot);
+                    zone.Plant(spot);
+                    Assert.IsTrue(spot.IsPlanted);
+                }
+                Assert.AreEqual(1f, reported);
+                Assert.AreEqual(1, healed);
+                zone.OnTrashRemoved(ZoneId.Lagoon);
+                Assert.AreEqual(1, healed);
             }
-            Assert.AreEqual(1f, reported);
-            Assert.AreEqual(1, healed);
-            zone.OnTrashRemoved(ZoneId.Lagoon);
-            Assert.AreEqual(1, healed);
-            Object.DestroyImmediate(instance);
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
         }
 
         [Test]
         public void HealedSequenceSpreadsTheWaveOverTheZoneCorals()
         {
             var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
-            var sequence = instance.GetComponentInChildren<ZoneHealedSequence>(true);
-            sequence.Init();
-            var settings = new SerializedObject(sequence);
-            settings.FindProperty("wave").floatValue = 0.5f;
-            settings.ApplyModifiedPropertiesWithoutUndo();
-
-            sequence.Apply();
-
-            Assert.Greater(sequence.WaveRadius, 0f);
-            var block = new MaterialPropertyBlock();
-            foreach (var coral in instance.GetComponentsInChildren<CoralHealth>())
+            try
             {
-                coral.GetComponentInChildren<Renderer>().GetPropertyBlock(block);
-                Assert.AreEqual(sequence.WaveRadius, block.GetFloat("_WaveRadius"), 0.0001f);
+                var sequence = instance.GetComponentInChildren<ZoneHealedSequence>(true);
+                sequence.Init();
+                var settings = new SerializedObject(sequence);
+                settings.FindProperty("wave").floatValue = 0.5f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+
+                sequence.Apply();
+
+                Assert.Greater(sequence.WaveRadius, 0f);
+                var block = new MaterialPropertyBlock();
+                foreach (var coral in instance.GetComponentsInChildren<CoralHealth>())
+                {
+                    coral.GetComponentInChildren<Renderer>().GetPropertyBlock(block);
+                    Assert.AreEqual(sequence.WaveRadius, block.GetFloat("_WaveRadius"), 0.0001f);
+                }
             }
-            Object.DestroyImmediate(instance);
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
         }
 
         [Test]
@@ -168,26 +262,32 @@ namespace ReefRescue.Tests
         public void RainDropsTheZoneAndCleaningHealsItAgainInFullColour()
         {
             var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
-            var zone = instance.GetComponent<ZoneHealth>();
-            zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
-            var reported = -1f;
-            var healed = 0;
-            GameEvents.ZoneHealthChanged += (id, health) => reported = health;
-            GameEvents.ZoneHealed += id => healed++;
-            foreach (var spot in zone.Spots) zone.Plant(spot);
-            for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
-            Assert.AreEqual(1, healed);
+            try
+            {
+                var zone = instance.GetComponent<ZoneHealth>();
+                zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+                var reported = -1f;
+                var healed = 0;
+                GameEvents.ZoneHealthChanged += (id, health) => reported = health;
+                GameEvents.ZoneHealed += id => healed++;
+                foreach (var spot in zone.Spots) zone.Plant(spot);
+                for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+                Assert.AreEqual(1, healed);
 
-            zone.Add(-0.25f);
-            Assert.AreEqual(0.75f, reported, 0.0001f);
-            var coral = instance.GetComponentInChildren<CoralHealth>();
-            Assert.AreEqual(0.75f, coral.Health, 0.0001f);
+                zone.Add(-0.25f);
+                Assert.AreEqual(0.75f, reported, 0.0001f);
+                var coral = instance.GetComponentInChildren<CoralHealth>();
+                Assert.AreEqual(0.75f, coral.Health, 0.0001f);
 
-            for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
-            Assert.AreEqual(1f, reported);
-            Assert.AreEqual(2, healed);
-            Assert.AreEqual(1f, coral.Health);
-            Object.DestroyImmediate(instance);
+                for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+                Assert.AreEqual(1f, reported);
+                Assert.AreEqual(2, healed);
+                Assert.AreEqual(1f, coral.Health);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
         }
 
         [Test]
@@ -208,9 +308,15 @@ namespace ReefRescue.Tests
         public void StormDrainFlowIsClamped(float amount, float expected)
         {
             var drain = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab")).GetComponent<StormDrain>();
-            drain.SetFlow(amount);
-            Assert.AreEqual(expected, drain.Flow);
-            Object.DestroyImmediate(drain.gameObject);
+            try
+            {
+                drain.SetFlow(amount);
+                Assert.AreEqual(expected, drain.Flow);
+            }
+            finally
+            {
+                Object.DestroyImmediate(drain.gameObject);
+            }
         }
 
         [TestCase(0f, 0, 1, 0f)]
@@ -287,13 +393,13 @@ namespace ReefRescue.Tests
                 Assert.Greater(normal.y, 0.5f, $"Triangle {i / 3} normal {normal} does not point upward");
             }
 
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainAdditive();
             try
             {
                 Transform slopeTf = null;
                 MeshFilter beachSandMf = null;
                 Transform coralsRoot = null;
-                var trashItems = new System.Collections.Generic.List<ReefRescue.TrashBeach.TrashItem>();
+                var trashItems = new List<TrashItem>();
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (!slopeTf)
@@ -307,7 +413,7 @@ namespace ReefRescue.Tests
                         if (found) beachSandMf = found.GetComponent<MeshFilter>();
                     }
                     if (root.name == "Corals") coralsRoot = root.transform;
-                    trashItems.AddRange(root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(true));
+                    trashItems.AddRange(root.GetComponentsInChildren<TrashItem>(true));
                 }
 
                 Assert.IsNotNull(slopeTf, "GreyBox/Zone1_Lagoon/Slope missing in Main.unity");
@@ -395,7 +501,7 @@ namespace ReefRescue.Tests
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpened(scene, openedByTest);
             }
         }
 
@@ -437,23 +543,22 @@ namespace ReefRescue.Tests
         [Test]
         public void Zone3DropOffAndTerrainBridgesAndEndingFlyoverExistInScene()
         {
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainAdditive();
             try
             {
-                var zones = Object.FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include);
+                var zones = FindAllInScene<ZoneHealth>(scene).ToArray();
                 Assert.IsTrue(System.Array.Exists(zones, z => z.Zone == ZoneId.Lagoon));
                 Assert.IsTrue(System.Array.Exists(zones, z => z.Zone == ZoneId.CoralGarden));
                 Assert.IsTrue(System.Array.Exists(zones, z => z.Zone == ZoneId.DropOff));
 
-                Assert.IsNotNull(GameObject.Find("GreyBox/ZoneBridges/Zone1To2Slope"), "Zone1To2Slope missing");
-                Assert.IsNotNull(GameObject.Find("GreyBox/ZoneBridges/Zone2To3DropOff"), "Zone2To3DropOff missing");
-                Assert.IsNotNull(GameObject.Find("P_Zone3_DropOff"), "P_Zone3_DropOff missing");
-                Assert.IsNotNull(Object.FindFirstObjectByType<EndingFlyover>(FindObjectsInactive.Include), "EndingFlyover missing");
+                Assert.IsNotNull(FindInScene(scene, "GreyBox/ZoneBridges/Zone1To2Slope"), "Zone1To2Slope missing");
+                Assert.IsNotNull(FindInScene(scene, "GreyBox/ZoneBridges/Zone2To3DropOff"), "Zone2To3DropOff missing");
+                Assert.IsNotNull(FindInScene(scene, "P_Zone3_DropOff"), "P_Zone3_DropOff missing");
+                Assert.IsNotNull(FindFirstInScene<EndingFlyover>(scene), "EndingFlyover missing");
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpened(scene, openedByTest);
             }
         }
 
@@ -526,20 +631,19 @@ namespace ReefRescue.Tests
             Assert.IsNotNull(drainPf.transform.Find("BuriedPipeSleeve"), "Storm drain rear buried pipe missing");
             Assert.IsNotNull(drainPf.transform.Find("PipeEmbankmentMound"), "Storm drain embankment mound missing");
 
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainAdditive();
             try
             {
-                var sm = Object.FindFirstObjectByType<ReefRescue.Story.StoryManager>(FindObjectsInactive.Include);
+                var sm = FindFirstInScene<StoryManager>(scene);
                 Assert.IsNotNull(sm);
                 var so = new SerializedObject(sm);
                 Assert.IsNotNull(so.FindProperty("tuning").objectReferenceValue, "StoryManager.tuning missing");
                 Assert.IsNotNull(so.FindProperty("drainSetbackTrashRoot").objectReferenceValue, "StoryManager.drainSetbackTrashRoot missing");
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/UnderDeckBeam"), "Crouch-passable UnderDeckBeam missing on LifeguardTower");
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/UnderDeckBeam"), "Crouch-passable UnderDeckBeam missing on LifeguardTower");
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpened(scene, openedByTest);
             }
         }
 
@@ -578,9 +682,38 @@ namespace ReefRescue.Tests
             var marioMf = marioChild.GetComponent<MeshFilter>();
             var marioMr = marioChild.GetComponent<MeshRenderer>();
             Assert.IsNotNull(marioMf);
-            Assert.AreEqual(2, marioMf.sharedMesh.subMeshCount);
-            Assert.AreEqual("M_MarioPipeGreen", marioMr.sharedMaterials[0].name);
-            Assert.AreEqual("M_MarioPipeInterior", marioMr.sharedMaterials[1].name);
+            Assert.AreEqual(3, marioMf.sharedMesh.subMeshCount);
+            Assert.GreaterOrEqual(marioMr.sharedMaterials.Length, 3);
+            Assert.AreEqual("M_StormDrainConcrete", marioMr.sharedMaterials[0].name);
+            Assert.AreEqual("M_StormDrainInterior", marioMr.sharedMaterials[1].name);
+            Assert.AreEqual("M_StormDrainRim", marioMr.sharedMaterials[2].name);
+
+            // Verify Submesh 1 inner-bore normals point radially INWARD toward centerline (0, 1.30, z) and back cap points +Z
+            var pipeVerts = marioMf.sharedMesh.vertices;
+            var boreTris = marioMf.sharedMesh.GetTriangles(1);
+            Assert.Greater(boreTris.Length, 0);
+            var boreCenterXY = new Vector2(0f, 1.30f);
+            var boreTriCount = 0;
+            for (var i = 0; i < boreTris.Length; i += 3)
+            {
+                var a = pipeVerts[boreTris[i]];
+                var b = pipeVerts[boreTris[i + 1]];
+                var c = pipeVerts[boreTris[i + 2]];
+                var triNormal = Vector3.Cross(b - a, c - a).normalized;
+                var centroid = (a + b + c) / 3f;
+                var radialOut = new Vector2(centroid.x - boreCenterXY.x, centroid.y - boreCenterXY.y);
+                if (Mathf.Abs(triNormal.z) < 0.5f && radialOut.sqrMagnitude > 0.01f)
+                {
+                    boreTriCount++;
+                    var dotInward = Vector2.Dot(new Vector2(triNormal.x, triNormal.y), -radialOut.normalized);
+                    Assert.Greater(dotInward, 0.8f, $"Inner bore triangle {i / 3} normal {triNormal} does not point radially inward");
+                }
+                else
+                {
+                    Assert.Greater(triNormal.z, 0.8f, $"Inner back cap triangle {i / 3} normal {triNormal} does not point forward (+Z)");
+                }
+            }
+            Assert.Greater(boreTriCount, 0, "Expected cylindrical inner bore triangles in Submesh 1");
 
             var shopPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_ShopHut.prefab");
             Assert.IsNotNull(shopPf.transform.Find("ShopColliders/InteriorBlock"), "Dive shop InteriorBlock missing");
@@ -598,25 +731,24 @@ namespace ReefRescue.Tests
             Assert.IsNotNull(shackPf.transform.Find("StoolSeat_Center"));
             Assert.IsNotNull(shackPf.transform.Find("StoolSeat_Right"));
 
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var (scene, openedByTest) = OpenMainAdditive();
             try
             {
-                var drainGo = GameObject.Find("P_StormDrain");
+                var drainGo = FindInScene(scene, "P_StormDrain");
                 Assert.IsNotNull(drainGo);
                 Assert.Less(drainGo.transform.position.y, -7.0f, "Storm drain must rest on seabed, not float mid-water");
 
-                var bargeGo = GameObject.Find("P_ScrapBarge");
+                var bargeGo = FindInScene(scene, "P_ScrapBarge");
                 Assert.IsNotNull(bargeGo);
                 Assert.GreaterOrEqual(bargeGo.transform.position.z, 10f, "Scrap barge must sit seaward of beach sand slope");
 
-                var playerGo = GameObject.Find("Player");
+                var playerGo = FindInScene(scene, "Player");
                 Assert.IsNotNull(playerGo);
                 var boundaries = playerGo.GetComponents<ReefRescue.Player.WorldBoundary>();
                 Assert.AreEqual(1, boundaries.Length, "Player must have exactly one WorldBoundary component");
                 Assert.Greater(boundaries[0].PlayableBounds.max.z, 240f, "PlayableBounds must cover Zone 2 & Zone 3");
 
-                var wallBack = GameObject.Find("GreyBox/Zone1_Lagoon/WallBack");
+                var wallBack = FindInScene(scene, "GreyBox/Zone1_Lagoon/WallBack");
                 if (wallBack)
                 {
                     var wallCol = wallBack.GetComponent<BoxCollider>();
@@ -624,17 +756,17 @@ namespace ReefRescue.Tests
                         "Old Zone 1 WallBack must not block passage to Zone 2");
                 }
 
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/RoofBase"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/RoofSlopeFront"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/RoofSlopeBack"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_Front"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_Back"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_FarSide"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_StairSide_Front"));
-                Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_StairSide_Back"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/RoofBase"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/RoofSlopeFront"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/RoofSlopeBack"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/Fence_Front"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/Fence_Back"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/Fence_FarSide"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/Fence_StairSide_Front"));
+                Assert.IsNotNull(FindInScene(scene, "LifeguardTower/TowerColliders/Fence_StairSide_Back"));
 
-                var platformCol = GameObject.Find("LifeguardTower/TowerColliders/PlatformDeck").GetComponent<BoxCollider>();
-                var roofCol = GameObject.Find("LifeguardTower/TowerColliders/RoofBase").GetComponent<BoxCollider>();
+                var platformCol = FindInScene(scene, "LifeguardTower/TowerColliders/PlatformDeck").GetComponent<BoxCollider>();
+                var roofCol = FindInScene(scene, "LifeguardTower/TowerColliders/RoofBase").GetComponent<BoxCollider>();
                 Physics.SyncTransforms();
                 Assert.GreaterOrEqual(roofCol.bounds.min.y - platformCol.bounds.max.y, 2.0f,
                     "LifeguardTower must provide >= 2.0m clear standing headroom above PlatformDeck");
@@ -654,7 +786,7 @@ namespace ReefRescue.Tests
                 Assert.IsNotNull(cloudMat);
                 Assert.AreEqual("Reef Rescue/Stylized Cloud", cloudMat.shader.name);
 
-                var cloudsRoot = GameObject.Find("WorldBackdrop/SkyClouds");
+                var cloudsRoot = FindInScene(scene, "WorldBackdrop/SkyClouds");
                 Assert.IsNotNull(cloudsRoot);
                 var clouds = cloudsRoot.GetComponentsInChildren<CloudDrift>(true);
                 for (var i = 0; i < clouds.Length; i++)
@@ -666,9 +798,9 @@ namespace ReefRescue.Tests
                     }
                 }
 
-                var wingWest = GameObject.Find("WorldBackdrop/CoastalTownAndHills/BeachSandWing_West")?.GetComponent<MeshCollider>();
-                var wingEast = GameObject.Find("WorldBackdrop/CoastalTownAndHills/BeachSandWing_East")?.GetComponent<MeshCollider>();
-                var townGround = GameObject.Find("WorldBackdrop/CoastalTownAndHills/TownGround")?.GetComponent<BoxCollider>();
+                var wingWest = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/BeachSandWing_West")?.GetComponent<MeshCollider>();
+                var wingEast = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/BeachSandWing_East")?.GetComponent<MeshCollider>();
+                var townGround = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/TownGround")?.GetComponent<BoxCollider>();
                 Assert.IsNotNull(wingWest);
                 Assert.IsTrue(wingWest.enabled && !wingWest.isTrigger);
                 Assert.LessOrEqual(wingWest.bounds.min.x, -45f);
@@ -683,7 +815,97 @@ namespace ReefRescue.Tests
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
+
+        [Test]
+        public void MainSceneAndPrefabsPassIntegrityChecks()
+        {
+            var z3DropOff = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone3_DropOff.prefab");
+            Assert.IsNotNull(z3DropOff, "P_Zone3_DropOff.prefab missing");
+            var z3Seabed = z3DropOff.transform.Find("P_Seabed_Lagoon");
+            Assert.IsNotNull(z3Seabed, "P_Zone3_DropOff missing nested P_Seabed_Lagoon");
+            Assert.IsTrue(System.Array.Exists(z3Seabed.GetComponentsInChildren<Collider>(true), c => c.enabled && !c.isTrigger),
+                "P_Zone3_DropOff/P_Seabed_Lagoon must have an enabled non-trigger collider");
+
+            var turtlePf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Creatures/Prefabs/P_TurtleGhostNet.prefab");
+            Assert.IsNotNull(turtlePf, "P_TurtleGhostNet.prefab missing");
+            var beaconRing = turtlePf.transform.Find("RescueBeaconRing");
+            Assert.IsNotNull(beaconRing, "P_TurtleGhostNet/RescueBeaconRing missing");
+            Assert.IsNotNull(beaconRing.GetComponent<MeshRenderer>()?.sharedMaterial,
+                "P_TurtleGhostNet/RescueBeaconRing sharedMaterial must not be null");
+
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                var ivanTrappedCount = 0;
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    foreach (var tf in root.GetComponentsInChildren<Transform>(true))
+                        if (tf.name == "IvanTrapped") ivanTrappedCount++;
+                }
+                Assert.AreEqual(1, ivanTrappedCount, "Main.unity must contain exactly 1 IvanTrapped");
+
+                var z2Creatures = FindInScene(scene, "Zone2_Creatures");
+                var z3Creatures = FindInScene(scene, "Zone3_Creatures");
+                var pufferCount = 0;
+                if (z2Creatures) pufferCount += z2Creatures.GetComponentsInChildren<PufferfishSwim>(true).Length;
+                if (z3Creatures) pufferCount += z3Creatures.GetComponentsInChildren<PufferfishSwim>(true).Length;
+                var creaturesRoot = FindInScene(scene, "Creatures");
+                if (creaturesRoot)
+                {
+                    foreach (Transform c in creaturesRoot.transform)
+                        if (c.name.Contains("_Pufferfish_")) pufferCount++;
+                }
+                Assert.Greater(pufferCount, 0, "Zone 2/3 pufferfish missing");
+                Assert.LessOrEqual(pufferCount, 9, $"Zone 2/3 pufferfish total ({pufferCount}) exceeded 9");
+
+                var drainTrash = FindInScene(scene, "DrainSetbackTrash");
+                Assert.IsNotNull(drainTrash, "DrainSetbackTrash missing in Main.unity");
+                var wasActive = drainTrash.activeSelf;
+                try
+                {
+                    drainTrash.SetActive(true);
+                    var activeTrashCount = 0;
+                    foreach (Transform c in drainTrash.transform)
+                        if (c.gameObject.activeInHierarchy) activeTrashCount++;
+                    Assert.GreaterOrEqual(activeTrashCount, 9,
+                        $"DrainSetbackTrash must have >= 9 active children when enabled (found {activeTrashCount})");
+                }
+                finally
+                {
+                    drainTrash.SetActive(wasActive);
+                }
+
+                void AssertHiddenWhileOpenHasUiDoc(string label, Component panel)
+                {
+                    Assert.IsNotNull(panel, $"{label} component missing in Main.unity");
+                    var arr = new SerializedObject(panel).FindProperty("hiddenWhileOpen");
+                    Assert.IsNotNull(arr, $"{label}.hiddenWhileOpen property missing");
+                    var hasDoc = false;
+                    for (var i = 0; i < arr.arraySize; i++)
+                    {
+                        if (arr.GetArrayElementAtIndex(i).objectReferenceValue is UIDocument doc && doc != null)
+                        {
+                            hasDoc = true;
+                            break;
+                        }
+                    }
+                    Assert.IsTrue(hasDoc, $"{label}.hiddenWhileOpen must contain a non-null UIDocument");
+                }
+
+                AssertHiddenWhileOpenHasUiDoc("P_ShopUI", FindFirstInScene<ShopPanel>(scene));
+                AssertHiddenWhileOpenHasUiDoc("P_StationUI", FindFirstInScene<StationPanel>(scene));
+
+                Assert.IsNotNull(FindInScene(scene, "SpeedboatFerrySystem"), "SpeedboatFerrySystem missing in Main.unity");
+                Assert.IsNotNull(FindInScene(scene, "Speedboat_MainlandDock"), "Speedboat_MainlandDock missing in Main.unity");
+                Assert.IsNotNull(FindInScene(scene, "Speedboat_Zone2Anchor"), "Speedboat_Zone2Anchor missing in Main.unity");
+                Assert.IsNotNull(FindInScene(scene, "StoryCutsceneCamera"), "StoryCutsceneCamera missing in Main.unity");
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
             }
         }
     }

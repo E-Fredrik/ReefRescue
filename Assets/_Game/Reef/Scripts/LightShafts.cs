@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.Reef
@@ -14,7 +15,6 @@ namespace ReefRescue.Reef
         Renderer[] shafts;
         Vector3[] homes;
         MaterialPropertyBlock block;
-        Transform eye;
 
         public float Brightness => brightness;
 
@@ -30,7 +30,8 @@ namespace ReefRescue.Reef
 
         void LateUpdate()
         {
-            if (!eye && Camera.main) eye = Camera.main.transform;
+            var cam = ActiveCameraResolver.Current;
+            var eye = cam ? cam.transform : null;
             var show = eye == null || ShouldRenderShafts(eye.position.y, waterSurfaceY);
             for (var i = 0; i < shafts.Length; i++)
             {
@@ -54,6 +55,7 @@ namespace ReefRescue.Reef
             block ??= new MaterialPropertyBlock();
             foreach (var shaft in shafts)
             {
+                if (!shaft) continue;
                 shaft.GetPropertyBlock(block);
                 block.SetFloat(BrightnessId, brightness);
                 shaft.SetPropertyBlock(block);

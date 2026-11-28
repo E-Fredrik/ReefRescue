@@ -394,5 +394,116 @@ namespace ReefRescue.Tests
             Assert.IsFalse(SaveSlotRules.ShouldAutosaveOnSurface(20f, 5f, 30f));
             Assert.IsTrue(SaveSlotRules.ShouldAutosaveOnSurface(35f, 5f, 30f));
         }
+
+        [Test]
+        public void ModalUiCoordinatorDeduplicatesReRegisteredOwnersAndPrunesDestroyedObjects()
+        {
+            ModalUiCoordinator.Clear();
+            var closed = new System.Collections.Generic.List<string>();
+            var first = new object();
+            var second = new object();
+            var deadGo = new GameObject("DeadModalOwner");
+
+            try
+            {
+                ModalUiCoordinator.Register(first, () => closed.Add("first"));
+                ModalUiCoordinator.Register(second, () => closed.Add("second"));
+                // Re-registering first should move it to the top of the stack
+                ModalUiCoordinator.Register(first, () => closed.Add("first_v2"));
+                Assert.AreEqual(2, ModalUiCoordinator.OpenCount);
+
+                ModalUiCoordinator.Register(deadGo, () => closed.Add("dead"));
+                Object.DestroyImmediate(deadGo);
+                deadGo = null;
+
+                // Dead UnityEngine.Object owner is pruned automatically
+                Assert.AreEqual(2, ModalUiCoordinator.OpenCount);
+                Assert.IsTrue(ModalUiCoordinator.HasOpenModal);
+
+                Assert.IsTrue(ModalUiCoordinator.TryCloseTopModal());
+                Assert.IsTrue(ModalUiCoordinator.TryCloseTopModal());
+                Assert.IsFalse(ModalUiCoordinator.TryCloseTopModal());
+                Assert.AreEqual(new[] { "first_v2", "second" }, closed.ToArray());
+            }
+            finally
+            {
+                if (deadGo) Object.DestroyImmediate(deadGo);
+                ModalUiCoordinator.Clear();
+            }
+        }
+
+        [Test]
+        public void PromptCoordinatorPicksHighestPriorityPrunesDeadAndConsumesInteractOncePerFrame()
+        {
+            PromptCoordinator.ClearAll();
+            var deadOwner = new GameObject("DeadPromptOwner");
+            try
+            {
+                PromptCoordinator.Set(this, PromptCoordinator.PriorityChair, "[E] Sit");
+                PromptCoordinator.Set(deadOwner, PromptCoordinator.PriorityOccupied, "[E] Occupied");
+                Assert.AreEqual("[E] Occupied", PromptCoordinator.CurrentPrompt);
+
+                Object.DestroyImmediate(deadOwner);
+                deadOwner = null;
+
+                PromptCoordinator.Clear(new object());
+                Assert.AreEqual("[E] Sit", PromptCoordinator.CurrentPrompt);
+
+                Assert.IsTrue(PromptCoordinator.TryConsumeInteract(42));
+                Assert.IsFalse(PromptCoordinator.TryConsumeInteract(42));
+                Assert.IsTrue(PromptCoordinator.IsInteractConsumed(42));
+                Assert.IsTrue(PromptCoordinator.TryConsumeInteract(43));
+            }
+            finally
+            {
+                if (deadOwner) Object.DestroyImmediate(deadOwner);
+                PromptCoordinator.ClearAll();
+            }
+        }
+
+        [Test]
+        public void SaveSlotRulesHandlesNullAndClampsOutOfRangeValues()
+        {
+            Assert.AreEqual(0, SaveSlotRules.ReefPercent(null));
+            Assert.AreEqual("Empty dive", SaveSlotRules.Summary(null));
+
+            var extreme = new SaveSlotData
+            {
+                storyChapter = 99,
+                coins = -50,
+                zone1Health = 2f,
+                zone2Health = 2f,
+                zone3Health = 2f,
+                beachRating = 250f
+            };
+            Assert.AreEqual(100, SaveSlotRules.ReefPercent(extreme));
+            Assert.AreEqual("Ending · 0 coins · 100% reef · 100 rating", SaveSlotRules.Summary(extreme));
+        }
+
+        [Test]
+        public void GameSaveSystemRejectsEmptyAndMalformedSlots()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ReefRescueMalformedTest_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                Assert.IsNull(GameSaveSystem.Load(null, dir));
+                Assert.IsNull(GameSaveSystem.Load("   ", dir));
+                Assert.IsNull(GameSaveSystem.Load("///", dir));
+                Assert.IsFalse(GameSaveSystem.Delete("///", dir));
+
+                // Malformed JSON or empty slotId in file should return null on Load
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "bad_id.json"), "{\"slotName\":\"Broken\"}");
+                Assert.IsNull(GameSaveSystem.Load("bad_id", dir));
+
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "corrupt.json"), "{not-valid-json");
+                Assert.IsNull(GameSaveSystem.Load("corrupt", dir));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir))
+                    System.IO.Directory.Delete(dir, true);
+            }
+        }
     }
 }

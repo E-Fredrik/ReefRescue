@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.Player
@@ -131,7 +132,7 @@ namespace ReefRescue.Player
             if (strokeTimer <= 0f)
             {
                 strokeTimer = 0.85f;
-                if (audioSource) audioSource.PlayOneShot(PlayerSounds.SwimStroke, 0.35f);
+                if (audioSource) audioSource.PlayOneShot(PlayerSounds.SwimStroke, GameAudioSettings.ScaleSfx(0.35f));
             }
         }
 

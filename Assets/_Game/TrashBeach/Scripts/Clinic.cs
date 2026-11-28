@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 
@@ -53,7 +54,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!health || !NeedsHealing)
             {
-                if (sfx) sfx.PlayOneShot(UiSounds.Click);
+                if (sfx) sfx.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
                 if (toast) toast.Show("Pelangi Bay Clinic", "You're already at full health.", toastSeconds, null, false);
                 return false;
             }
@@ -62,7 +63,7 @@ namespace ReefRescue.TrashBeach
             var missing = MissingHealth;
             if (wallet && !wallet.CanAfford(cost))
             {
-                if (sfx) sfx.PlayOneShot(SortingSounds.Buzz);
+                if (sfx) sfx.PlayOneShot(SortingSounds.Buzz, GameAudioSettings.ScaleSfx(1f));
                 if (toast) toast.Show("Not enough coins", $"Treatment costs {cost} coins (you have {wallet.Balance}).", toastSeconds, null, true);
                 return false;
             }
@@ -71,8 +72,8 @@ namespace ReefRescue.TrashBeach
             health.RestoreFull();
             if (sfx)
             {
-                sfx.PlayOneShot(SortingSounds.Coin);
-                sfx.PlayOneShot(SortingSounds.Chime);
+                sfx.PlayOneShot(SortingSounds.Coin, GameAudioSettings.ScaleSfx(1f));
+                sfx.PlayOneShot(SortingSounds.Chime, GameAudioSettings.ScaleSfx(1f));
             }
             if (toast) toast.Show("Healed at Pelangi Clinic", $"+{missing} HP restored · -{charged} coins", toastSeconds, null, false);
             return true;

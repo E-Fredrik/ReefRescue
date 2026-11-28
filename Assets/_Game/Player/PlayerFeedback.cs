@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using ReefRescue.Creatures;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -53,19 +54,19 @@ namespace ReefRescue.Player
         {
             if (health) health.Damaged -= OnDamaged;
             if (armor) armor.Blocked -= OnArmorBlocked;
+            if (heartbeat && heartbeat.isPlaying) heartbeat.Stop();
         }
 
         void OnDamaged(float amount)
         {
             flash = 1f;
             if (swim) swim.AddCameraShake(0.85f);
-            if (sfx) sfx.PlayOneShot(PlayerSounds.Hurt, 0.85f);
+            if (sfx) sfx.PlayOneShot(PlayerSounds.Hurt, GameAudioSettings.ScaleSfx(0.85f));
         }
 
         void OnArmorBlocked(float amount)
         {
             if (swim) swim.AddCameraShake(0.35f);
-            if (sfx) sfx.PlayOneShot(PlayerSounds.ArmorBlock, 0.75f);
         }
 
         void Update()
@@ -94,10 +95,17 @@ namespace ReefRescue.Player
 
             if (heartbeat)
             {
-                if (low > 0f && !heartbeat.isPlaying) heartbeat.Play();
-                if (low <= 0f && heartbeat.isPlaying) heartbeat.Stop();
-                heartbeat.volume = Mathf.Clamp01(0.25f + low * 0.75f);
-                heartbeat.pitch = 1f + low * 0.65f;
+                if (Time.timeScale <= 0f || CutsceneState.IsActive)
+                {
+                    if (heartbeat.isPlaying) heartbeat.Stop();
+                }
+                else
+                {
+                    if (low > 0f && !heartbeat.isPlaying) heartbeat.Play();
+                    if (low <= 0f && heartbeat.isPlaying) heartbeat.Stop();
+                    heartbeat.volume = Mathf.Clamp01(0.25f + low * 0.75f) * GameAudioSettings.SfxVolume;
+                    heartbeat.pitch = 1f + low * 0.65f;
+                }
             }
         }
 

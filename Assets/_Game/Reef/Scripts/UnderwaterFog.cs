@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -21,14 +22,15 @@ namespace ReefRescue.Reef
         float surfaceSunIntensity;
         CameraClearFlags surfaceClearFlags;
         Color surfaceBackground;
+        Camera activeCamera;
         ParticleSystem marineSnow;
         Material particleMaterial;
 
         void Start()
         {
-            if (!viewer) viewer = Camera.main;
             if (!sun) sun = RenderSettings.sun;
-            if (enableSuspendedParticles && viewer) CreateMarineSnow();
+            var cam = ActiveCameraResolver.Current ?? viewer;
+            if (enableSuspendedParticles && cam) CreateMarineSnow(cam);
         }
 
         void OnDisable() => LeaveWater();
@@ -40,21 +42,51 @@ namespace ReefRescue.Reef
 
         void LateUpdate()
         {
-            if (!viewer) return;
-            var depth = waterSurfaceY - viewer.transform.position.y;
+            var cam = ActiveCameraResolver.Current ?? viewer;
+            if (!cam) return;
+
+            if (cam != activeCamera)
+                SwitchCamera(cam);
+
+            var depth = waterSurfaceY - cam.transform.position.y;
             if (depth <= 0f)
             {
                 LeaveWater();
                 return;
             }
-            EnterWater();
-            Apply(depth);
+            EnterWater(cam);
+            Apply(cam, depth);
         }
 
-        void CreateMarineSnow()
+        void SwitchCamera(Camera nextCam)
+        {
+            if (underwater && activeCamera)
+            {
+                activeCamera.clearFlags = surfaceClearFlags;
+                activeCamera.backgroundColor = surfaceBackground;
+            }
+            activeCamera = nextCam;
+            if (underwater && activeCamera)
+            {
+                surfaceClearFlags = activeCamera.clearFlags;
+                surfaceBackground = activeCamera.backgroundColor;
+                activeCamera.clearFlags = CameraClearFlags.SolidColor;
+            }
+            if (enableSuspendedParticles && activeCamera)
+            {
+                if (!marineSnow) CreateMarineSnow(activeCamera);
+                else
+                {
+                    marineSnow.transform.SetParent(activeCamera.transform, false);
+                    marineSnow.transform.localPosition = new Vector3(0f, 0f, 4f);
+                }
+            }
+        }
+
+        void CreateMarineSnow(Camera targetCam)
         {
             var go = new GameObject("UnderwaterMarineSnow");
-            go.transform.SetParent(viewer.transform, false);
+            go.transform.SetParent(targetCam.transform, false);
             go.transform.localPosition = new Vector3(0f, 0f, 4f);
 
             marineSnow = go.AddComponent<ParticleSystem>();
@@ -97,33 +129,34 @@ namespace ReefRescue.Reef
             marineSnow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
-        void EnterWater()
+        void EnterWater(Camera cam)
         {
             if (underwater) return;
             underwater = true;
+            activeCamera = cam;
             surfaceFog = RenderSettings.fog;
             surfaceFogMode = RenderSettings.fogMode;
             surfaceFogColor = RenderSettings.fogColor;
             surfaceFogDensity = RenderSettings.fogDensity;
             surfaceAmbientMode = RenderSettings.ambientMode;
             surfaceAmbientColor = RenderSettings.ambientLight;
-            surfaceClearFlags = viewer.clearFlags;
-            surfaceBackground = viewer.backgroundColor;
+            surfaceClearFlags = cam.clearFlags;
+            surfaceBackground = cam.backgroundColor;
             if (sun) surfaceSunIntensity = sun.intensity;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            viewer.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.SolidColor;
             if (marineSnow) marineSnow.Play();
         }
 
-        void Apply(float depth)
+        void Apply(Camera cam, float depth)
         {
             var color = settings.FogColor(depth);
             RenderSettings.fogColor = color;
             RenderSettings.fogDensity = settings.FogDensity(depth);
             RenderSettings.ambientLight = settings.AmbientColor(depth);
-            viewer.backgroundColor = color;
+            cam.backgroundColor = color;
             if (sun) sun.intensity = surfaceSunIntensity * settings.SunBrightness(depth);
         }
 
@@ -139,9 +172,9 @@ namespace ReefRescue.Reef
             RenderSettings.ambientLight = surfaceAmbientColor;
             if (sun) sun.intensity = surfaceSunIntensity;
             if (marineSnow) marineSnow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            if (!viewer) return;
-            viewer.clearFlags = surfaceClearFlags;
-            viewer.backgroundColor = surfaceBackground;
+            if (!activeCamera) return;
+            activeCamera.clearFlags = surfaceClearFlags;
+            activeCamera.backgroundColor = surfaceBackground;
         }
     }
 }

@@ -103,6 +103,7 @@ namespace ReefRescue.Story
             if (IsFreed) return;
             IsFreed = true;
             IsActive = false;
+            if (ghostNet) ghostNet.transform.SetParent(null, true);
             if (beaconRing) beaconRing.SetActive(false);
             if (animator && animator.runtimeAnimatorController)
                 animator.SetBool(TangledParam, false);

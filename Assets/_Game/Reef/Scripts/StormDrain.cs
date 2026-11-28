@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.Reef
@@ -30,7 +31,7 @@ namespace ReefRescue.Reef
         void LateUpdate()
         {
             if (!Application.isPlaying || !outflowRenderer) return;
-            var cam = Camera.main;
+            var cam = ActiveCameraResolver.Current;
             outflowRenderer.enabled = ShouldRenderOutflow(cam ? cam.transform.position.y : -1f, waterSurfaceY, flow);
         }
 
@@ -40,6 +41,10 @@ namespace ReefRescue.Reef
             if (!outflow) return;
             var emission = outflow.emission;
             emission.rateOverTime = particlesPerSecond * flow;
+            if (flow <= 0.001f)
+                outflow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            else if (!outflow.isPlaying)
+                outflow.Play();
         }
     }
 }

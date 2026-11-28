@@ -34,6 +34,7 @@ namespace ReefRescue.Player
         VisualElement pauseMenu;
         VisualElement openMenu;
         VisualElement saveDrawer;
+        VisualElement settingsDrawer;
         ScrollView saveList;
         Label saveEmpty;
         Label saveNote;
@@ -42,14 +43,21 @@ namespace ReefRescue.Player
         string pendingDeleteId;
         Label continueSub;
         Label saveStatus;
-        Label audioLabel;
         Label pauseIndexSub;
         Button continueBtn;
         Button skipTutorialBtn;
+        Slider masterSlider;
+        Slider musicSlider;
+        Slider sfxSlider;
+        Label masterValLabel;
+        Label musicValLabel;
+        Label sfxValLabel;
+        float lastSfxPreviewTime = float.NegativeInfinity;
         InputAction pause;
 
         void Awake()
         {
+            GameAudioSettings.Initialize();
             pause = new InputAction("Pause", InputActionType.Button);
             pause.AddBinding("<Keyboard>/escape");
             pause.AddBinding("<Gamepad>/start");
@@ -57,10 +65,12 @@ namespace ReefRescue.Player
 
         void OnEnable()
         {
+            GameAudioSettings.Initialize();
             var root = GetComponent<UIDocument>().rootVisualElement;
             mainMenu = root.Q("main-menu");
             pauseMenu = root.Q("pause-menu");
             saveDrawer = root.Q("save-drawer");
+            settingsDrawer = root.Q("settings-drawer");
             saveList = root.Q<ScrollView>("save-list");
             saveEmpty = root.Q<Label>("save-empty");
             saveNote = root.Q<Label>("save-note");
@@ -68,18 +78,32 @@ namespace ReefRescue.Player
             continueBtn = root.Q<Button>("continue");
             continueSub = root.Q<Label>("continue-sub");
             saveStatus = root.Q<Label>("save-status");
-            audioLabel = root.Q<Label>("audio-label");
             pauseIndexSub = root.Q<Label>("pause-index-sub");
+
+            masterSlider = root.Q<Slider>("slider-master");
+            musicSlider = root.Q<Slider>("slider-music");
+            sfxSlider = root.Q<Slider>("slider-sfx");
+            masterValLabel = root.Q<Label>("val-master");
+            musicValLabel = root.Q<Label>("val-music");
+            sfxValLabel = root.Q<Label>("val-sfx");
 
             if (continueBtn != null) continueBtn.clicked += ContinueGame;
             var playBtn = root.Q<Button>("play");
             if (playBtn != null) playBtn.clicked += PlayNewGame;
             var filesBtn = root.Q<Button>("save-files");
             if (filesBtn != null) filesBtn.clicked += ToggleSaveDrawer;
+            var mainSettingsBtn = root.Q<Button>("main-settings");
+            if (mainSettingsBtn != null) mainSettingsBtn.clicked += ToggleSettingsDrawer;
             newFileBtn = root.Q<Button>("new-file-btn");
             if (newFileBtn != null) newFileBtn.clicked += PlayNewGame;
             var closeDrawerBtn = root.Q<Button>("close-drawer-btn");
             if (closeDrawerBtn != null) closeDrawerBtn.clicked += CloseSaveDrawer;
+            var closeSettingsBtn = root.Q<Button>("close-settings-btn");
+            if (closeSettingsBtn != null) closeSettingsBtn.clicked += CloseSettingsDrawer;
+            var settingsDoneBtn = root.Q<Button>("settings-done-btn");
+            if (settingsDoneBtn != null) settingsDoneBtn.clicked += CloseSettingsDrawer;
+            var settingsResetBtn = root.Q<Button>("settings-reset-btn");
+            if (settingsResetBtn != null) settingsResetBtn.clicked += ResetAudioSettings;
             var resumeBtn = root.Q<Button>("resume");
             if (resumeBtn != null) resumeBtn.clicked += Resume;
             var pauseIndexBtn = root.Q<Button>("pause-trash-index");
@@ -88,14 +112,47 @@ namespace ReefRescue.Player
             if (saveGameBtn != null) saveGameBtn.clicked += SaveFromPause;
             skipTutorialBtn = root.Q<Button>("skip-tutorial");
             if (skipTutorialBtn != null) skipTutorialBtn.clicked += SkipTutorialFromPause;
-            var toggleAudioBtn = root.Q<Button>("toggle-audio");
-            if (toggleAudioBtn != null) toggleAudioBtn.clicked += ToggleAudio;
+            var pauseSettingsBtn = root.Q<Button>("pause-settings");
+            if (pauseSettingsBtn != null) pauseSettingsBtn.clicked += ToggleSettingsDrawer;
             var backMenuBtn = root.Q<Button>("back-to-menu");
             if (backMenuBtn != null) backMenuBtn.clicked += ReturnToMainMenu;
             var mainQuit = root.Q<Button>("main-quit");
             if (mainQuit != null) mainQuit.clicked += Quit;
             var pauseQuit = root.Q<Button>("pause-quit");
             if (pauseQuit != null) pauseQuit.clicked += Quit;
+
+            if (masterSlider != null)
+            {
+                masterSlider.RegisterValueChangedCallback(evt =>
+                {
+                    GameAudioSettings.SetMaster(evt.newValue / 100f);
+                    UpdateSliderLabel(masterValLabel, evt.newValue);
+                });
+            }
+            if (musicSlider != null)
+            {
+                musicSlider.RegisterValueChangedCallback(evt =>
+                {
+                    GameAudioSettings.SetMusic(evt.newValue / 100f);
+                    UpdateSliderLabel(musicValLabel, evt.newValue);
+                });
+            }
+            if (sfxSlider != null)
+            {
+                sfxSlider.RegisterValueChangedCallback(evt =>
+                {
+                    GameAudioSettings.SetSfx(evt.newValue / 100f);
+                    UpdateSliderLabel(sfxValLabel, evt.newValue);
+                    if (Time.unscaledTime - lastSfxPreviewTime >= 0.14f)
+                    {
+                        lastSfxPreviewTime = Time.unscaledTime;
+                        PlaySfx(UiSounds.Click);
+                    }
+                });
+            }
+
+            SyncAudioSliders();
+            GameAudioSettings.Changed += SyncAudioSliders;
 
             root.Query<Button>(className: "menu-item").ForEach(WireHover);
             pause.performed += OnPausePressed;
@@ -104,6 +161,7 @@ namespace ReefRescue.Player
 
         void OnDisable()
         {
+            GameAudioSettings.Changed -= SyncAudioSliders;
             pause.performed -= OnPausePressed;
             pause.Disable();
             if (IsFrozen) Unfreeze();
@@ -113,7 +171,7 @@ namespace ReefRescue.Player
 
         void Start()
         {
-            if (showMainMenuOnStart && string.IsNullOrEmpty(GameSessionController.PendingSlotId) && !GameSessionController.PendingStartNewGame)
+            if (showMainMenuOnStart && !GameSessionController.HasPendingSession)
             {
                 RefreshMainMenuState();
                 Open(mainMenu);
@@ -127,6 +185,7 @@ namespace ReefRescue.Player
         public void StartNewGameFromMainMenu()
         {
             CloseSaveDrawer();
+            CloseSettingsDrawer();
             Close(mainMenu);
             if (HasStarted) return;
             HasStarted = true;
@@ -136,12 +195,19 @@ namespace ReefRescue.Player
         public void CloseMainMenuWithoutNewIntro()
         {
             CloseSaveDrawer();
+            CloseSettingsDrawer();
             HasStarted = true;
             Close(mainMenu);
         }
 
         void OnPausePressed(InputAction.CallbackContext context)
         {
+            if (IsSettingsDrawerOpen)
+            {
+                CloseSettingsDrawer();
+                PlaySfx(UiSounds.Click);
+                return;
+            }
             if (openMenu == pauseMenu)
             {
                 Resume();
@@ -159,6 +225,8 @@ namespace ReefRescue.Player
             }
             Open(pauseMenu);
         }
+
+        bool IsSettingsDrawerOpen => settingsDrawer != null && !settingsDrawer.ClassListContains("hidden");
 
         void Open(VisualElement menu)
         {
@@ -223,6 +291,7 @@ namespace ReefRescue.Player
         void OpenSaveDrawer()
         {
             if (saveDrawer == null) return;
+            CloseSettingsDrawer();
             RefreshSaveList();
             saveDrawer.RemoveFromClassList("hidden");
         }
@@ -231,6 +300,59 @@ namespace ReefRescue.Player
         {
             pendingDeleteId = null;
             if (saveDrawer != null) saveDrawer.AddToClassList("hidden");
+        }
+
+        void ToggleSettingsDrawer()
+        {
+            if (settingsDrawer == null) return;
+            if (settingsDrawer.ClassListContains("hidden")) OpenSettingsDrawer();
+            else CloseSettingsDrawer();
+            PlaySfx(UiSounds.Click);
+        }
+
+        void OpenSettingsDrawer()
+        {
+            if (settingsDrawer == null) return;
+            CloseSaveDrawer();
+            SyncAudioSliders();
+            settingsDrawer.RemoveFromClassList("hidden");
+        }
+
+        void CloseSettingsDrawer()
+        {
+            if (settingsDrawer == null) return;
+            if (!settingsDrawer.ClassListContains("hidden"))
+            {
+                settingsDrawer.AddToClassList("hidden");
+                GameAudioSettings.Save();
+            }
+        }
+
+        void ResetAudioSettings()
+        {
+            GameAudioSettings.ResetDefaults(true);
+            SyncAudioSliders();
+            PlaySfx(UiSounds.Click);
+        }
+
+        void SyncAudioSliders()
+        {
+            SyncSlider(masterSlider, masterValLabel, GameAudioSettings.MasterVolume);
+            SyncSlider(musicSlider, musicValLabel, GameAudioSettings.MusicVolume);
+            SyncSlider(sfxSlider, sfxValLabel, GameAudioSettings.SfxVolume);
+        }
+
+        static void SyncSlider(Slider slider, Label valueLabel, float normalized)
+        {
+            var percent = Mathf.RoundToInt(Mathf.Clamp01(normalized) * 100f);
+            if (slider != null) slider.SetValueWithoutNotify(percent);
+            UpdateSliderLabel(valueLabel, percent);
+        }
+
+        static void UpdateSliderLabel(Label valueLabel, float percent)
+        {
+            if (valueLabel != null)
+                valueLabel.text = $"{Mathf.RoundToInt(Mathf.Clamp(percent, 0f, 100f))}%";
         }
 
         void RefreshSaveList()
@@ -363,17 +485,16 @@ namespace ReefRescue.Player
             Resume();
         }
 
-        void ToggleAudio()
-        {
-            AudioListener.volume = AudioListener.volume > 0.1f ? 0f : 1f;
-            if (audioLabel != null)
-                audioLabel.text = AudioListener.volume > 0.1f ? "SOUND: ON" : "SOUND: MUTE";
-            PlaySfx(UiSounds.Click);
-        }
-
         public void ReturnToMainMenu()
         {
-            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+            ReefRescue.TrashBeach.LifeguardChair.StandUpAny();
+            FindAnyObjectByType<ReefRescue.Story.StoryManager>()?.AbortActiveSequencesForMenu();
+            FindAnyObjectByType<ReefRescue.Story.DialogueBox>()?.ForceClose();
+            FindAnyObjectByType<ReefRescue.TrashBeach.SpeedboatFerry>()?.AbortImmediate();
+            CloseSettingsDrawer();
+            CloseSaveDrawer();
+            if (GameSessionController.Instance && !string.IsNullOrEmpty(GameSessionController.Instance.ActiveSlotId))
+                GameSessionController.Instance.SaveCurrent();
             Close(pauseMenu);
             RefreshMainMenuState();
             Open(mainMenu);
@@ -384,6 +505,9 @@ namespace ReefRescue.Player
 
         void OpenTrashIndexFromPause()
         {
+            CloseSettingsDrawer();
+            CloseSaveDrawer();
+            ReefRescue.TrashBeach.LifeguardChair.StandUpAny();
             if (openMenu == pauseMenu)
             {
                 openMenu = null;
@@ -401,6 +525,9 @@ namespace ReefRescue.Player
         void Close(VisualElement menu)
         {
             if (menu == null || openMenu != menu) return;
+            CloseSettingsDrawer();
+            CloseSaveDrawer();
+            GameAudioSettings.Save();
             openMenu = null;
             IsTransitioning = true;
             menu.focusController?.focusedElement?.Blur();
@@ -437,6 +564,8 @@ namespace ReefRescue.Player
             IsFrozen = true;
             Time.timeScale = 0f;
             if (swim) swim.SetLocked(this, true);
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
         }
 
         void Unfreeze()
@@ -444,11 +573,16 @@ namespace ReefRescue.Player
             IsFrozen = false;
             Time.timeScale = 1f;
             if (swim) swim.SetLocked(this, false);
+            if (ReefRescue.TrashBeach.LifeguardChair.AnyOccupied)
+            {
+                UnityEngine.Cursor.lockState = CursorLockMode.Locked;
+                UnityEngine.Cursor.visible = false;
+            }
         }
 
         void PlaySfx(AudioClip clip, float volume = 1f)
         {
-            if (sfx && clip) sfx.PlayOneShot(clip, volume);
+            if (sfx && clip) sfx.PlayOneShot(clip, GameAudioSettings.ScaleSfx(volume));
         }
 
         void Quit()

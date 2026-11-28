@@ -26,9 +26,23 @@ namespace ReefRescue.Player
             swim = GetComponent<SwimController>();
         }
 
+        void OnDisable()
+        {
+            warningActive = false;
+            PromptCoordinator.Clear(this);
+        }
+
         void LateUpdate()
         {
-            if (!body || !body.enabled || (swim && swim.IsLocked)) return;
+            if (!body || !body.enabled || (swim && swim.IsLocked))
+            {
+                if (warningActive)
+                {
+                    warningActive = false;
+                    PromptCoordinator.Clear(this);
+                }
+                return;
+            }
             var bounds = PlayableBounds;
             var push = ComputeBoundaryPush(transform.position, bounds, softMargin);
             if (push.sqrMagnitude > 0.0001f)
@@ -47,13 +61,13 @@ namespace ReefRescue.Player
                 {
                     warningActive = true;
                     lastInWater = inWater;
-                    GameEvents.RaisePromptChanged(BoundaryPrompt(inWater));
+                    PromptCoordinator.Set(this, PromptCoordinator.PriorityBoundary, BoundaryPrompt(inWater));
                 }
             }
             else if (warningActive)
             {
                 warningActive = false;
-                GameEvents.RaisePromptChanged(string.Empty);
+                PromptCoordinator.Clear(this);
             }
         }
 

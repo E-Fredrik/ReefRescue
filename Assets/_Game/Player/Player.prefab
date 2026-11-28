@@ -509,6 +509,7 @@ MonoBehaviour:
   emergeDuration: 0.65
   grabDuration: 0.44
   handScale: 1.24
+  flinchDuration: 0.32
 --- !u!114 &587353691837939170
 MonoBehaviour:
   m_ObjectHideFlags: 0

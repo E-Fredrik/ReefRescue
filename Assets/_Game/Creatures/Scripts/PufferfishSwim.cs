@@ -15,6 +15,7 @@ namespace ReefRescue.Creatures
         Vector3 spawnHome;
         Vector3 velocity;
         Vector3 baseScale = Vector3.one;
+        Quaternion headingRotation = Quaternion.identity;
         CreatureZone zone;
         PlayerHealth playerTarget;
         float seed;
@@ -37,6 +38,7 @@ namespace ReefRescue.Creatures
             initialized = true;
             spawnHome = transform.position;
             baseScale = transform.localScale;
+            headingRotation = transform.rotation;
             seed = Mathf.Abs(spawnHome.x * 13.7f + spawnHome.z * 7.3f + (name.GetHashCode() & 0xFF) * 0.11f);
             velocity = (Quaternion.Euler(0f, (seed * 57f) % 360f, 0f) * Vector3.forward) * patrolSpeed;
         }
@@ -69,7 +71,7 @@ namespace ReefRescue.Creatures
             transform.position = nextPos;
             var flatVel = velocity.sqrMagnitude > 0.01f ? velocity.normalized : transform.forward;
             var lookRot = Quaternion.LookRotation(flatVel, Vector3.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, 1f - Mathf.Exp(-turnSmoothing * dt));
+            headingRotation = Quaternion.Slerp(headingRotation, lookRot, 1f - Mathf.Exp(-turnSmoothing * dt));
 
             if (hitAnimTimer > 0f)
             {
@@ -77,10 +79,11 @@ namespace ReefRescue.Creatures
                 var p = 1f - hitAnimTimer / 0.45f;
                 var lungePop = 1f + 0.34f * Mathf.Sin(p * Mathf.PI) * (1f - 0.3f * p);
                 transform.localScale = baseScale * lungePop;
-                transform.rotation *= Quaternion.Euler(0f, 0f, Mathf.Sin(p * Mathf.PI * 3f) * 22f * (1f - p));
+                transform.rotation = headingRotation * Quaternion.Euler(0f, 0f, Mathf.Sin(p * Mathf.PI * 3f) * 22f * (1f - p));
             }
             else
             {
+                transform.rotation = headingRotation;
                 transform.localScale = Vector3.Lerp(transform.localScale, baseScale, 1f - Mathf.Exp(-10f * dt));
             }
         }

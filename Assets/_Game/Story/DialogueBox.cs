@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
@@ -64,15 +65,35 @@ namespace ReefRescue.Story
 
         void OnDestroy() => advance.Dispose();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ResetStatics()
+        {
+            LastClosedFrame = -10;
+            LastClosedUnscaledTime = -10f;
+        }
+
         public static void MarkClosedForTest()
         {
             LastClosedFrame = Time.frameCount;
             LastClosedUnscaledTime = Time.unscaledTime;
         }
 
+        public IEnumerator PlayRoutine(IReadOnlyList<DialogueLine> dialogue)
+        {
+            while (IsOpen) yield return null;
+            if (dialogue == null || dialogue.Count == 0) yield break;
+            var done = false;
+            Play(dialogue, () => done = true);
+            while (!done && IsOpen) yield return null;
+        }
+
         public void Play(IReadOnlyList<DialogueLine> dialogue, Action onFinished = null)
         {
-            if (IsOpen) return;
+            if (IsOpen)
+            {
+                onFinished?.Invoke();
+                return;
+            }
             if (dialogue == null || dialogue.Count == 0)
             {
                 onFinished?.Invoke();
@@ -86,10 +107,39 @@ namespace ReefRescue.Story
             CutsceneState.Enter(this);
             box.RemoveFromClassList("hidden");
             box.schedule.Execute(() => box.EnableInClassList("open", IsOpen)).StartingIn(16);
-            sfx.PlayOneShot(UiSounds.Open);
+            if (sfx) sfx.PlayOneShot(UiSounds.Open, GameAudioSettings.ScaleSfx(1f));
             if (swim) swim.SetLocked(this, true);
             advance.Enable();
             ShowLine();
+        }
+
+        public void ForceClose()
+        {
+            finished = null;
+            lines = null;
+            if (!IsOpen)
+            {
+                CutsceneState.Exit(this);
+                if (swim) swim.SetLocked(this, false);
+                advance?.Disable();
+                if (box != null)
+                {
+                    box.RemoveFromClassList("open");
+                    box.AddToClassList("hidden");
+                }
+                return;
+            }
+            IsOpen = false;
+            LastClosedFrame = Time.frameCount;
+            LastClosedUnscaledTime = Time.unscaledTime;
+            CutsceneState.Exit(this);
+            advance?.Disable();
+            if (box != null)
+            {
+                box.RemoveFromClassList("open");
+                box.AddToClassList("hidden");
+            }
+            if (swim) swim.SetLocked(this, false);
         }
 
         void Update()
@@ -126,7 +176,7 @@ namespace ReefRescue.Story
             continueHint.RemoveFromClassList("show");
             portrait.RemoveFromClassList("pop");
             portrait.schedule.Execute(() => portrait.AddToClassList("pop")).StartingIn(16);
-            sfx.PlayOneShot(UiSounds.Blip);
+            if (sfx) sfx.PlayOneShot(UiSounds.Blip, GameAudioSettings.ScaleSfx(1f));
         }
 
         void Close()
@@ -135,12 +185,15 @@ namespace ReefRescue.Story
             LastClosedFrame = Time.frameCount;
             LastClosedUnscaledTime = Time.unscaledTime;
             CutsceneState.Exit(this);
-            advance.Disable();
-            box.RemoveFromClassList("open");
-            box.schedule.Execute(() =>
+            advance?.Disable();
+            if (box != null)
             {
-                if (!IsOpen) box.AddToClassList("hidden");
-            }).StartingIn(closeAnimationMs);
+                box.RemoveFromClassList("open");
+                box.schedule.Execute(() =>
+                {
+                    if (!IsOpen && box != null) box.AddToClassList("hidden");
+                }).StartingIn(closeAnimationMs);
+            }
             if (swim) swim.SetLocked(this, false);
             var callback = finished;
             finished = null;

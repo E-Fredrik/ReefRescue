@@ -5,6 +5,7 @@ using ReefRescue.Creatures;
 using ReefRescue.Player;
 using ReefRescue.Townsfolk;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ReefRescue.Tests
 {
@@ -1253,17 +1254,23 @@ namespace ReefRescue.Tests
             Assert.Greater(CreatureSounds.FishSwimBy.samples, 0);
             Assert.Greater(CreatureSounds.RadioBeep.samples, 0);
 
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var scenePath = "Assets/Scenes/Main.unity";
+            var scene = SceneManager.GetSceneByPath(scenePath);
+            var openedByTest = !scene.isLoaded;
+            if (openedByTest)
+                scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Additive);
             try
             {
-                Assert.IsNotNull(Object.FindFirstObjectByType<TrappedSeaTurtle>(FindObjectsInactive.Include), "TrappedSeaTurtle missing from Main scene");
-                var npcs = Object.FindObjectsByType<ReefRescue.Story.TownsfolkNpc>(FindObjectsInactive.Include);
+                var roots = scene.GetRootGameObjects();
+                var turtle = roots.SelectMany(r => r.GetComponentsInChildren<TrappedSeaTurtle>(true)).FirstOrDefault();
+                Assert.IsNotNull(turtle, "TrappedSeaTurtle missing from Main scene");
+                var npcs = roots.SelectMany(r => r.GetComponentsInChildren<ReefRescue.Story.TownsfolkNpc>(true)).ToArray();
                 Assert.GreaterOrEqual(npcs.Length, 4, "All 4 TownsfolkNpc interactables should exist in Main scene");
             }
             finally
             {
-                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+                if (openedByTest && scene.isLoaded)
+                    UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
             }
         }
 

@@ -49,6 +49,12 @@ namespace ReefRescue.Creatures
             Current = 0f;
         }
 
+        public void Restore(bool owned, float current)
+        {
+            IsOwned = owned;
+            Current = owned ? Mathf.Clamp(current, 0f, Max) : 0f;
+        }
+
         public bool TryBlock(float damage, out bool broke)
         {
             broke = false;

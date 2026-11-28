@@ -16,7 +16,7 @@ namespace ReefRescue.Reef
         int trashRemovedCount;
 
         public ZoneId Zone => zone;
-        public float Value => meter.Value;
+        public float Value => meter != null ? meter.Value : 0f;
         public ZoneSettings Settings => settings;
         public IReadOnlyList<PlantingSpot> Spots => spots;
         public int TotalPlantSpots => spots != null ? spots.Length : 0;
@@ -86,7 +86,7 @@ namespace ReefRescue.Reef
             Announce(before);
         }
 
-        public void RestoreState(float targetHealth, System.Collections.Generic.IEnumerable<int> plantedIndices)
+        public void RestoreState(float targetHealth, IEnumerable<int> plantedIndices, bool wasHealedOnce = false)
         {
             if (meter == null) Init(settings);
             if (plantedIndices != null && spots != null)
@@ -100,7 +100,8 @@ namespace ReefRescue.Reef
                     }
                 }
             }
-            if (targetHealth > Value) meter.Add(targetHealth - Value);
+            if (!Mathf.Approximately(targetHealth, Value))
+                meter.Add(targetHealth - Value);
             if (settings != null)
             {
                 var plantHealth = PlantedCount * settings.PlantGain;
@@ -108,7 +109,7 @@ namespace ReefRescue.Reef
                     Mathf.RoundToInt(Mathf.Max(0f, Value - plantHealth) / Mathf.Max(0.001f, settings.TrashGain)),
                     0, TrashRequiredToHeal);
             }
-            if (Value >= 0.999f) healedOnce = true;
+            healedOnce = wasHealedOnce || Value >= 0.999f;
             ShowOnCorals();
             GameEvents.RaiseZoneHealthChanged(zone, Value);
         }

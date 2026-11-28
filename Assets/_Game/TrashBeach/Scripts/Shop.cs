@@ -101,16 +101,8 @@ namespace ReefRescue.TrashBeach
         public void RestoreArmorDurability(bool owned, float durability)
         {
             if (!armor) return;
-            if (!owned)
-            {
-                armor.Remove();
-                levels[UpgradeKind.Armor] = 0;
-                return;
-            }
-            levels[UpgradeKind.Armor] = 1;
-            armor.Equip();
-            var dmg = Mathf.Max(0f, armor.MaxDurability - durability);
-            if (dmg > 0.01f) armor.TryBlock(dmg);
+            levels[UpgradeKind.Armor] = owned ? 1 : 0;
+            armor.RestoreDurability(owned, durability);
         }
 
         void Apply(UpgradeKind kind, float value)

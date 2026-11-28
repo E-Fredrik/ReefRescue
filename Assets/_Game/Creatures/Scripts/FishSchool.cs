@@ -68,13 +68,13 @@ namespace ReefRescue.Creatures
                 {
                     if (zh.Zone == zone.Zone) { matching = zh; break; }
                 }
-                SetRevealed(ShouldShowFish(matching ? matching.Value : 0f));
+                SetRevealed(matching != null && matching.Value >= 0.7f);
             }
         }
 
         void Update()
         {
-            if (!isRevealed || CutsceneState.IsActive) return;
+            if (!isRevealed) return;
             Step(Time.deltaTime);
         }
 
