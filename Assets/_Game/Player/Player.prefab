@@ -205,7 +205,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
-  m_RequiresDepthTextureOption: 2
+  m_RequiresDepthTextureOption: 1
   m_RequiresOpaqueTextureOption: 2
   m_CameraType: 0
   m_Cameras: []
@@ -471,11 +471,12 @@ MonoBehaviour:
   swimSpeed: 3
   verticalSwimSpeed: 2.5
   lookSensitivity: 0.1
-  gravity: -9.81
+  gravity: -24
   maxPitch: 85
   sprintMultiplier: 1.55
   swimBoostMultiplier: 1.55
-  jumpSpeed: 5.4
+  jumpSpeed: 9
+  fallGravityMultiplier: 1.25
   coyoteSeconds: 0.12
   jumpBufferSeconds: 0.12
   maxStamina: 100
@@ -513,6 +514,7 @@ MonoBehaviour:
   armOutwardYaw: 6.5
   shoreDropY: 0.045
   emergeDuration: 0.65
+  grabDuration: 0.44
   handScale: 1.24
 --- !u!114 &587353691837939170
 MonoBehaviour:

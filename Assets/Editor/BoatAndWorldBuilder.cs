@@ -51,11 +51,11 @@ namespace ReefRescue.Editor
 
         static Mesh BuildWaterSurfaceMesh()
         {
-            // Non-uniform X and Z spacing: ultra-fine near beach shoreline (z in -3.2..24), wider to horizon (-280..280, z to 360)
-            var xCoords = BuildAxisCoords(-280f, -44f, 44f, 280f, 3.0f, 20.0f);
+            // Non-uniform X and Z spacing: ultra-fine near beach shoreline (z in -4.5..12), wider to horizon (-280..280, z to 360)
+            var xCoords = BuildAxisCoords(-280f, -44f, 44f, 280f, 1.5f, 20.0f);
             var zList = new List<float>();
-            for (var z = -3.2f; z <= 14.01f; z += 0.5f) zList.Add(z);
-            for (var z = 15.5f; z <= 42.01f; z += 2.0f) zList.Add(z);
+            for (var z = -4.5f; z <= 12.01f; z += 0.35f) zList.Add(z);
+            for (var z = 13.0f; z <= 42.01f; z += 2.0f) zList.Add(z);
             for (var z = 48.0f; z <= 144.01f; z += 8.0f) zList.Add(z);
             for (var z = 160.0f; z <= 360.01f; z += 25.0f) zList.Add(z);
 
@@ -74,7 +74,7 @@ namespace ReefRescue.Editor
                     var z = zList[iz];
                     verts[idx] = new Vector3(x, 0f, z);
                     norms[idx] = Vector3.up;
-                    uvs[idx] = new Vector2((x + 280f) / 560f, (z + 3.2f) / 363.2f);
+                    uvs[idx] = new Vector2((x + 280f) / 560f, (z + 4.5f) / 364.5f);
                 }
             }
 
@@ -143,6 +143,11 @@ namespace ReefRescue.Editor
                 if (mf) mf.sharedMesh = waterMesh;
                 var mr = root.GetComponent<MeshRenderer>();
                 var waterMat = AssetDatabase.LoadAssetAtPath<Material>(WaterMatPath);
+                if (waterMat)
+                {
+                    if (waterMat.HasProperty("_SwashReach")) waterMat.SetFloat("_SwashReach", 0.05f);
+                    EditorUtility.SetDirty(waterMat);
+                }
                 if (mr && waterMat) mr.sharedMaterial = waterMat;
                 PrefabUtility.SaveAsPrefabAsset(root, WaterPrefabPath);
             }

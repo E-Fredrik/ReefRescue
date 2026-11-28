@@ -531,6 +531,7 @@ namespace ReefRescue.Editor
             var urpCam = heroGo.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             if (!urpCam) urpCam = heroGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             urpCam.renderPostProcessing = true;
+            urpCam.requiresDepthOption = UnityEngine.Rendering.Universal.CameraOverrideOption.On;
             var heroScript = heroGo.GetComponent<MainMenuHeroCamera>();
             if (!heroScript) heroScript = heroGo.AddComponent<MainMenuHeroCamera>();
             var soHero = new SerializedObject(heroScript);

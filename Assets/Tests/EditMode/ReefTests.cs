@@ -253,8 +253,27 @@ namespace ReefRescue.Tests
             Assert.Greater(slopeMesh.vertexCount, 0);
 
             var slopeMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_LagoonSlope.mat");
+            var reefSurfaceMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_ReefSurface.mat");
             Assert.IsNotNull(slopeMat, "M_LagoonSlope.mat missing");
-            Assert.AreEqual("Reef Rescue/Beach Sand Slope", slopeMat.shader.name);
+            Assert.IsNotNull(reefSurfaceMat, "M_ReefSurface.mat missing");
+            Assert.AreEqual("Universal Render Pipeline/Lit", slopeMat.shader.name);
+            Assert.AreSame(reefSurfaceMat.GetTexture("_BaseMap"), slopeMat.GetTexture("_BaseMap"));
+
+            var slopeUvs = slopeMesh.uv;
+            Assert.AreEqual(slopeMesh.vertexCount, slopeUvs.Length);
+            foreach (var uv in slopeUvs)
+            {
+                Assert.GreaterOrEqual(uv.y, 0.20f, $"Slope UV.y {uv.y} below sand band");
+                Assert.LessOrEqual(uv.y, 0.30f, $"Slope UV.y {uv.y} above sand band");
+            }
+
+            var zoneBridgeMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_Zone1To2Slope.asset");
+            Assert.IsNotNull(zoneBridgeMesh);
+            foreach (var uv in zoneBridgeMesh.uv)
+            {
+                Assert.GreaterOrEqual(uv.y, 0.20f, $"Zone1To2Slope UV.y {uv.y} below sand band");
+                Assert.LessOrEqual(uv.y, 0.30f, $"Zone1To2Slope UV.y {uv.y} above sand band");
+            }
 
             var verts = slopeMesh.vertices;
             var tris = slopeMesh.GetTriangles(0);
@@ -398,6 +417,21 @@ namespace ReefRescue.Tests
             foreach (var s in sway)
                 if (s.transform.lossyScale.y > maxKelpHeightScale) maxKelpHeightScale = s.transform.lossyScale.y;
             Assert.Greater(maxKelpHeightScale, 3.5f, "Tall kelp clusters should stretch upward near surface");
+
+            var waterShaderSrc = System.IO.File.ReadAllText("Assets/_Game/Reef/Shaders/WaterSurface.shader");
+            Assert.IsTrue(waterShaderSrc.Contains("SampleSceneDepth"), "WaterSurface.shader should use SampleSceneDepth for gap-free shoreline");
+            Assert.IsFalse(waterShaderSrc.Contains("ApproxShoreHeight"), "WaterSurface.shader should not approximate shore height");
+            var waterMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_WaterSurface.mat");
+            Assert.IsNotNull(waterMat);
+            if (waterMat.HasProperty("_SwashReach"))
+                Assert.LessOrEqual(waterMat.GetFloat("_SwashReach"), 0.1f);
+
+            var pcRp = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            var mobRp = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
+            Assert.IsNotNull(pcRp);
+            Assert.IsNotNull(mobRp);
+            Assert.AreEqual(1, new SerializedObject(pcRp).FindProperty("m_RequireDepthTexture").intValue, "PC_RPAsset must generate depth texture");
+            Assert.AreEqual(1, new SerializedObject(mobRp).FindProperty("m_RequireDepthTexture").intValue, "Mobile_RPAsset must generate depth texture");
         }
 
         [Test]
