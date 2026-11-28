@@ -256,5 +256,71 @@ namespace ReefRescue.Tests
 
         [Test]
         public void NothingSpillsForAMissingType() => Assert.IsNull(ScriptableObject.CreateInstance<SpillSettings>().PrefabFor(null));
+
+        [Test]
+        public void UpgradeCostsRunOutAtMaxLevel()
+        {
+            var fins = new ShopUpgrade(UpgradeKind.Fins, "Fins", new[] { 1f, 1.2f, 1.4f }, new[] { 70, 150 });
+            Assert.AreEqual(2, fins.MaxLevel);
+            Assert.AreEqual(70, fins.Cost(0));
+            Assert.AreEqual(150, fins.Cost(1));
+            Assert.IsTrue(fins.IsMaxed(2));
+            Assert.AreEqual(0, fins.Cost(2));
+            Assert.AreEqual(1.4f, fins.Value(9));
+        }
+
+        [TestCase(0, 100, PurchaseState.Ready)]
+        [TestCase(0, 79, PurchaseState.TooPoor)]
+        [TestCase(1, 1000, PurchaseState.Maxed)]
+        public void ShopCheckSaysWhyABuyIsBlocked(int level, int balance, PurchaseState expected)
+        {
+            var tank = new ShopUpgrade(UpgradeKind.Tank, "Tank", new[] { 60f, 75f }, new[] { 80 });
+            Assert.AreEqual(expected, ShopSettings.Check(tank, level, balance));
+        }
+
+        [Test]
+        public void ShortfallIsWhatIsMissingAndNeverNegative()
+        {
+            var tank = new ShopUpgrade(UpgradeKind.Tank, "Tank", new[] { 60f, 75f }, new[] { 80 });
+            Assert.AreEqual(15, ShopSettings.Shortfall(tank, 0, 65));
+            Assert.AreEqual(0, ShopSettings.Shortfall(tank, 0, 500));
+        }
+
+        [Test]
+        public void BuyingChargesTheWalletAndRaisesTheLevelOnlyWhenAffordable()
+        {
+            var settings = ScriptableObject.CreateInstance<ShopSettings>();
+            var go = new GameObject("Shop");
+            var wallet = go.AddComponent<Wallet>();
+            var shop = go.AddComponent<Shop>();
+            shop.Init(settings, wallet);
+            var upgraded = 0;
+            shop.Upgraded += kind => upgraded++;
+            var cost = settings.Upgrade(UpgradeKind.Bag).Cost(0);
+
+            Assert.AreEqual(PurchaseState.TooPoor, shop.TryBuy(UpgradeKind.Bag));
+            Assert.AreEqual(0, shop.Level(UpgradeKind.Bag));
+
+            wallet.Add(cost + 5);
+            Assert.AreEqual(PurchaseState.Ready, shop.TryBuy(UpgradeKind.Bag));
+            Assert.AreEqual(1, shop.Level(UpgradeKind.Bag));
+            Assert.AreEqual(5, wallet.Balance);
+            Assert.AreEqual(1, upgraded);
+            Assert.AreEqual(0, shop.Level(UpgradeKind.Tank));
+
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void DefaultShopStartsAtTheGameBaseValues()
+        {
+            var settings = ScriptableObject.CreateInstance<ShopSettings>();
+            var bag = ScriptableObject.CreateInstance<BagSettings>();
+            Assert.AreEqual(bag.StartCapacity, Mathf.RoundToInt(settings.Upgrade(UpgradeKind.Bag).Value(0)));
+            Assert.AreEqual(1f, settings.Upgrade(UpgradeKind.Fins).Value(0));
+            Object.DestroyImmediate(settings);
+            Object.DestroyImmediate(bag);
+        }
     }
 }
