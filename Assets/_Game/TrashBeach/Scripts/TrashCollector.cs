@@ -11,6 +11,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private SortingSettings sorting;
         [SerializeField] private Wallet wallet;
         [SerializeField] private StationPanel stationPanel;
+        [SerializeField] private SpillToast card;
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private DiverArms arms;
         [SerializeField] private AudioSource audioSource;
@@ -69,9 +70,12 @@ namespace ReefRescue.TrashBeach
             if (!Bag.TryAdd(item.Type))
             {
                 Play(bagFullSound);
+                if (card) card.Show(settings.BagFullTitle, settings.BagFullDetail, settings.CardSeconds, settings.BagIcon, true);
                 return;
             }
+            var type = item.Type;
             item.Collect();
+            if (card && !card.ShownThisFrame) card.Show(settings.CollectedTitle(type.DisplayName), settings.CollectedDetail(type.Rarity.ToString()), settings.CardSeconds, type.Icon);
             target = null;
             if (arms) arms.PlayGrab();
             Play(pickupSound);

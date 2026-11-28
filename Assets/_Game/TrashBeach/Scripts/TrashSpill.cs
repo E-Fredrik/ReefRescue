@@ -53,7 +53,7 @@ namespace ReefRescue.TrashBeach
         {
             item.Collected -= OnRecovered;
             spilled.Remove(item);
-            if (toast) toast.Show(settings.RecoveredTitle, HasSpill ? settings.RecoveredDetail : settings.AllRecoveredDetail, settings.ToastSeconds);
+            if (toast) toast.Show(settings.RecoveredTitle, HasSpill ? settings.RecoveredDetail : settings.AllRecoveredDetail, settings.ToastSeconds, item.Type ? item.Type.Icon : null);
             Recovered?.Invoke(item.Type);
             SpillChanged?.Invoke();
         }

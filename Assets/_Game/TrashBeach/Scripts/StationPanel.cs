@@ -167,7 +167,33 @@ namespace ReefRescue.TrashBeach
                 ShowResult(settings.WrongTitle, outcome.Pay, settings.WrongDetail(name), string.Empty, false);
             Play(outcome.Correct ? SortingSounds.Chime : SortingSounds.Buzz);
             if (outcome.Pay > 0) Play(SortingSounds.Coin);
-            Refresh();
+            HitBin(binButtons[System.Array.IndexOf(BinOrder, bin)], outcome.Correct);
+            DropItem();
+        }
+
+        void HitBin(VisualElement button, bool good)
+        {
+            if (good)
+            {
+                button.AddToClassList("hit-good");
+                button.schedule.Execute(() => button.RemoveFromClassList("hit-good")).StartingIn(350);
+                return;
+            }
+            button.AddToClassList("hit-bad");
+            button.schedule.Execute(() => button.RemoveFromClassList("hit-bad")).StartingIn(80);
+            button.schedule.Execute(() => button.AddToClassList("hit-bad-back")).StartingIn(80);
+            button.schedule.Execute(() => button.RemoveFromClassList("hit-bad-back")).StartingIn(160);
+        }
+
+        void DropItem()
+        {
+            bagCount.text = settings.BagCount(user.Bag.Count, user.Bag.Capacity);
+            itemIcon.AddToClassList("drop");
+            itemIcon.schedule.Execute(() =>
+            {
+                if (user) Refresh();
+                itemIcon.RemoveFromClassList("drop");
+            }).StartingIn(250);
         }
 
         void Dump()
