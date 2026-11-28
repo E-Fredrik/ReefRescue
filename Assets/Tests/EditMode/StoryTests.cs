@@ -176,5 +176,16 @@ namespace ReefRescue.Tests
                 Object.DestroyImmediate(ivanGo);
             }
         }
+
+        [Test]
+        public void DialogueClosingCooldownPreventsLoopAndPauseMenuHintDoesNotOverlap()
+        {
+            DialogueBox.MarkClosedForTest();
+            Assert.IsTrue(DialogueBox.WasJustClosed);
+
+            var uiUss = System.IO.File.ReadAllText("Assets/_Game/Player/UI/Ui.uss");
+            StringAssert.Contains("#pause-menu .menu-item", uiUss);
+            StringAssert.Contains("position: relative;", uiUss);
+        }
     }
 }

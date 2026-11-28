@@ -71,6 +71,7 @@ namespace ReefRescue.Core
             BagChanged = null;
             PromptChanged = null;
             ObjectiveChanged = null;
+            CutsceneState.Clear();
         }
     }
 }

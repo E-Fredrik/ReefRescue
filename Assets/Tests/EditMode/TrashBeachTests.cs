@@ -613,10 +613,12 @@ namespace ReefRescue.Tests
 
             var spillUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/SpillToast.uss");
             StringAssert.Contains(".toast.stacked", spillUss);
-            StringAssert.Contains("bottom: 364px;", spillUss);
+            StringAssert.Contains("right: 36px;", spillUss);
+            StringAssert.Contains("bottom: 320px;", spillUss);
 
             var logUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/TrashLog.uss");
-            StringAssert.Contains("left: 32px;", logUss);
+            StringAssert.Contains("right: 36px;", logUss);
+            StringAssert.Contains("bottom: 36px;", logUss);
         }
 
         [Test]
@@ -767,6 +769,35 @@ namespace ReefRescue.Tests
                 foreach (var item in Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
                     if (item && item.Type) uniqueTypes.Add(item.Type);
                 Assert.GreaterOrEqual(uniqueTypes.Count, 15, "All 15 trash types should be placed across Zones 1-3");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void NoSceneTrashSpawnsOnDockAndAllSceneTrashIsUnderwater()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var dock = GameObject.Find("P_Dock");
+                Assert.IsNotNull(dock);
+                var rends = dock.GetComponentsInChildren<Renderer>(true);
+                var dockBounds = rends[0].bounds;
+                for (var i = 1; i < rends.Length; i++) dockBounds.Encapsulate(rends[i].bounds);
+
+                foreach (var item in Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
+                {
+                    if (!item) continue;
+                    var p = item.transform.position;
+                    Assert.LessOrEqual(p.y, -0.25f, $"Trash {item.name} spawned above/at waterline ({p})");
+                    var inDockFootprint = p.x >= dockBounds.min.x - 0.5f && p.x <= dockBounds.max.x + 0.5f
+                                       && p.z >= dockBounds.min.z - 0.5f && p.z <= dockBounds.max.z + 0.5f;
+                    Assert.IsFalse(inDockFootprint, $"Trash {item.name} sits inside P_Dock footprint at {p}");
+                }
             }
             finally
             {

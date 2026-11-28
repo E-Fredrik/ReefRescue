@@ -499,5 +499,46 @@ namespace ReefRescue.Tests
             Assert.Greater(WorldBoundary.ComputeBoundaryPush(new Vector3(-37f, 0f, 20f), bounds, 4.5f).x, 0f);
             Assert.Less(WorldBoundary.ComputeBoundaryPush(new Vector3(0f, 0f, 81f), bounds, 4.5f).z, 0f);
         }
+
+        [Test]
+        public void CrouchBoundaryPromptsAndChecklistFormattingWorkCorrectly()
+        {
+            Assert.IsTrue(SwimController.ComputeCrouchState(false, true, false, true));
+            Assert.IsTrue(SwimController.ComputeCrouchState(false, false, true, false));
+            Assert.IsFalse(SwimController.ComputeCrouchState(false, false, true, true));
+            Assert.IsFalse(SwimController.ComputeCrouchState(true, true, true, false));
+
+            Assert.IsTrue(SwimController.ShouldFireWaterSplash(0f));
+            Assert.IsFalse(SwimController.ShouldFireWaterSplash(0.5f));
+
+            Assert.AreEqual("The ocean needs you, please head back", WorldBoundary.BoundaryPrompt(false));
+            Assert.AreEqual("Strong ocean currents ahead — stay inside the buoys", WorldBoundary.BoundaryPrompt(true));
+
+            var unfinished = GameHud.FormatChecklistText("Collect trash", 4, 10, out var c1);
+            Assert.IsFalse(c1);
+            Assert.AreEqual("Collect trash (4/10)", unfinished);
+
+            var done = GameHud.FormatChecklistText("Plant coral", 6, 6, out var c2);
+            Assert.IsTrue(c2);
+            Assert.AreEqual("<s>Plant coral (6/6)</s>", done);
+        }
+
+        [Test]
+        public void PlayerArmsOffscreenAndRescueBoatPrefabAreConfigured()
+        {
+            var playerPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Player.prefab");
+            Assert.IsNotNull(playerPrefab);
+            var cam = playerPrefab.GetComponentInChildren<Camera>(true);
+            Assert.IsNotNull(cam);
+            Assert.LessOrEqual(cam.nearClipPlane, 0.02f);
+            foreach (var smr in playerPrefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                Assert.IsTrue(smr.updateWhenOffscreen, $"{smr.name} should keep rendering at all angles");
+
+            var towPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Prefabs/P_RescueTow.prefab");
+            Assert.IsNotNull(towPrefab);
+            Assert.IsNotNull(towPrefab.transform.Find("Rig/RescueBoat"), "RescueBoat missing on P_RescueTow");
+            Assert.IsNotNull(towPrefab.transform.Find("Rig/TowRope"), "TowRope missing on P_RescueTow");
+            Assert.IsNotNull(towPrefab.transform.Find("Rig/Ivan"), "Ivan missing on P_RescueTow");
+        }
     }
 }

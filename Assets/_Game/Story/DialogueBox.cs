@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,6 +11,11 @@ namespace ReefRescue.Story
     [RequireComponent(typeof(UIDocument))]
     public class DialogueBox : MonoBehaviour
     {
+        public static int LastClosedFrame { get; private set; } = -10;
+        public static float LastClosedUnscaledTime { get; private set; } = -10f;
+        public static bool WasJustClosed =>
+            Time.frameCount - LastClosedFrame <= 2 || (Time.unscaledTime - LastClosedUnscaledTime) < 0.25f;
+
         [SerializeField] SwimController swim;
         [SerializeField] AudioSource sfx;
         [SerializeField] float charactersPerSecond = 40f;
@@ -28,6 +34,7 @@ namespace ReefRescue.Story
         IReadOnlyList<DialogueLine> lines;
         Action finished;
         int index;
+        int openedFrame = -10;
 
         void Awake()
         {
@@ -57,8 +64,15 @@ namespace ReefRescue.Story
 
         void OnDestroy() => advance.Dispose();
 
+        public static void MarkClosedForTest()
+        {
+            LastClosedFrame = Time.frameCount;
+            LastClosedUnscaledTime = Time.unscaledTime;
+        }
+
         public void Play(IReadOnlyList<DialogueLine> dialogue, Action onFinished = null)
         {
+            if (IsOpen) return;
             if (dialogue == null || dialogue.Count == 0)
             {
                 onFinished?.Invoke();
@@ -67,7 +81,9 @@ namespace ReefRescue.Story
             lines = dialogue;
             finished = onFinished;
             index = 0;
+            openedFrame = Time.frameCount;
             IsOpen = true;
+            CutsceneState.Enter(this);
             box.RemoveFromClassList("hidden");
             box.schedule.Execute(() => box.EnableInClassList("open", IsOpen)).StartingIn(16);
             sfx.PlayOneShot(UiSounds.Open);
@@ -88,7 +104,7 @@ namespace ReefRescue.Story
 
         void OnAdvance(InputAction.CallbackContext context)
         {
-            if (Time.timeScale <= 0f) return;
+            if (!IsOpen || Time.timeScale <= 0f || Time.frameCount == openedFrame) return;
             if (!typer.IsComplete)
             {
                 typer.Finish();
@@ -116,6 +132,9 @@ namespace ReefRescue.Story
         void Close()
         {
             IsOpen = false;
+            LastClosedFrame = Time.frameCount;
+            LastClosedUnscaledTime = Time.unscaledTime;
+            CutsceneState.Exit(this);
             advance.Disable();
             box.RemoveFromClassList("open");
             box.schedule.Execute(() =>

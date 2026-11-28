@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
 
@@ -48,6 +49,7 @@ namespace ReefRescue.Creatures
 
         void Update()
         {
+            if (CutsceneState.IsActive) return;
             var dt = Time.deltaTime;
             if (dt <= 0f) return;
             InitState();
@@ -96,25 +98,21 @@ namespace ReefRescue.Creatures
             float patrolSpeed = 1.05f,
             float aggroSpeed = 1.7f)
         {
-            if (playerPos.HasValue)
+            if (retreating && playerPos.HasValue)
             {
                 var toPlayer = playerPos.Value - position;
                 var dist = toPlayer.magnitude;
                 if (dist <= aggroRadius && dist > 0.05f)
-                {
-                    var dir = toPlayer / dist;
-                    if (retreating)
-                        return (-dir * Mathf.Max(1.1f, aggroSpeed * 0.85f), false);
-                    return (dir * aggroSpeed, true);
-                }
+                    return (-(toPlayer / dist) * Mathf.Max(1.1f, patrolSpeed * 1.15f), false);
             }
 
-            // Smooth infinity-style patrol orbit around spawn home with gentle depth undulation
-            var orbitAngle = time * 0.48f + seed;
+            // Free non-aggro roaming across reef within patrolRadius so pufferfish can cross paths with players naturally
+            var orbitAngle = time * 0.42f + seed;
+            var driftAngle = time * 0.19f + seed * 1.7f;
             var orbitTarget = home + new Vector3(
-                Mathf.Cos(orbitAngle) * patrolRadius * 0.75f,
-                Mathf.Sin(time * 0.72f + seed) * 0.7f,
-                Mathf.Sin(orbitAngle * 0.7f + 0.6f) * patrolRadius * 0.75f);
+                (Mathf.Cos(orbitAngle) * 0.65f + Mathf.Sin(driftAngle) * 0.35f) * patrolRadius,
+                Mathf.Sin(time * 0.65f + seed) * 0.85f,
+                (Mathf.Sin(orbitAngle * 0.7f + 0.6f) * 0.65f + Mathf.Cos(driftAngle) * 0.35f) * patrolRadius);
 
             var toOrbit = orbitTarget - position;
             var desiredDir = toOrbit.sqrMagnitude > 0.1f ? toOrbit.normalized : (currentVelocity.sqrMagnitude > 0.01f ? currentVelocity.normalized : Vector3.forward);

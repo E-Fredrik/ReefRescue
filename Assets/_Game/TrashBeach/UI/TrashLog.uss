@@ -221,8 +221,8 @@
 
 .log-toast {
     position: absolute;
-    left: 32px;
-    bottom: 84px;
+    right: 36px;
+    bottom: 36px;
     width: 525px;
     padding: 22px 30px 22px 30px;
     border-radius: 12px;
@@ -231,7 +231,7 @@
     background-color: rgba(11, 60, 93, 0.94);
     overflow: hidden;
     opacity: 0;
-    translate: -120px 0;
+    translate: 120px 0;
     transition: opacity 0.25s ease-out, translate 0.45s ease-out-back;
 }
 

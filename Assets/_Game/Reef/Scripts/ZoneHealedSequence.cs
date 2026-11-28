@@ -51,6 +51,7 @@ namespace ReefRescue.Reef
 
         void OnDisable()
         {
+            CutsceneState.Exit(this);
             GameEvents.ZoneHealed -= OnZoneHealed;
             director.stopped -= OnFinished;
         }
@@ -59,6 +60,7 @@ namespace ReefRescue.Reef
         {
             if (healed != zone.Zone || played) return;
             played = true;
+            CutsceneState.Enter(this);
             if (swim) swim.SetLocked(this, true);
             director.Play();
         }
@@ -69,6 +71,7 @@ namespace ReefRescue.Reef
             healedLook = 1f;
             shaftBrightness = 1f;
             Apply();
+            CutsceneState.Exit(this);
             if (swim) swim.SetLocked(this, false);
             Finished?.Invoke();
         }

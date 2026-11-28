@@ -15,6 +15,7 @@ using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace ReefRescue.Editor
@@ -73,6 +74,7 @@ namespace ReefRescue.Editor
             FixZone1AndZone2Prefabs();
             BuildTurtleAndGhostNetPrefab();
             EnsureIvanAnimatorHasTangledState();
+            BuildStormDrainPipeBuried();
             BuildBeachAndPelangiPrefabs();
             BuildTouristPrefabs();
             BuildStoryOverlaysUiPrefab();
@@ -86,10 +88,13 @@ namespace ReefRescue.Editor
             {
                 BuildDockFoundationToSand();
                 BuildTerrainBridges();
+                ConfigureLifeguardTowerCrouchColliders();
                 PlaceBeachPropsTownsfolkAndTourists();
                 PlaceZone2Zone3AndStormDrain();
                 PopulateCreaturesAcrossAllZones();
                 PopulateAllFifteenTrashTypes();
+                RelocateDockAndDryTrashUnderwater();
+                GroundPlayerAndShoreSpawns();
                 WireFullStoryEndingAndSaveSystem(tuning);
 
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -134,7 +139,8 @@ namespace ReefRescue.Editor
                 AssetDatabase.CreateAsset(asset, StoryTuningPath);
                 AssetDatabase.SaveAssets();
             }
-            return asset;
+            AssetDatabase.ImportAsset(StoryTuningPath);
+            return AssetDatabase.LoadAssetAtPath<StoryTuning>(StoryTuningPath);
         }
 
         static void UpgradeShopDataAsset()
@@ -974,7 +980,11 @@ namespace ReefRescue.Editor
             foreach (var h in hits)
             {
                 var n = h.collider.name.ToLowerInvariant();
-                if (n.Contains("water") || n.Contains("boundary") || n.Contains("trash")) continue;
+                var rootName = h.collider.transform.root ? h.collider.transform.root.name.ToLowerInvariant() : n;
+                if (n.Contains("water") || n.Contains("boundary") || n.Contains("trash") ||
+                    rootName.Contains("dock") || rootName.Contains("shophut") || rootName.Contains("lifeguard") ||
+                    rootName.Contains("saris") || rootName.Contains("barge"))
+                    continue;
                 if (!found || h.point.y > bestY)
                 {
                     bestY = h.point.y;
@@ -982,6 +992,159 @@ namespace ReefRescue.Editor
                 }
             }
             return found ? bestY : fallbackY;
+        }
+
+        static GameObject FindSceneObjectIncludingInactive(string targetName)
+        {
+            foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (root.name == targetName) return root;
+                foreach (var tf in root.GetComponentsInChildren<Transform>(true))
+                    if (tf.name == targetName) return tf.gameObject;
+            }
+            return null;
+        }
+
+        static void BuildStormDrainPipeBuried()
+        {
+            const string drainPath = "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab";
+            var root = PrefabUtility.LoadPrefabContents(drainPath);
+            try
+            {
+                foreach (var oldName in new[] { "BuriedPipeSleeve", "ConcreteHeadwall", "PipeEmbankmentMound" })
+                {
+                    var old = root.transform.Find(oldName);
+                    if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+                }
+
+                var pipeMr = root.GetComponentInChildren<MeshRenderer>(true);
+                var pipeMat = pipeMr ? pipeMr.sharedMaterial : null;
+                var rockMat = AssetDatabase.LoadAssetAtPath<Material>(RockDropOffMatPath) ?? pipeMat;
+                var sandMat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath) ?? rockMat;
+
+                // Long buried rear pipe extension sloping down into the seabed floor
+                var sleeve = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                sleeve.name = "BuriedPipeSleeve";
+                sleeve.transform.SetParent(root.transform, false);
+                sleeve.transform.localPosition = new Vector3(0f, 0.36f, -3.6f);
+                sleeve.transform.localRotation = Quaternion.Euler(82f, 0f, 0f);
+                sleeve.transform.localScale = new Vector3(1.16f, 4.4f, 1.16f);
+                var sleeveMr = sleeve.GetComponent<MeshRenderer>();
+                if (sleeveMr && (pipeMat || rockMat)) sleeveMr.sharedMaterial = pipeMat ?? rockMat;
+
+                // Concrete outfall headwall collar anchoring the pipe mouth into the bank
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.name = "ConcreteHeadwall";
+                wall.transform.SetParent(root.transform, false);
+                wall.transform.localPosition = new Vector3(0f, 0.58f, -0.45f);
+                wall.transform.localScale = new Vector3(2.25f, 1.55f, 0.55f);
+                var wallMr = wall.GetComponent<MeshRenderer>();
+                if (wallMr && rockMat) wallMr.sharedMaterial = rockMat;
+
+                // Overlapping embankment boulders/sand mounds burying the rear of the pipe into the seabed
+                var moundRoot = new GameObject("PipeEmbankmentMound");
+                moundRoot.transform.SetParent(root.transform, false);
+                Vector3[] moundOffsets =
+                {
+                    new Vector3(0f, 0.35f, -2.1f),
+                    new Vector3(-1.15f, 0.12f, -2.5f),
+                    new Vector3(1.15f, 0.12f, -2.5f),
+                    new Vector3(0f, 0.05f, -4.4f),
+                    new Vector3(0f, -0.25f, -6.5f)
+                };
+                Vector3[] moundScales =
+                {
+                    new Vector3(3.1f, 2.2f, 2.6f),
+                    new Vector3(2.2f, 1.8f, 3.0f),
+                    new Vector3(2.2f, 1.8f, 3.0f),
+                    new Vector3(3.8f, 2.1f, 3.6f),
+                    new Vector3(4.5f, 1.9f, 3.8f)
+                };
+                for (var i = 0; i < moundOffsets.Length; i++)
+                {
+                    var blob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    blob.name = $"Embankment_{i:00}";
+                    blob.transform.SetParent(moundRoot.transform, false);
+                    blob.transform.localPosition = moundOffsets[i];
+                    blob.transform.localRotation = Quaternion.Euler(8f * i, 27f * i, 0f);
+                    blob.transform.localScale = moundScales[i];
+                    var bMr = blob.GetComponent<MeshRenderer>();
+                    if (bMr) bMr.sharedMaterial = i % 2 == 0 ? rockMat : sandMat;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, drainPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        static void ConfigureLifeguardTowerCrouchColliders()
+        {
+            var tower = FindSceneObjectIncludingInactive("LifeguardTower");
+            if (!tower) return;
+
+            var oldColRoot = tower.transform.Find("TowerColliders");
+            if (oldColRoot) UnityEngine.Object.DestroyImmediate(oldColRoot.gameObject);
+
+            foreach (var mc in tower.GetComponentsInChildren<MeshCollider>(true))
+                mc.enabled = false;
+
+            var mf = tower.GetComponentInChildren<MeshFilter>(true);
+            var meshBounds = mf && mf.sharedMesh
+                ? mf.sharedMesh.bounds
+                : new Bounds(new Vector3(1.66f, 3.14f, 0f), new Vector3(7.42f, 6.28f, 3.18f));
+            LifeguardChair.ResolveLayout(meshBounds, out var seatLocal, out _, out _, out var stairsSign);
+
+            var colRoot = new GameObject("TowerColliders");
+            colRoot.transform.SetParent(tower.transform, false);
+
+            var towerCenterX = -stairsSign * 0.2f;
+            var postHalfX = 1.35f;
+            var postHalfZ = 1.15f;
+
+            void AddBox(string boxName, Vector3 center, Vector3 size)
+            {
+                var go = new GameObject(boxName);
+                go.transform.SetParent(colRoot.transform, false);
+                go.transform.localPosition = center;
+                var bc = go.AddComponent<BoxCollider>();
+                bc.size = size;
+            }
+
+            // 4 corner posts leaving >2.2m wide x 1.38m tall clear crouch passageways underneath the lifeguard platform
+            AddBox("Post_FL", new Vector3(towerCenterX - postHalfX, 1.30f, postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
+            AddBox("Post_FR", new Vector3(towerCenterX + postHalfX, 1.30f, postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
+            AddBox("Post_BL", new Vector3(towerCenterX - postHalfX, 1.30f, -postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
+            AddBox("Post_BR", new Vector3(towerCenterX + postHalfX, 1.30f, -postHalfZ), new Vector3(0.34f, 2.60f, 0.34f));
+
+            // Under-deck block/platform skirt: standing (1.8m) hits at 1.38m, crouching (1.0m) slips right under
+            AddBox("UnderDeckBeam", new Vector3(towerCenterX, 1.98f, 0f), new Vector3(3.04f, 1.20f, 2.62f));
+            AddBox("PlatformDeck", new Vector3(towerCenterX, 2.54f, 0f), new Vector3(3.25f, 0.16f, 2.85f));
+            AddBox("ChairBase", new Vector3(seatLocal.x, 2.84f, seatLocal.z), new Vector3(0.95f, 0.56f, 0.95f));
+            EditorUtility.SetDirty(tower);
+        }
+
+        static void GroundPlayerAndShoreSpawns()
+        {
+            Physics.SyncTransforms();
+            var player = FindSceneObjectIncludingInactive("Player");
+            if (player)
+            {
+                var p = player.transform.position;
+                var gy = GroundYAt(p.x, p.z, 0.7f);
+                player.transform.position = new Vector3(p.x, gy + 0.02f, p.z);
+                EditorUtility.SetDirty(player);
+            }
+            var shore = FindSceneObjectIncludingInactive("RescueShore");
+            if (shore)
+            {
+                var s = shore.transform.position;
+                var gy = GroundYAt(s.x, s.z, 0.55f);
+                shore.transform.position = new Vector3(s.x, gy + 0.02f, s.z);
+                EditorUtility.SetDirty(shore);
+            }
         }
 
         static void PlaceBeachPropsTownsfolkAndTourists()
@@ -1094,7 +1257,7 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(go);
             }
 
-            ReplaceScenePrefab("P_StormDrain", "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab", new Vector3(-14f, -7.9f, 63f), 32f);
+            ReplaceScenePrefab("P_StormDrain", "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab", new Vector3(-18.5f, GroundYAt(-18.5f, 59f, -7.85f) - 0.12f, 59f), 58f);
             ReplaceScenePrefab("P_Zone2_Garden", Zone2GardenPath, new Vector3(0f, -6f, 90f));
             ReplaceScenePrefab("P_Zone2_Atmosphere", Zone2AtmoPath, new Vector3(0f, -6f, 90f));
             ReplaceScenePrefab("P_Zone3_DropOff", Zone3DropOffPath, new Vector3(0f, -14.5f, 178f));
@@ -1109,13 +1272,22 @@ namespace ReefRescue.Editor
             var cupPf = AssetDatabase.LoadAssetAtPath<GameObject>(CupStandPrefabPath);
             var binPf = AssetDatabase.LoadAssetAtPath<GameObject>(NetBinPrefabPath);
 
+            var drainGo = GameObject.Find("P_StormDrain");
             var propObjs = new List<GameObject>();
             if (trapPf)
             {
                 var trap = (GameObject)PrefabUtility.InstantiatePrefab(trapPf, pelangiGo.transform);
                 trap.name = "DrainTrashTrap";
-                trap.transform.position = new Vector3(-12.8f, -7.85f, 64.2f);
-                trap.transform.rotation = Quaternion.Euler(0f, 32f, 0f);
+                if (drainGo)
+                {
+                    trap.transform.position = drainGo.transform.position + drainGo.transform.rotation * new Vector3(0f, 0.25f, 1.25f);
+                    trap.transform.rotation = drainGo.transform.rotation;
+                }
+                else
+                {
+                    trap.transform.position = new Vector3(-17.4f, -7.75f, 59.7f);
+                    trap.transform.rotation = Quaternion.Euler(0f, 58f, 0f);
+                }
                 trap.SetActive(false);
                 propObjs.Add(trap);
             }
@@ -1249,7 +1421,7 @@ namespace ReefRescue.Editor
 
             void SpawnZoneTrash(string rootName, ZoneId zoneId, string[] shortNames, float zMin, float zMax, float xHalf, float fallbackY, int seed, bool startActive = true)
             {
-                var existing = GameObject.Find(rootName);
+                var existing = FindSceneObjectIncludingInactive(rootName);
                 if (existing) UnityEngine.Object.DestroyImmediate(existing);
                 var container = new GameObject(rootName);
                 container.SetActive(startActive);
@@ -1275,7 +1447,7 @@ namespace ReefRescue.Editor
             // Rain setback trash pouring from StormDrain (Zone 1 Lagoon, inactive until Chapter 2 Rain Night)
             string[] rainDrainItems = { "Cup", "Straw", "PlasticBag", "Wrapper", "PlasticBottle", "RustyPaintCan" };
             SpawnZoneTrash("DrainSetbackTrash", ZoneId.Lagoon, rainDrainItems, 58f, 69f, 7.5f, -7.85f, 2201, startActive: false);
-            var drainRoot = GameObject.Find("DrainSetbackTrash");
+            var drainRoot = FindSceneObjectIncludingInactive("DrainSetbackTrash");
             if (drainRoot)
             {
                 foreach (Transform c in drainRoot.transform)
@@ -1305,6 +1477,49 @@ namespace ReefRescue.Editor
             // Ending B decorative returning trash near StormDrain & Lagoon (inactive unless Ending B plays)
             string[] endingBTypes = { "Cup", "Straw", "PlasticBag", "Wrapper", "SodaCan", "PlasticBottle", "RustyPaintCan", "Cup" };
             SpawnZoneTrash("EndingB_DriftTrash", ZoneId.Lagoon, endingBTypes, 24f, 64f, 14f, -7.85f, 5511, startActive: false);
+        }
+
+        static void RelocateDockAndDryTrashUnderwater()
+        {
+            Physics.SyncTransforms();
+            var dock = FindSceneObjectIncludingInactive("P_Dock");
+            var hasDockBounds = false;
+            var dockBounds = new Bounds(new Vector3(12f, 1f, 10f), new Vector3(8f, 10f, 24f));
+            if (dock)
+            {
+                var rends = dock.GetComponentsInChildren<Renderer>(true);
+                if (rends.Length > 0)
+                {
+                    dockBounds = rends[0].bounds;
+                    for (var i = 1; i < rends.Length; i++) dockBounds.Encapsulate(rends[i].bounds);
+                    dockBounds.Expand(new Vector3(3.0f, 20f, 3.0f));
+                    hasDockBounds = true;
+                }
+            }
+
+            var rng = new System.Random(7703);
+            foreach (var item in UnityEngine.Object.FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
+            {
+                if (!item) continue;
+                var p = item.transform.position;
+                var insideDock = hasDockBounds && p.x >= dockBounds.min.x && p.x <= dockBounds.max.x && p.z >= dockBounds.min.z && p.z <= dockBounds.max.z;
+                if (!insideDock && p.y <= -0.35f) continue;
+
+                // Relocate any dock-overlapping or above-water trash onto the Lagoon seabed well away from the dock
+                float nx = 0f, nz = 32f, ny = -6.5f;
+                for (var attempt = 0; attempt < 20; attempt++)
+                {
+                    nx = attempt % 2 == 0
+                        ? Mathf.Lerp(-17f, 5f, (float)rng.NextDouble())
+                        : Mathf.Lerp(17.5f, 22.5f, (float)rng.NextDouble());
+                    nz = Mathf.Lerp(24f, 60f, (float)rng.NextDouble());
+                    ny = GroundYAt(nx, nz, -6.5f);
+                    var stillInDock = hasDockBounds && nx >= dockBounds.min.x && nx <= dockBounds.max.x && nz >= dockBounds.min.z && nz <= dockBounds.max.z;
+                    if (!stillInDock && ny <= -0.6f) break;
+                }
+                TrashNaturalPose.PlaceOnSurface(item.transform, new Vector3(nx, ny, nz), Vector3.up, rng.Next(), 0.015f);
+                EditorUtility.SetDirty(item.gameObject);
+            }
         }
 
         static void WireFullStoryEndingAndSaveSystem(StoryTuning tuning)
@@ -1449,7 +1664,7 @@ namespace ReefRescue.Editor
                 swim ? swim.GetComponent<DiverArms>() : null,
                 pelangiProps,
                 stormDrain,
-                GameObject.Find("EndingB_DriftTrash"),
+                FindSceneObjectIncludingInactive("EndingB_DriftTrash"),
                 badgeObj,
                 atmoList,
                 zoneList);
@@ -1493,7 +1708,7 @@ namespace ReefRescue.Editor
             soSm.FindProperty("gardenHealedSequence").objectReferenceValue = gardenZone ? gardenZone.GetComponentInChildren<ZoneHealedSequence>(true) : null;
             soSm.FindProperty("dropOffHealedSequence").objectReferenceValue = dropOffZone ? dropOffZone.GetComponentInChildren<ZoneHealedSequence>(true) : null;
             soSm.FindProperty("stormDrain").objectReferenceValue = stormDrain;
-            soSm.FindProperty("drainSetbackTrashRoot").objectReferenceValue = GameObject.Find("DrainSetbackTrash");
+            soSm.FindProperty("drainSetbackTrashRoot").objectReferenceValue = FindSceneObjectIncludingInactive("DrainSetbackTrash");
             soSm.FindProperty("trappedIvan").objectReferenceValue = trappedIvanComp;
             soSm.FindProperty("trappedTurtle").objectReferenceValue = trappedTurtle;
             soSm.FindProperty("pelangiProps").objectReferenceValue = pelangiProps;
@@ -1562,6 +1777,25 @@ namespace ReefRescue.Editor
                 soLg.FindProperty("shore").objectReferenceValue = rescueShore ? rescueShore.transform : null;
                 soLg.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(lifeguard);
+            }
+
+            // 9. Wire TutorialGuide chapter guidance references
+            var tutorial = UnityEngine.Object.FindAnyObjectByType<TutorialGuide>(FindObjectsInactive.Include);
+            if (tutorial)
+            {
+                var soTut = new SerializedObject(tutorial);
+                soTut.FindProperty("storyManager").objectReferenceValue = storyMgr;
+                soTut.FindProperty("lagoonZone").objectReferenceValue = lagoonZone;
+                soTut.FindProperty("gardenZone").objectReferenceValue = gardenZone;
+                soTut.FindProperty("dropOffZone").objectReferenceValue = dropOffZone;
+                soTut.FindProperty("collector").objectReferenceValue = collector;
+                soTut.FindProperty("diverTools").objectReferenceValue = swim ? swim.GetComponent<DiverTools>() : null;
+                soTut.FindProperty("trappedIvan").objectReferenceValue = trappedIvanComp;
+                soTut.FindProperty("trappedTurtle").objectReferenceValue = trappedTurtle;
+                soTut.FindProperty("stormDrainTarget").objectReferenceValue = stormDrain ? stormDrain.transform : null;
+                soTut.FindProperty("pakHadiTarget").objectReferenceValue = pakHadi ? pakHadi.transform : null;
+                soTut.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(tutorial);
             }
 
             EditorUtility.SetDirty(storyGo);

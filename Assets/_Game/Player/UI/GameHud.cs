@@ -1,5 +1,6 @@
 using ReefRescue.Core;
 using ReefRescue.Creatures;
+using ReefRescue.Reef;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -34,6 +35,14 @@ namespace ReefRescue.Player
         VisualElement tutorialCard;
         VisualElement ivanAir;
         VisualElement ivanAirFill;
+        VisualElement objectiveChecklist;
+        VisualElement checklistTrashRow;
+        VisualElement checklistCoralRow;
+        Label checklistZone;
+        Label checklistTrashBox;
+        Label checklistTrashText;
+        Label checklistCoralBox;
+        Label checklistCoralText;
         Label oxygenValue;
         Label healthValue;
         Label staminaValue;
@@ -69,6 +78,19 @@ namespace ReefRescue.Player
         Label chapterEyebrow;
         Label chapterTitle;
         IVisualElementScheduledItem chapterHide;
+        ZoneHealth lagoonZone;
+        ZoneHealth gardenZone;
+        ZoneHealth dropOffZone;
+        float checklistTimer;
+
+        public static string FormatChecklistText(string label, int current, int total, out bool complete)
+        {
+            var safeTotal = Mathf.Max(1, total);
+            var clamped = Mathf.Clamp(current, 0, safeTotal);
+            complete = clamped >= safeTotal;
+            var text = $"{label} ({clamped}/{safeTotal})";
+            return complete ? $"<s>{text}</s>" : text;
+        }
 
         void OnEnable()
         {
@@ -91,6 +113,16 @@ namespace ReefRescue.Player
             tutorialCard = root.Q("tutorial-card");
             ivanAir = root.Q("ivan-air");
             ivanAirFill = root.Q("ivan-air-fill");
+            objectiveChecklist = root.Q("objective-checklist");
+            checklistTrashRow = root.Q("checklist-trash-row");
+            checklistCoralRow = root.Q("checklist-coral-row");
+            checklistZone = root.Q<Label>("checklist-zone");
+            checklistTrashBox = root.Q<Label>("checklist-trash-box");
+            checklistTrashText = root.Q<Label>("checklist-trash-text");
+            checklistCoralBox = root.Q<Label>("checklist-coral-box");
+            checklistCoralText = root.Q<Label>("checklist-coral-text");
+            if (checklistTrashText != null) checklistTrashText.enableRichText = true;
+            if (checklistCoralText != null) checklistCoralText.enableRichText = true;
             oxygenValue = root.Q<Label>("oxygen-value");
             healthValue = root.Q<Label>("health-value");
             staminaValue = root.Q<Label>("stamina-value");
@@ -255,6 +287,72 @@ namespace ReefRescue.Player
             money.text = MoneyText(Mathf.RoundToInt(countedMoney));
             countedRating = CountTowards(countedRating, targetRating, Time.unscaledDeltaTime, countUpSeconds);
             ratingValue.text = RatingText(Mathf.RoundToInt(countedRating));
+
+            checklistTimer -= Time.unscaledDeltaTime;
+            if (checklistTimer <= 0f)
+            {
+                checklistTimer = 0.25f;
+                RefreshObjectiveChecklist();
+            }
+        }
+
+        void RefreshObjectiveChecklist()
+        {
+            if (objectiveChecklist == null) return;
+            if (!lagoonZone && !gardenZone && !dropOffZone)
+            {
+                foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+                {
+                    if (zh.Zone == ZoneId.Lagoon) lagoonZone = zh;
+                    else if (zh.Zone == ZoneId.CoralGarden) gardenZone = zh;
+                    else if (zh.Zone == ZoneId.DropOff) dropOffZone = zh;
+                }
+            }
+
+            var activeZone = PickChecklistZone();
+            if (!activeZone || activeZone.Value >= 0.999f)
+            {
+                objectiveChecklist.AddToClassList("hidden");
+                return;
+            }
+
+            objectiveChecklist.RemoveFromClassList("hidden");
+            if (checklistZone != null)
+            {
+                checklistZone.text = activeZone.Zone switch
+                {
+                    ZoneId.Lagoon => "ZONE 1 · LAGOON",
+                    ZoneId.CoralGarden => "ZONE 2 · CORAL GARDEN",
+                    _ => "ZONE 3 · DEEP DROP-OFF"
+                };
+            }
+
+            if (checklistTrashText != null && checklistTrashBox != null && checklistTrashRow != null)
+            {
+                var txt = FormatChecklistText("Collect trash", activeZone.TrashCollectedCount, activeZone.TrashRequiredToHeal, out var trashDone);
+                checklistTrashText.text = txt;
+                checklistTrashBox.text = trashDone ? "✓" : "☐";
+                checklistTrashRow.EnableInClassList("done", trashDone);
+            }
+
+            if (checklistCoralText != null && checklistCoralBox != null && checklistCoralRow != null)
+            {
+                var txt = FormatChecklistText("Plant coral", activeZone.PlantedCount, activeZone.TotalPlantSpots, out var coralDone);
+                checklistCoralText.text = txt;
+                checklistCoralBox.text = coralDone ? "✓" : "☐";
+                checklistCoralRow.EnableInClassList("done", coralDone);
+            }
+        }
+
+        ZoneHealth PickChecklistZone()
+        {
+            var pz = swim ? swim.transform.position.z : 0f;
+            if (pz >= 192f && dropOffZone && dropOffZone.Value < 0.999f) return dropOffZone;
+            if (pz > 108f && pz < 192f && gardenZone && gardenZone.Value < 0.999f) return gardenZone;
+            if (lagoonZone && lagoonZone.Value < 0.999f) return lagoonZone;
+            if (gardenZone && gardenZone.Value < 0.999f) return gardenZone;
+            if (dropOffZone && dropOffZone.Value < 0.999f) return dropOffZone;
+            return null;
         }
 
         void ShowMoney(int amount)

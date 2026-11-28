@@ -1,3 +1,4 @@
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.Creatures
@@ -45,6 +46,7 @@ namespace ReefRescue.Creatures
 
         void Update()
         {
+            if (CutsceneState.IsActive) return;
             Step(Time.deltaTime);
         }
 

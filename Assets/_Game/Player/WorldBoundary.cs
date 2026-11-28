@@ -13,8 +13,12 @@ namespace ReefRescue.Player
         CharacterController body;
         SwimController swim;
         bool warningActive;
+        bool lastInWater;
 
         public Bounds PlayableBounds => new Bounds(boundsCenter, boundsSize);
+
+        public static string BoundaryPrompt(bool inWater) =>
+            inWater ? "Strong ocean currents ahead — stay inside the buoys" : "The ocean needs you, please head back";
 
         void Awake()
         {
@@ -30,10 +34,12 @@ namespace ReefRescue.Player
             if (push.sqrMagnitude > 0.0001f)
             {
                 body.Move(push * (pushStrength * Time.deltaTime));
-                if (!warningActive)
+                var inWater = (swim && (swim.IsSwimming || swim.IsUnderwater)) || transform.position.z > 2.5f;
+                if (!warningActive || inWater != lastInWater)
                 {
                     warningActive = true;
-                    GameEvents.RaisePromptChanged("Strong ocean currents ahead — stay inside the buoys");
+                    lastInWater = inWater;
+                    GameEvents.RaisePromptChanged(BoundaryPrompt(inWater));
                 }
             }
             else if (warningActive)

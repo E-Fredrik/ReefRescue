@@ -77,6 +77,7 @@ namespace ReefRescue.Reef
         public IEnumerator PlayFlyoverRoutine(bool fixedSource)
         {
             IsPlaying = true;
+            CutsceneState.Enter(this);
             ApplyEndingWorldState(fixedSource);
 
             if (swim) swim.SetLocked(this, true);
@@ -133,8 +134,11 @@ namespace ReefRescue.Reef
             if (awardBadgeObject) awardBadgeObject.SetActive(false);
             if (flyoverCamera) flyoverCamera.enabled = false;
             if (diverArms) diverArms.gameObject.SetActive(true);
+            CutsceneState.Exit(this);
             if (swim) swim.SetLocked(this, false);
         }
+
+        void OnDisable() => CutsceneState.Exit(this);
 
         void Update()
         {

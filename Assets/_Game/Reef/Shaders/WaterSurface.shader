@@ -172,17 +172,16 @@ Shader "Reef Rescue/Water Surface"
                 // Above-water appearance: depth-tinted turquoise water, Fresnel reflections, sun sparkle & shoreline whitewash
                 float glance = pow(1.0 - facing, 3.0);
                 float offshore = saturate((posWS.z + 1.0) / 30.0);
-                half3 waterBase = lerp(_ShallowColor.rgb, _DeepColor.rgb, offshore * 0.75);
+                float sandY = ApproxShoreHeight(posWS.z, posWS.x);
+                float waterDepth = posWS.y - sandY;
+                float depthOpacity = smoothstep(0.05, 1.35, waterDepth);
+                half3 waterBase = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(offshore * 0.85 + depthOpacity * 0.25));
                 half3 aboveRgb = lerp(waterBase, _LightColor.rgb, saturate(glance * 0.58 + underwaterCaustics * 0.14));
 
                 Light mainLight = GetMainLight();
                 float3 halfVec = normalize(mainLight.direction + view);
                 float spec = pow(saturate(dot(normal, halfVec)), 96.0);
                 aboveRgb += mainLight.color * spec * 0.55;
-
-                // Shoreline wave wash & whitewash foam
-                float sandY = ApproxShoreHeight(posWS.z, posWS.x);
-                float waterDepth = posWS.y - sandY;
 
                 // Smooth shore alpha cutout where wave recedes off dry sand
                 float shoreMask = smoothstep(-0.04, 0.16, waterDepth);
@@ -202,7 +201,7 @@ Shader "Reef Rescue/Water Surface"
 
                 float totalFoam = saturate(swashFoam * 1.15 + crestFoam * 0.85);
                 aboveRgb = lerp(aboveRgb, _FoamColor.rgb, totalFoam * 0.92);
-                half aboveAlpha = lerp(0.58, 0.94, saturate(glance + offshore * 0.28)) * shoreMask;
+                half aboveAlpha = lerp(0.72, 0.99, saturate(depthOpacity * 0.78 + glance * 0.55 + offshore * 0.35)) * shoreMask;
                 aboveAlpha = saturate(aboveAlpha + totalFoam * 0.45 * shoreMask);
 
                 // Underwater view (looking UP from beneath): Snell's Window + shimmering sun sky + organic waves

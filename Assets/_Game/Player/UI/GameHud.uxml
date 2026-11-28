@@ -38,8 +38,18 @@
             <ui:VisualElement name="objective" class="panel hud-card objective" picking-mode="Ignore">
                 <rr:HudIcon shape="Flag" class="hud-icon objective-icon" />
                 <ui:VisualElement class="objective-body" picking-mode="Ignore">
-                    <ui:Label text="Objective" class="objective-label" picking-mode="Ignore" />
                     <ui:Label name="objective-text" class="display objective-text" picking-mode="Ignore" />
+                    <ui:VisualElement name="objective-checklist" class="objective-checklist hidden" picking-mode="Ignore">
+                        <ui:Label name="checklist-zone" text="" class="checklist-zone" picking-mode="Ignore" />
+                        <ui:VisualElement name="checklist-trash-row" class="checklist-row" picking-mode="Ignore">
+                            <ui:Label name="checklist-trash-box" text="☐" class="display checklist-box" picking-mode="Ignore" />
+                            <ui:Label name="checklist-trash-text" text="" class="checklist-text" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="checklist-coral-row" class="checklist-row" picking-mode="Ignore">
+                            <ui:Label name="checklist-coral-box" text="☐" class="display checklist-box" picking-mode="Ignore" />
+                            <ui:Label name="checklist-coral-text" text="" class="checklist-text" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="tutorial-card" class="panel hud-card tutorial-card hidden" picking-mode="Ignore">
