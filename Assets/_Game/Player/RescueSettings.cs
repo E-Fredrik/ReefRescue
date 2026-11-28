@@ -15,11 +15,13 @@ namespace ReefRescue.Player
         public DialogueLine[] firstRescueLines;
         public DialogueLine[] oxygenLines;
         public DialogueLine[] healthLines;
+        public DialogueLine[] climaxLines;
 
         public int FeeFor(BlackoutCause cause) => cause == BlackoutCause.Health ? healthFee : oxygenFee;
 
-        public IReadOnlyList<DialogueLine> LinesFor(BlackoutCause cause, bool firstRescue)
+        public IReadOnlyList<DialogueLine> LinesFor(BlackoutCause cause, bool firstRescue, bool mentorTrapped = false)
         {
+            if (mentorTrapped && climaxLines != null && climaxLines.Length > 0) return climaxLines;
             if (firstRescue && firstRescueLines != null && firstRescueLines.Length > 0) return firstRescueLines;
             return cause == BlackoutCause.Health ? healthLines : oxygenLines;
         }

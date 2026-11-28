@@ -5,7 +5,7 @@
         <ui:VisualElement name="rescue-card" class="panel rescue-card hidden" picking-mode="Ignore">
             <ui:VisualElement class="rescue-head" picking-mode="Ignore">
                 <rr:HudIcon shape="Heart" class="hud-icon health-icon rescue-heart" />
-                <ui:Label text="Back on shore" class="display rescue-title" picking-mode="Ignore" />
+                <ui:Label name="rescue-title" text="Back on shore" class="display rescue-title" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement class="rescue-row" picking-mode="Ignore">
                 <ui:VisualElement class="coin rescue-coin" picking-mode="Ignore" />

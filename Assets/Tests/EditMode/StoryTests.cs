@@ -2,7 +2,9 @@ using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Creatures;
 using ReefRescue.Reef;
+using ReefRescue.Player;
 using ReefRescue.Story;
+using ReefRescue.TrashBeach;
 using UnityEngine;
 
 namespace ReefRescue.Tests
@@ -235,8 +237,10 @@ namespace ReefRescue.Tests
                 var slot = GameSaveSystem.CreateSlot("Tutorial", dir);
                 slot.tutorialStageName = TutorialStage.Sprint.ToString();
                 slot.tutorialStep = (int)TutorialStage.Sprint;
+                slot.pendingStoryTransition = (int)StoryStep.MorningCard;
                 GameSaveSystem.Save(slot, dir);
                 var loaded = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.AreEqual((int)StoryStep.MorningCard, loaded.pendingStoryTransition);
                 Assert.AreEqual(TutorialStage.Sprint, TutorialGuide.StageFromSave(loaded.tutorialStageName, loaded.tutorialStep, loaded.tutorialDone));
 
                 loaded.tutorialDone = true;
@@ -263,25 +267,20 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void StoryCutsceneCameraBuildsOpeningAndZone2TourShots()
+        public void ShippedTuningHoldsTheOpeningTourAndZone2PreviewShots()
         {
-            var opening = StoryCutsceneCamera.BuildOpeningTourShots();
-            Assert.IsNotNull(opening);
-            Assert.AreEqual(4, opening.Length);
-            for (var i = 0; i < opening.Length; i++)
+            var tuning = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryTuning>("Assets/_Game/Story/Data/SO_StoryTuning.asset");
+            Assert.GreaterOrEqual(tuning.OpeningTourShots.Length, 4);
+            Assert.GreaterOrEqual(tuning.Zone2PreviewShots.Length, 2);
+            foreach (var shot in tuning.OpeningTourShots)
             {
-                Assert.Greater(opening[i].duration, 0f);
-                Assert.IsFalse(string.IsNullOrWhiteSpace(opening[i].caption));
+                Assert.Greater(shot.duration, 0f);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(shot.caption));
             }
-
-            var zone2 = StoryCutsceneCamera.BuildZone2PreviewShots();
-            Assert.IsNotNull(zone2);
-            Assert.AreEqual(2, zone2.Length);
-            for (var i = 0; i < zone2.Length; i++)
-            {
-                Assert.Greater(zone2[i].duration, 0f);
-                Assert.IsFalse(string.IsNullOrWhiteSpace(zone2[i].caption));
-            }
+            var lagoonShots = 0;
+            foreach (var shot in tuning.OpeningTourShots)
+                if (shot.endPos.y < 0f && shot.endLook.z > 0f && shot.endLook.z < 108f) lagoonShots++;
+            Assert.GreaterOrEqual(lagoonShots, 1, "The opening tour dives into the dirty lagoon");
         }
 
         [Test]
@@ -339,6 +338,260 @@ namespace ReefRescue.Tests
             for (var i = 0; i < 5; i++) meter.RemoveTrash();
             Assert.IsTrue(meter.IsHealed);
             Assert.AreEqual(1f, meter.Value, 0.001f);
+        }
+
+        static readonly System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        sealed class StoryRig : System.IDisposable
+        {
+            public readonly GameObject Root = new GameObject("StoryRig");
+            public readonly GameObject PlayerGo = new GameObject("Player", typeof(CharacterController), typeof(SwimController));
+            public readonly GameObject DrainTrash = new GameObject("DrainSetbackTrash");
+            public readonly StoryTuning Tuning = ScriptableObject.CreateInstance<StoryTuning>();
+            public readonly StoryScript Script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            public readonly StoryManager Story;
+            public readonly SwimController Swim;
+            public readonly System.Collections.Generic.List<StoryStep> Steps = new System.Collections.Generic.List<StoryStep>();
+
+            public StoryRig()
+            {
+                Swim = PlayerGo.GetComponent<SwimController>();
+                Story = Root.AddComponent<StoryManager>();
+                var so = new UnityEditor.SerializedObject(Story);
+                so.FindProperty("tuning").objectReferenceValue = Tuning;
+                so.FindProperty("script").objectReferenceValue = Script;
+                so.FindProperty("swim").objectReferenceValue = Swim;
+                so.FindProperty("drainSetbackTrashRoot").objectReferenceValue = DrainTrash;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                DrainTrash.SetActive(false);
+                Story.StepStarted += Steps.Add;
+                Story.RestoreStoryState((int)StoryChapter.Chapter1_FirstDive, false, false, false, 0);
+            }
+
+            public System.Collections.IEnumerator Routine(string name) =>
+                (System.Collections.IEnumerator)typeof(StoryManager).GetMethod(name, Private).Invoke(Story, null);
+
+            public void Dispose()
+            {
+                Object.DestroyImmediate(Root);
+                Object.DestroyImmediate(PlayerGo);
+                Object.DestroyImmediate(DrainTrash);
+                Object.DestroyImmediate(Tuning);
+            }
+        }
+
+        static int Pump(System.Collections.IEnumerator routine, int stopAtTick = int.MaxValue, System.Action onTick = null)
+        {
+            var stack = new System.Collections.Generic.Stack<System.Collections.IEnumerator>();
+            stack.Push(routine);
+            var ticks = 0;
+            while (stack.Count > 0 && ticks < stopAtTick)
+            {
+                var top = stack.Peek();
+                if (!top.MoveNext())
+                {
+                    stack.Pop();
+                    continue;
+                }
+                if (top.Current is System.Collections.IEnumerator nested)
+                {
+                    stack.Push(nested);
+                    continue;
+                }
+                ticks++;
+                onTick?.Invoke();
+                Assert.Less(ticks, 10000, "Story routine never finished");
+            }
+            return ticks;
+        }
+
+        [Test]
+        public void RainNightHealsThenTalksThenRainsThenPreviewsThenHandsControlBack()
+        {
+            using (var rig = new StoryRig())
+            {
+                Pump(rig.Routine("RainNightRoutine"), onTick: () =>
+                {
+                    Assert.IsTrue(rig.Swim.IsLocked);
+                    Assert.IsTrue(CutsceneState.IsActive);
+                    Assert.IsTrue(rig.Story.IsSequenceRunning);
+                });
+                CollectionAssert.AreEqual(new[]
+                {
+                    StoryStep.HealAnimation, StoryStep.HealedRadioLines, StoryStep.RainCard,
+                    StoryStep.MorningCard, StoryStep.Chapter2Lines, StoryStep.Zone2Preview
+                }, rig.Steps);
+                Assert.IsFalse(rig.Swim.IsLocked);
+                Assert.IsFalse(CutsceneState.IsActive);
+                Assert.IsFalse(rig.Story.IsSequenceRunning);
+                Assert.AreEqual(StoryChapter.Chapter2_WhereItComesFrom, rig.Story.CurrentChapter);
+                Assert.IsTrue(rig.Story.RainNightDone);
+                Assert.IsTrue(rig.DrainTrash.activeSelf);
+            }
+        }
+
+        [Test]
+        public void SavingWhileTheRainNightPlaysNeverRecordsTheRainAsDone()
+        {
+            using (var rig = new StoryRig())
+            {
+                Pump(rig.Routine("RainNightRoutine"), stopAtTick: 1);
+                Assert.AreEqual(StoryStep.RainCard, rig.Story.CurrentStep);
+                Assert.IsFalse(rig.Story.RainNightDone);
+                Assert.AreEqual(StoryChapter.Chapter1_FirstDive, rig.Story.CurrentChapter);
+                Assert.IsFalse(GameSessionController.CanAutosave(true, "slot", CutsceneState.IsActive, rig.Story.IsSequenceRunning));
+            }
+        }
+
+        [Test]
+        public void QuittingBeforeTheStormLeavesChapterOneReadyToReplay()
+        {
+            using (var rig = new StoryRig())
+            {
+                Pump(rig.Routine("RainNightRoutine"), stopAtTick: 1);
+                rig.Story.AbortActiveSequencesForMenu();
+                Assert.AreEqual(StoryChapter.Chapter1_FirstDive, rig.Story.CurrentChapter);
+                Assert.IsFalse(rig.Story.RainNightDone);
+                Assert.IsFalse(rig.DrainTrash.activeSelf);
+                Assert.IsFalse(rig.Swim.IsLocked);
+                Assert.IsFalse(CutsceneState.IsActive);
+                Assert.IsFalse(rig.Story.IsSequenceRunning);
+                Assert.IsTrue(GameSessionController.CanAutosave(true, "slot", CutsceneState.IsActive, rig.Story.IsSequenceRunning));
+            }
+        }
+
+        [Test]
+        public void QuittingAfterTheStormKeepsTheWholeSetback()
+        {
+            using (var rig = new StoryRig())
+            {
+                Pump(rig.Routine("RainNightRoutine"), stopAtTick: 2);
+                Assert.AreEqual(StoryStep.MorningCard, rig.Story.CurrentStep);
+                Assert.AreEqual(StoryStep.MorningCard, rig.Story.PendingTransition);
+                rig.Story.AbortActiveSequencesForMenu();
+                Assert.AreEqual(StoryChapter.Chapter2_WhereItComesFrom, rig.Story.CurrentChapter);
+                Assert.IsTrue(rig.Story.RainNightDone);
+                Assert.IsTrue(rig.DrainTrash.activeSelf);
+                Assert.IsFalse(rig.Swim.IsLocked);
+                Assert.IsFalse(CutsceneState.IsActive);
+            }
+        }
+
+        [Test]
+        public void SavedMorningResumesChapterTwoWithoutRepeatingTheRain()
+        {
+            using (var rig = new StoryRig())
+            {
+                rig.Story.RestoreStoryState((int)StoryChapter.Chapter2_WhereItComesFrom, true, false, false, 0,
+                    pendingTransition: StoryStep.MorningCard);
+
+                Pump(rig.Routine("RainNightRoutine"));
+
+                CollectionAssert.AreEqual(new[] { StoryStep.MorningCard, StoryStep.Chapter2Lines, StoryStep.Zone2Preview }, rig.Steps);
+                Assert.AreEqual(StoryStep.None, rig.Story.PendingTransition);
+                Assert.AreEqual(StoryChapter.Chapter2_WhereItComesFrom, rig.Story.CurrentChapter);
+            }
+        }
+
+        [Test]
+        public void EverySequenceLocksThePlayerWithItsOwnKey()
+        {
+            using (var rig = new StoryRig())
+            {
+                var ending = new object();
+                rig.Swim.SetLocked(ending, true);
+                Pump(rig.Routine("RainNightRoutine"));
+                Assert.IsTrue(rig.Swim.IsLocked, "A story sequence must not release a lock it does not own");
+                rig.Swim.SetLocked(ending, false);
+                Assert.IsFalse(rig.Swim.IsLocked);
+            }
+        }
+
+        [Test]
+        public void ChaptersNeverGoBackwards()
+        {
+            foreach (StoryChapter current in System.Enum.GetValues(typeof(StoryChapter)))
+                for (var mask = 0; mask < 16; mask++)
+                    Assert.GreaterOrEqual(StoryManager.EvaluateNextChapter(current, (mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0), current);
+
+            Assert.AreEqual(StoryChapter.Prologue, StoryManager.EvaluateNextChapter(StoryChapter.Prologue, true, true, true, true));
+            Assert.AreEqual(StoryChapter.Chapter1_FirstDive, StoryManager.EvaluateNextChapter(StoryChapter.Chapter1_FirstDive, false, true, false, false),
+                "Healing the Coral Garden first waits for the rain night");
+            Assert.AreEqual(StoryChapter.Chapter3_TheGhostNet, StoryManager.EvaluateNextChapter(StoryChapter.Chapter2_WhereItComesFrom, false, true, false, false));
+            Assert.AreEqual(StoryChapter.Chapter3_TheGhostNet, StoryManager.EvaluateNextChapter(StoryChapter.Chapter3_TheGhostNet, true, true, true, false),
+                "The meeting waits until Ivan is free");
+            Assert.AreEqual(StoryChapter.TownMeetingReady, StoryManager.EvaluateNextChapter(StoryChapter.Chapter3_TheGhostNet, true, true, true, true));
+            Assert.AreEqual(StoryChapter.Chapter2_WhereItComesFrom, StoryManager.RestoredChapter(1, true));
+            Assert.AreEqual(StoryChapter.Chapter3_TheGhostNet, StoryManager.RestoredChapter(3, false));
+
+            using (var rig = new StoryRig())
+            {
+                rig.Story.RestoreStoryState((int)StoryChapter.Chapter3_TheGhostNet, false, false, false, 0);
+                var restarted = 0;
+                GameEvents.ChapterStarted += _ => restarted++;
+                typeof(StoryManager).GetMethod("ApplyRainNightOutcome", Private).Invoke(rig.Story, null);
+                Assert.AreEqual(StoryChapter.Chapter3_TheGhostNet, rig.Story.CurrentChapter);
+                Assert.AreEqual(0, restarted, "A late rain night never replays chapter 2");
+            }
+        }
+
+        [Test]
+        public void TownsfolkWarmUpWithTheBeachRatingInEveryChapter()
+        {
+            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            string Say(string who, StoryChapter chapter, float rating, int ending = 0, bool turtle = false) =>
+                TownsfolkLine.Pick(script.TownsfolkLines, who, chapter, rating, ending, turtle);
+
+            foreach (var chapter in new[] { StoryChapter.Chapter1_FirstDive, StoryChapter.Chapter2_WhereItComesFrom, StoryChapter.Chapter3_TheGhostNet })
+            {
+                var sari = new System.Collections.Generic.HashSet<string> { Say("Bu Sari", chapter, 10f), Say("Bu Sari", chapter, 40f), Say("Bu Sari", chapter, 80f) };
+                Assert.AreEqual(3, sari.Count, chapter.ToString());
+                var hadi = new System.Collections.Generic.HashSet<string> { Say("Pak Hadi", chapter, 10f), Say("Pak Hadi", chapter, 40f), Say("Pak Hadi", chapter, 80f) };
+                Assert.AreEqual(3, hadi.Count, chapter.ToString());
+                Assert.AreNotEqual(Say("Pak Darto", chapter, 10f), Say("Pak Darto", chapter, 80f), chapter.ToString());
+            }
+            Assert.AreNotEqual(Say("Bu Sari", StoryChapter.Chapter1_FirstDive, 10f), Say("Bu Sari", StoryChapter.Chapter2_WhereItComesFrom, 10f));
+            StringAssert.Contains("42/100", Say("Pak Hadi", StoryChapter.Chapter1_FirstDive, 42f));
+            StringAssert.Contains("71/100", Say("Ivan", StoryChapter.Chapter1_FirstDive, 71f));
+            Assert.AreNotEqual(Say("Pak Darto", StoryChapter.Chapter2_WhereItComesFrom, 10f), Say("Pak Darto", StoryChapter.Chapter2_WhereItComesFrom, 10f, turtle: true));
+            Assert.AreNotEqual(Say("Bu Sari", StoryChapter.EndingComplete, 90f, 1), Say("Bu Sari", StoryChapter.EndingComplete, 90f, 2));
+            Assert.IsNull(Say("Nobody", StoryChapter.Chapter1_FirstDive, 50f));
+        }
+
+        [Test]
+        public void TheTownMeetingShowsOneEvidenceLinePerSourceFound()
+        {
+            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            var found = script.EvidenceLines(new[] { TrashSource.StormDrain, TrashSource.SarisShack, TrashSource.FishingBoats }, true);
+            Assert.AreEqual(4, found.Count);
+            StringAssert.Contains("Sari's Shack", found[0].text);
+            StringAssert.Contains("storm drain", found[1].text);
+            StringAssert.Contains("nets", found[2].text);
+            StringAssert.Contains("turtle", found[3].text);
+            var none = script.EvidenceLines(new TrashSource[0], false);
+            Assert.AreEqual(1, none.Count);
+            StringAssert.Contains("empty", none[0].text);
+        }
+
+        [TestCase(0, 150)]
+        [TestCase(200, 150)]
+        [TestCase(1000, 600)]
+        public void ThePelangiPlanCostsMostOfYourSavings(int balance, int expected) =>
+            Assert.AreEqual(expected, StoryTuning.PlanCost(150, 0.6f, balance));
+
+        [Test]
+        public void ChapterTwoStoryLinesAreNarratedByTheRightPeople()
+        {
+            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            foreach (var line in script.SariChapter2Lines) Assert.AreEqual("Bu Sari", line.speaker);
+            foreach (var line in script.DartoChapter2Lines) Assert.AreEqual("Pak Darto", line.speaker);
+            foreach (var line in script.Chapter3RadioLines) StringAssert.Contains("Radio", line.speaker);
+            Assert.IsTrue(System.Array.Exists(script.Chapter2IvanLines, line => line.text.Contains("{rating}")));
+            Assert.IsTrue(System.Array.Exists(script.Chapter3RadioLines, line => line.text.Contains("{rating}")));
+            var chapterOne = UnityEditor.AssetDatabase.LoadAssetAtPath<ChapterOneScript>("Assets/_Game/Story/Data/SO_ChapterOne.asset");
+            foreach (var line in chapterOne.Beat(ChapterOneStep.LagoonHealed).lines) StringAssert.Contains("Radio", line.speaker);
+            foreach (var line in chapterOne.Beat(ChapterOneStep.Prologue).lines)
+                if (line.speaker == "Pelangi Bay") Assert.IsNull(line.portrait, "The narrator never wears Ivan's face");
         }
     }
 }

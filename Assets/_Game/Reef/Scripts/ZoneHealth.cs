@@ -72,9 +72,17 @@ namespace ReefRescue.Reef
         {
             var before = Value;
             meter.Add(amount);
-            if (amount < 0f && settings != null)
-                trashRemovedCount = Mathf.Max(0, TrashRequiredToHeal - Mathf.CeilToInt(Mathf.Max(0f, 1f - Value) / Mathf.Max(0.001f, settings.TrashGain)));
+            SyncTrashCountToValue();
             Announce(before);
+        }
+
+        void SyncTrashCountToValue()
+        {
+            if (settings == null) return;
+            var plantHealth = PlantedCount * settings.PlantGain;
+            trashRemovedCount = Mathf.Clamp(
+                Mathf.RoundToInt(Mathf.Max(0f, Value - plantHealth) / Mathf.Max(0.001f, settings.TrashGain)),
+                0, TrashRequiredToHeal);
         }
 
         public void Plant(PlantingSpot spot)
@@ -102,13 +110,7 @@ namespace ReefRescue.Reef
             }
             if (!Mathf.Approximately(targetHealth, Value))
                 meter.Add(targetHealth - Value);
-            if (settings != null)
-            {
-                var plantHealth = PlantedCount * settings.PlantGain;
-                trashRemovedCount = Mathf.Clamp(
-                    Mathf.RoundToInt(Mathf.Max(0f, Value - plantHealth) / Mathf.Max(0.001f, settings.TrashGain)),
-                    0, TrashRequiredToHeal);
-            }
+            SyncTrashCountToValue();
             healedOnce = wasHealedOnce || Value >= 0.999f;
             ShowOnCorals();
             GameEvents.RaiseZoneHealthChanged(zone, Value);

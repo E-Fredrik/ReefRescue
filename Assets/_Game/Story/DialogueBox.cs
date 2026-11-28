@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
+using ReefRescue.Townsfolk;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -34,6 +35,7 @@ namespace ReefRescue.Story
         DialogueTyper typer;
         IReadOnlyList<DialogueLine> lines;
         Action finished;
+        Action<DialogueLine> lineShown;
         int index;
         int openedFrame = -10;
 
@@ -78,16 +80,16 @@ namespace ReefRescue.Story
             LastClosedUnscaledTime = Time.unscaledTime;
         }
 
-        public IEnumerator PlayRoutine(IReadOnlyList<DialogueLine> dialogue)
+        public IEnumerator PlayRoutine(IReadOnlyList<DialogueLine> dialogue, Action<DialogueLine> onLineShown = null)
         {
             while (IsOpen) yield return null;
             if (dialogue == null || dialogue.Count == 0) yield break;
             var done = false;
-            Play(dialogue, () => done = true);
+            Play(dialogue, () => done = true, onLineShown);
             while (!done && IsOpen) yield return null;
         }
 
-        public void Play(IReadOnlyList<DialogueLine> dialogue, Action onFinished = null)
+        public void Play(IReadOnlyList<DialogueLine> dialogue, Action onFinished = null, Action<DialogueLine> onLineShown = null)
         {
             if (IsOpen)
             {
@@ -101,6 +103,7 @@ namespace ReefRescue.Story
             }
             lines = dialogue;
             finished = onFinished;
+            lineShown = onLineShown;
             index = 0;
             openedFrame = Time.frameCount;
             IsOpen = true;
@@ -115,23 +118,12 @@ namespace ReefRescue.Story
 
         public void ForceClose()
         {
-            finished = null;
-            lines = null;
-            if (!IsOpen)
+            if (IsOpen)
             {
-                CutsceneState.Exit(this);
-                if (swim) swim.SetLocked(this, false);
-                advance?.Disable();
-                if (box != null)
-                {
-                    box.RemoveFromClassList("open");
-                    box.AddToClassList("hidden");
-                }
-                return;
+                LastClosedFrame = Time.frameCount;
+                LastClosedUnscaledTime = Time.unscaledTime;
             }
             IsOpen = false;
-            LastClosedFrame = Time.frameCount;
-            LastClosedUnscaledTime = Time.unscaledTime;
             CutsceneState.Exit(this);
             advance?.Disable();
             if (box != null)
@@ -140,6 +132,7 @@ namespace ReefRescue.Story
                 box.AddToClassList("hidden");
             }
             if (swim) swim.SetLocked(this, false);
+            FinishPlayback();
         }
 
         void Update()
@@ -170,6 +163,8 @@ namespace ReefRescue.Story
         {
             var line = lines[index];
             speaker.text = line.speaker;
+            Townsperson.TalkOnly(line.speaker);
+            lineShown?.Invoke(line);
             portrait.style.backgroundImage = line.portrait ? new StyleBackground(line.portrait) : StyleKeyword.None;
             typer.Begin(line.text);
             text.text = string.Empty;
@@ -195,9 +190,16 @@ namespace ReefRescue.Story
                 }).StartingIn(closeAnimationMs);
             }
             if (swim) swim.SetLocked(this, false);
+            FinishPlayback();
+        }
+
+        void FinishPlayback()
+        {
             var callback = finished;
             finished = null;
+            lineShown = null;
             lines = null;
+            Townsperson.StopAll();
             callback?.Invoke();
         }
     }

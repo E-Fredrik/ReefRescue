@@ -20320,6 +20320,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.StoryManager
   tuning: {fileID: 11400000, guid: 80440a9bbd8d21144b2fcd9ac5c85c69, type: 2}
+  script: {fileID: 11400000, guid: 05390c9fda2e4fa691b13b48c72b1be1, type: 2}
   swim: {fileID: 761057167}
   wallet: {fileID: 761057174}
   trashLog: {fileID: 761057173}
@@ -30225,15 +30226,19 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3106884120213805780, guid: c8073a78be49bd84c9bdcd6cdd23eaa3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -17.753717
+      value: -17.5162642
       objectReference: {fileID: 0}
     - target: {fileID: 3106884120213805780, guid: c8073a78be49bd84c9bdcd6cdd23eaa3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -6.586171
+      value: -7.3561713
       objectReference: {fileID: 0}
     - target: {fileID: 3106884120213805780, guid: c8073a78be49bd84c9bdcd6cdd23eaa3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 59.466328
+      value: 59.6147063
+      objectReference: {fileID: 0}
+    - target: {fileID: 3106884120213805780, guid: c8073a78be49bd84c9bdcd6cdd23eaa3, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.62
       objectReference: {fileID: 0}
     - target: {fileID: 3106884120213805780, guid: c8073a78be49bd84c9bdcd6cdd23eaa3, type: 3}
       propertyPath: m_LocalRotation.w

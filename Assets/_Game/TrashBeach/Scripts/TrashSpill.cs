@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using ReefRescue.Core;
+using ReefRescue.Player;
+using ReefRescue.Reef;
 using UnityEngine;
 
 namespace ReefRescue.TrashBeach
@@ -12,6 +14,8 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private SpillToast toast;
 
         readonly List<TrashItem> spilled = new List<TrashItem>();
+        readonly Dictionary<TrashItem, float> zoneHealthTaken = new Dictionary<TrashItem, float>();
+        readonly Dictionary<ZoneId, ZoneHealth> zones = new Dictionary<ZoneId, ZoneHealth>();
         readonly RaycastHit[] hits = new RaycastHit[16];
         TrashCollector collector;
 
@@ -23,7 +27,25 @@ namespace ReefRescue.TrashBeach
         public event Action SpillChanged;
         public event Action<TrashType> Recovered;
 
-        void Awake() => collector = GetComponent<TrashCollector>();
+        void Awake()
+        {
+            collector = GetComponent<TrashCollector>();
+            foreach (var zone in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+                RegisterZone(zone);
+        }
+
+        public void RegisterZone(ZoneHealth zone)
+        {
+            if (zone) zones[zone.Zone] = zone;
+        }
+
+        public float ZoneHealthHeldBack(ZoneId zone)
+        {
+            var total = 0f;
+            foreach (var pair in zoneHealthTaken)
+                if (pair.Key && pair.Key.Zone == zone) total += pair.Value;
+            return total;
+        }
 
         void OnEnable() => GameEvents.PlayerBlackedOut += OnBlackedOut;
 
@@ -39,6 +61,7 @@ namespace ReefRescue.TrashBeach
             collector.PlaySound(TrashSounds.Spill);
             collector.RaiseBagChanged();
             SpillPosition = Ground(where, out _, out _);
+            var spillZone = GameHud.ZoneAt(where.z);
             var spawned = 0;
             for (var i = 0; i < items.Count; i++)
             {
@@ -47,9 +70,10 @@ namespace ReefRescue.TrashBeach
                 Ground(where + SpillSettings.ScatterOffset(i, items.Count, settings.ScatterRadius), out var surfacePoint, out var surfaceNormal);
                 var item = Instantiate(prefab, surfacePoint, Quaternion.identity);
                 TrashNaturalPose.PlaceOnSurface(item.transform, surfacePoint, surfaceNormal, i + 17);
-                item.Setup(items[i], prefab.Zone, true);
+                item.Setup(items[i], spillZone, true);
                 item.Collected += OnRecovered;
                 spilled.Add(item);
+                zoneHealthTaken[item] = TakeZoneHealth(spillZone);
                 spawned++;
             }
             LastSpillCount = spawned;
@@ -60,10 +84,23 @@ namespace ReefRescue.TrashBeach
         {
             item.Collected -= OnRecovered;
             spilled.Remove(item);
+            if (zoneHealthTaken.TryGetValue(item, out var taken))
+            {
+                zoneHealthTaken.Remove(item);
+                if (taken > 0f && zones.TryGetValue(item.Zone, out var zone) && zone) zone.Add(taken);
+            }
             collector.PlaySound(TrashSounds.Recover);
             if (toast) toast.Show(settings.RecoveredTitle, HasSpill ? settings.RecoveredDetail : settings.AllRecoveredDetail, settings.ToastSeconds, item.Type ? item.Type.Icon : null);
             Recovered?.Invoke(item.Type);
             SpillChanged?.Invoke();
+        }
+
+        float TakeZoneHealth(ZoneId zoneId)
+        {
+            if (!zones.TryGetValue(zoneId, out var zone) || !zone || zone.Settings == null) return 0f;
+            var before = zone.Value;
+            zone.Add(-zone.Settings.TrashGain);
+            return before - zone.Value;
         }
 
         Vector3 Ground(Vector3 point, out Vector3 surfacePoint, out Vector3 surfaceNormal)

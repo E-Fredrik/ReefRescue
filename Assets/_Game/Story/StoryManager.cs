@@ -12,8 +12,12 @@ namespace ReefRescue.Story
 {
     public class StoryManager : MonoBehaviour
     {
+        const string BuSari = "Bu Sari";
+        const string PakDarto = "Pak Darto";
+
         [Header("Core Systems")]
         [SerializeField] private StoryTuning tuning;
+        [SerializeField] private StoryScript script;
         [SerializeField] private SwimController swim;
         [SerializeField] private Wallet wallet;
         [SerializeField] private TrashLog trashLog;
@@ -44,7 +48,7 @@ namespace ReefRescue.Story
         [SerializeField] private EndingFlyover endingFlyover;
         [SerializeField] private Transform towerSpawnPoint;
 
-        [Header("Speakers & Portraits")]
+        [Header("Speakers")]
         [SerializeField] private Transform ivanTransform;
         [SerializeField] private Transform buSariTransform;
         [SerializeField] private Transform pakDartoTransform;
@@ -54,61 +58,64 @@ namespace ReefRescue.Story
         [SerializeField] private Texture2D pakDartoPortrait;
         [SerializeField] private Texture2D pakHadiPortrait;
 
+        readonly object openingKey = new object();
+        readonly object rainNightKey = new object();
+        readonly object chapter3Key = new object();
+        readonly object ivanRetryKey = new object();
+        readonly object ivanFreedKey = new object();
+        readonly object townConversationKey = new object();
+        readonly object meetingKey = new object();
+        readonly object endingKey = new object();
+        readonly HashSet<object> running = new HashSet<object>();
         readonly List<DialogueLine> runtimeLines = new List<DialogueLine>();
-        bool rainNightDone;
-        bool openingRunning;
-        bool rainNightRunning;
-        bool chapter3Running;
-        bool meetingInProgress;
-        bool endingRunning;
-        bool retryRunning;
         bool turtleFreed;
-        int endingChoice; // 0 = none, 1 = Ending A, 2 = Ending B
+        int endingChoice;
 
         public StoryChapter CurrentChapter { get; private set; } = StoryChapter.Prologue;
-        public bool RainNightDone => rainNightDone;
+        public StoryStep PendingTransition { get; private set; }
+        public StoryStep CurrentStep { get; private set; } = StoryStep.None;
+        public event System.Action<StoryStep> StepStarted;
+        public StoryScript Script => script;
+        public bool RainNightDone => CurrentChapter >= StoryChapter.Chapter2_WhereItComesFrom;
         public bool TurtleFreed => turtleFreed;
         public int EndingChoice => endingChoice;
-        public bool IsLagoonHealed => lagoonZone && lagoonZone.Value >= 0.999f;
-        public bool IsSequenceRunning => openingRunning || rainNightRunning || chapter3Running || meetingInProgress || endingRunning;
+        public bool SariSceneHeard { get; private set; }
+        public bool DartoSceneHeard { get; private set; }
+        public bool IsLagoonHealed => IsHealed(lagoonZone);
+        public bool IsSequenceRunning => running.Count > 0;
 
-        public void TriggerChapter2IfReady()
+        bool IvanFreed => !trappedIvan || trappedIvan.IsFreed;
+        bool AllZonesHealed => reefTracker ? reefTracker.AreAllZonesHealed : IsHealed(lagoonZone) && IsHealed(gardenZone) && IsHealed(dropOffZone);
+
+        static bool IsHealed(ZoneHealth zone) => zone && zone.Value >= 0.999f;
+
+        public static bool CanFundPlan(float beachRatingValue, int coins, float minRating, int cost) =>
+            beachRatingValue >= minRating && coins >= cost;
+
+        public static StoryChapter EvaluateNextChapter(StoryChapter current, bool lagoonHealed, bool gardenHealed, bool allZonesHealed, bool ivanFreed)
         {
-            if (!rainNightDone && !rainNightRunning && IsLagoonHealed)
-                StartCoroutine(RunRainNightSequence());
+            if (current == StoryChapter.Prologue) return current;
+            if (current < StoryChapter.Chapter2_WhereItComesFrom)
+                return lagoonHealed ? StoryChapter.Chapter2_WhereItComesFrom : current;
+            if (current < StoryChapter.Chapter3_TheGhostNet)
+                return gardenHealed ? StoryChapter.Chapter3_TheGhostNet : current;
+            if (current < StoryChapter.TownMeetingReady)
+                return ivanFreed && allZonesHealed ? StoryChapter.TownMeetingReady : current;
+            return current;
         }
 
-        public void BeginNewGameOpening(ChapterOneStory ch1)
+        public static StoryChapter RestoredChapter(int savedChapter, bool savedRainNightDone)
         {
-            if (openingRunning) return;
-            StartCoroutine(RunNewGameOpeningRoutine(ch1));
+            var chapter = (StoryChapter)Mathf.Clamp(savedChapter, 0, (int)StoryChapter.EndingComplete);
+            return savedRainNightDone && chapter < StoryChapter.Chapter2_WhereItComesFrom ? StoryChapter.Chapter2_WhereItComesFrom : chapter;
         }
 
-        public void AbortActiveSequencesForMenu()
+#if UNITY_EDITOR
+        void Reset()
         {
-            StopAllCoroutines();
-            openingRunning = false;
-            rainNightRunning = false;
-            chapter3Running = false;
-            meetingInProgress = false;
-            endingRunning = false;
-            retryRunning = false;
-
-            if (cutsceneCamera) cutsceneCamera.StopImmediate();
-            if (endingFlyover) endingFlyover.EndCinematic();
-            if (overlays)
-            {
-                overlays.HideAllModals();
-                overlays.ShowRainNight(false);
-                overlays.ShowCutsceneLetterbox(false);
-                overlays.SetFade(0f);
-            }
-            if (audioManager) audioManager.PlayRainStorm(0f);
-            Townsperson.StopAll();
-            if (dialogue) dialogue.ForceClose();
-            if (swim) swim.SetLocked(this, false);
-            CutsceneState.Exit(this);
+            script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
         }
+#endif
 
         void Awake()
         {
@@ -169,72 +176,194 @@ namespace ReefRescue.Story
             }
         }
 
-        public static bool CanFundPlan(float beachRatingValue, int coins, float minRating, int cost) =>
-            beachRatingValue >= minRating && coins >= cost;
-
-        public static string BuildEvidenceSummary(IReadOnlyCollection<TrashSource> sources, bool freedTurtle)
+        public void TriggerChapter2IfReady()
         {
-            var parts = new List<string>();
-            if (sources != null)
+            if (!RainNightDone) AdvanceStory();
+        }
+
+        public void BeginNewGameOpening(ChapterOneStory ch1)
+        {
+            if (CurrentChapter != StoryChapter.Prologue || running.Contains(openingKey) || !isActiveAndEnabled) return;
+            StartCoroutine(OpeningRoutine(ch1));
+        }
+
+        public void StartTownMeeting()
+        {
+            if (IsSequenceRunning || !isActiveAndEnabled ||
+                (CurrentChapter != StoryChapter.TownMeetingReady && endingChoice != 2)) return;
+            StartCoroutine(TownMeetingRoutine());
+        }
+
+        public bool TryPlayChapterScene(string speaker)
+        {
+            if (!dialogue || !script || CurrentChapter < StoryChapter.Chapter2_WhereItComesFrom || CurrentChapter > StoryChapter.Chapter3_TheGhostNet)
+                return false;
+            var sari = speaker == BuSari;
+            var lines = sari && !SariSceneHeard ? script.SariChapter2Lines :
+                speaker == PakDarto && !DartoSceneHeard ? script.DartoChapter2Lines : null;
+            if (IsSequenceRunning || lines == null || lines.Length == 0) return false;
+            StartCoroutine(ChapterConversationRoutine(lines, sari));
+            return true;
+        }
+
+        IEnumerator ChapterConversationRoutine(DialogueLine[] lines, bool sari)
+        {
+            if (!Begin(townConversationKey)) yield break;
+            try
             {
-                if (ContainsSource(sources, TrashSource.SarisShack)) parts.Add("single-use cups from Sari's Shack");
-                if (ContainsSource(sources, TrashSource.StormDrain)) parts.Add("town runoff from the storm drain");
-                if (ContainsSource(sources, TrashSource.FishingBoats)) parts.Add("lost nets from fishing boats");
-                if (ContainsSource(sources, TrashSource.Tourists)) parts.Add("litter left on the beach");
+                yield return PlayLines(lines, true);
+                if (sari) SariSceneHeard = true;
+                else DartoSceneHeard = true;
             }
-            var summary = parts.Count > 0 ? string.Join(", ", parts) : "plastics and abandoned gear";
-            if (freedTurtle) summary += " (including a net that trapped a sea turtle)";
-            return summary;
-        }
-
-        static bool ContainsSource(IReadOnlyCollection<TrashSource> sources, TrashSource target)
-        {
-            foreach (var s in sources)
-                if (s == target) return true;
-            return false;
-        }
-
-        public static StoryChapter EvaluateNextChapter(
-            StoryChapter current,
-            ZoneId healedZone,
-            bool allZonesHealed,
-            bool ivanFreed)
-        {
-            if (allZonesHealed && (ivanFreed || healedZone == ZoneId.DropOff) && current < StoryChapter.TownMeetingReady)
-                return StoryChapter.TownMeetingReady;
-            return healedZone switch
+            finally
             {
-                ZoneId.Lagoon when current < StoryChapter.Chapter2_WhereItComesFrom => StoryChapter.Chapter2_WhereItComesFrom,
-                ZoneId.CoralGarden when current < StoryChapter.Chapter3_TheGhostNet => StoryChapter.Chapter3_TheGhostNet,
-                _ => current
-            };
+                EndPresentation();
+                End(townConversationKey);
+            }
+            RaiseChapterObjective();
+            FinishSequence();
         }
 
-        void OnChapterEvent(int ch)
+        public void ResumeStoryAfterLoad()
         {
-            if (ch >= 1 && CurrentChapter < StoryChapter.Chapter1_FirstDive)
-                CurrentChapter = StoryChapter.Chapter1_FirstDive;
+            if (!isActiveAndEnabled) return;
+            switch (PendingTransition)
+            {
+                case StoryStep.OpeningTour:
+                    BeginNewGameOpening(chapterOne);
+                    break;
+                case StoryStep.MorningCard:
+                    StartCoroutine(RainNightRoutine());
+                    break;
+                case StoryStep.RadioWakeCard:
+                    StartCoroutine(Chapter3Routine());
+                    break;
+                case StoryStep.EndingFlyover:
+                    StartCoroutine(EndingRoutine(endingChoice == 1, 0, true));
+                    break;
+                default:
+                    AdvanceStory();
+                    break;
+            }
+        }
+
+        public void AbortActiveSequencesForMenu()
+        {
+            StopAllCoroutines();
+            EndPresentation();
+            if (endingFlyover) endingFlyover.EndCinematic();
+            if (overlays) overlays.HideAllModals();
+            if (dialogue) dialogue.ForceClose();
+            Townsperson.StopAll();
+            foreach (var key in new List<object>(running))
+                End(key);
+        }
+
+        bool Begin(object key)
+        {
+            if (!running.Add(key)) return false;
+            CutsceneState.Enter(key);
+            if (swim) swim.SetLocked(key, true);
+            return true;
+        }
+
+        void End(object key)
+        {
+            running.Remove(key);
+            CutsceneState.Exit(key);
+            if (swim) swim.SetLocked(key, false);
+            if (running.Count == 0) CurrentStep = StoryStep.None;
+        }
+
+        void EnterStep(StoryStep step)
+        {
+            CurrentStep = step;
+            StepStarted?.Invoke(step);
+        }
+
+        void EndPresentation()
+        {
+            if (cutsceneCamera) cutsceneCamera.StopImmediate();
+            if (overlays)
+            {
+                overlays.HideCard();
+                overlays.ShowCutsceneLetterbox(false);
+                overlays.SetFade(0f);
+            }
+            if (audioManager) audioManager.PlayRainStorm(0f);
+        }
+
+        void FinishSequence()
+        {
+            Save();
+            AdvanceStory();
+        }
+
+        static void Save()
+        {
+            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+        }
+
+        void AdvanceStory()
+        {
+            if (IsSequenceRunning || !isActiveAndEnabled) return;
+            var next = EvaluateNextChapter(CurrentChapter, IsLagoonHealed, IsHealed(gardenZone), AllZonesHealed, IvanFreed);
+            if (next == CurrentChapter) return;
+            if (next == StoryChapter.Chapter3_TheGhostNet && script &&
+                (!SariSceneHeard && script.SariChapter2Lines is { Length: > 0 } ||
+                 !DartoSceneHeard && script.DartoChapter2Lines is { Length: > 0 })) return;
+            if (next == StoryChapter.Chapter2_WhereItComesFrom) StartCoroutine(RainNightRoutine());
+            else if (next == StoryChapter.Chapter3_TheGhostNet) StartCoroutine(Chapter3Routine());
+            else if (next == StoryChapter.TownMeetingReady) UnlockTownMeeting();
+        }
+
+        void AdvanceTo(StoryChapter chapter)
+        {
+            if (chapter <= CurrentChapter) return;
+            CurrentChapter = chapter;
+            RaiseChapterObjective();
+        }
+
+        void RaiseChapterObjective()
+        {
+            var objective = CurrentObjective();
+            if (!string.IsNullOrEmpty(objective)) GameEvents.RaiseObjectiveChanged(objective);
+        }
+
+        string CurrentObjective()
+        {
+            if (!script) return null;
+            switch (CurrentChapter)
+            {
+                case StoryChapter.Chapter2_WhereItComesFrom:
+                    return SariSceneHeard && DartoSceneHeard ? script.Chapter2HealObjective : script.Chapter2TalkObjective;
+                case StoryChapter.Chapter3_TheGhostNet:
+                    if (IvanFreed) return script.Zone3Objective;
+                    return AllZonesHealed ? script.FreeIvanObjective : script.Chapter3Objective;
+                case StoryChapter.TownMeetingReady:
+                    return script.TownMeetingObjective;
+                case StoryChapter.EndingComplete:
+                    return endingChoice == 1 ? script.EndingAObjective : script.EndingBObjective;
+                default:
+                    return null;
+            }
+        }
+
+        void OnChapterEvent(int chapter)
+        {
+            if (chapter != 1 || CurrentChapter != StoryChapter.Prologue || PendingTransition == StoryStep.OpeningTour) return;
+            CurrentChapter = StoryChapter.Chapter1_FirstDive;
+            AdvanceStory();
         }
 
         void OnTurtleFreed() => turtleFreed = true;
 
-        void OnZoneHealed(ZoneId zone)
-        {
-            if (zone == ZoneId.Lagoon && !rainNightDone && !rainNightRunning)
-                StartCoroutine(RunRainNightSequence());
-            else if (zone == ZoneId.CoralGarden && CurrentChapter < StoryChapter.Chapter3_TheGhostNet)
-                StartCoroutine(StartChapter3AfterSequence());
-        }
+        void OnZoneHealed(ZoneId zone) => AdvanceStory();
 
         void OnAllZonesHealed()
         {
-            if (CurrentChapter >= StoryChapter.TownMeetingReady) return;
-            if (trappedIvan && trappedIvan.IsActive && !trappedIvan.IsFreed)
-            {
-                GameEvents.RaiseObjectiveChanged("Cut the ghost net at the Deep Drop-Off to free Ivan!");
-                return;
-            }
-            UnlockTownMeeting();
+            if (CurrentChapter == StoryChapter.Chapter3_TheGhostNet) RaiseChapterObjective();
+            AdvanceStory();
         }
 
         Transform ResolvePlayerEyeTransform()
@@ -247,487 +376,452 @@ namespace ReefRescue.Story
             return Camera.main ? Camera.main.transform : null;
         }
 
-        IEnumerator RunNewGameOpeningRoutine(ChapterOneStory ch1)
+        void FacePlayerToward(Transform target, float pitch)
         {
-            openingRunning = true;
-            CutsceneState.Enter(this);
-            if (swim)
-            {
-                swim.SetLocked(this, true);
-                swim.ForceGroundSnap();
-                if (ivanTransform)
-                {
-                    var toIvan = ivanTransform.position - swim.transform.position;
-                    toIvan.y = 0f;
-                    if (toIvan.sqrMagnitude > 0.25f)
-                    {
-                        var yaw = Quaternion.LookRotation(toIvan.normalized, Vector3.up).eulerAngles.y;
-                        swim.SetPitchAndYaw(yaw, -4f);
-                    }
-                }
-            }
+            if (!swim || !target) return;
+            var look = target.position - swim.transform.position;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.1f)
+                swim.SetPitchAndYaw(Quaternion.LookRotation(look.normalized, Vector3.up).eulerAngles.y, pitch);
+        }
 
+        void PlacePlayerAtTower(Transform faceTarget)
+        {
+            if (!swim || !towerSpawnPoint) return;
+            swim.Teleport(towerSpawnPoint.position, towerSpawnPoint.rotation);
+            FacePlayerToward(faceTarget, 0f);
+        }
+
+        void PlacePlayerAtNewGameSpawn()
+        {
+            if (!swim) return;
+            if (tuning) swim.Teleport(tuning.NewGameSpawn, Quaternion.identity);
+            else swim.ForceGroundSnap();
+            FacePlayerToward(ivanTransform, tuning ? tuning.NewGameSpawnPitch : 0f);
+        }
+
+        void ShowBanner(StoryCard banner)
+        {
+            if (hud && !string.IsNullOrEmpty(banner.title)) hud.ShowChapter(banner.eyebrow, banner.title);
+        }
+
+        void ShowCard(StoryCard card)
+        {
+            if (overlays) overlays.ShowCard(card);
+        }
+
+        IEnumerator PlayLines(IReadOnlyList<DialogueLine> lines, bool focusSpeakers = false)
+        {
+            if (!dialogue || lines == null || lines.Count == 0) yield break;
+            List<DialogueLine> ratingLines = null;
+            for (var index = 0; index < lines.Count; index++)
+            {
+                var line = lines[index];
+                if (!line || string.IsNullOrEmpty(line.text) || !line.text.Contains("{rating}")) continue;
+                ratingLines ??= new List<DialogueLine>(lines);
+                ratingLines[index] = WithRating(line);
+            }
+            System.Action<DialogueLine> onLine = focusSpeakers ? FrameSpeaker : null;
+            yield return dialogue.PlayRoutine(ratingLines ?? lines, onLine);
+        }
+
+        void FrameSpeaker(DialogueLine line)
+        {
+            if (!cutsceneCamera) return;
+            var target = line.speaker switch
+            {
+                BuSari => buSariTransform,
+                PakDarto => pakDartoTransform,
+                "Pak Hadi" => pakHadiTransform,
+                "Ivan" => ivanTransform,
+                _ => null
+            };
+            if (target) cutsceneCamera.FocusSpeaker(target);
+        }
+
+        static IEnumerator Wait(float seconds)
+        {
+            if (seconds > 0f) yield return new WaitForSeconds(seconds);
+        }
+
+        static IEnumerator WaitForHealAnimation(ZoneHealedSequence sequence)
+        {
+            if (!sequence) yield break;
+            sequence.EnsureStarted();
+            while (sequence.IsPlaying) yield return null;
+        }
+
+        IEnumerator PlayShots(CutsceneShot[] shots, float endBlendSeconds)
+        {
+            if (cutsceneCamera && shots != null && shots.Length > 0)
+                yield return cutsceneCamera.PlayShotsRoutine(shots, ResolvePlayerEyeTransform(), endBlendSeconds);
+        }
+
+        IEnumerator OpeningRoutine(ChapterOneStory ch1)
+        {
+            if (!Begin(openingKey)) yield break;
             try
             {
+                PendingTransition = StoryStep.OpeningTour;
+                PlacePlayerAtNewGameSpawn();
+                Save();
                 if (heroCamera) heroCamera.CancelAndDisable();
-
-                var eyeTf = ResolvePlayerEyeTransform();
-                if (cutsceneCamera)
-                    yield return cutsceneCamera.PlayShotsRoutine(StoryCutsceneCamera.BuildOpeningTourShots(), eyeTf, 0.65f);
-
-                if (swim)
-                {
-                    swim.ForceGroundSnap();
-                    if (ivanTransform)
-                    {
-                        var toIvan = ivanTransform.position - swim.transform.position;
-                        toIvan.y = 0f;
-                        if (toIvan.sqrMagnitude > 0.25f)
-                        {
-                            var yaw = Quaternion.LookRotation(toIvan.normalized, Vector3.up).eulerAngles.y;
-                            swim.SetPitchAndYaw(yaw, -4f);
-                        }
-                    }
-                }
-
+                EnterStep(StoryStep.OpeningTour);
+                yield return PlayShots(tuning ? tuning.OpeningTourShots : null, tuning ? tuning.OpeningEndBlendSeconds : 0f);
                 if (ch1) ch1.ShowPrologueBanner();
-                else if (hud) hud.ShowChapter("Prologue", "The Last Trainee");
                 GameEvents.RaiseChapterStarted(0);
                 yield return null;
-
-                var prologueLines = ch1 ? ch1.GetPrologueLines() : System.Array.Empty<DialogueLine>();
-                if (dialogue && prologueLines.Length > 0)
-                {
-                    Townsperson.TalkOnly("Ivan");
-                    yield return dialogue.PlayRoutine(prologueLines);
-                    Townsperson.StopAll();
-                }
+                EnterStep(StoryStep.PrologueLines);
+                yield return PlayLines(ch1 ? ch1.GetPrologueLines() : null, true);
+                PendingTransition = StoryStep.None;
             }
             finally
             {
-                Townsperson.StopAll();
-                if (cutsceneCamera) cutsceneCamera.StopImmediate();
-                if (swim)
-                {
-                    swim.ForceGroundSnap();
-                    swim.SetLocked(this, false);
-                }
-                CutsceneState.Exit(this);
-                openingRunning = false;
+                EndPresentation();
+                End(openingKey);
             }
+            if (ch1 && ch1.Progress.Has(ChapterOneStep.FirstDive)) AdvanceTo(StoryChapter.Chapter1_FirstDive);
+            FinishSequence();
         }
 
-        IEnumerator RunRainNightSequence()
+        IEnumerator RainNightRoutine()
         {
-            rainNightRunning = true;
-            rainNightDone = true;
+            if (!Begin(rainNightKey)) yield break;
             LifeguardChair.StandUpAny();
             ModalUiCoordinator.CloseAllModals();
-            CutsceneState.Enter(this);
-            if (swim) swim.SetLocked(this, true);
-
             try
             {
-                if (lagoonHealedSequence)
+                if (!RainNightDone)
                 {
-                    lagoonHealedSequence.EnsureStarted();
-                    while (lagoonHealedSequence.IsPlaying) yield return null;
+                    EnterStep(StoryStep.HealAnimation);
+                    yield return WaitForHealAnimation(lagoonHealedSequence);
+                    EnterStep(StoryStep.HealedRadioLines);
+                    yield return PlayLines(chapterOne ? chapterOne.GetLagoonHealedLines() : null);
+                    EnterStep(StoryStep.RainCard);
+                    if (audioManager) audioManager.PlayRainStorm(1f);
+                    if (script) ShowCard(script.RainCard);
+                    yield return Wait(tuning ? tuning.RainCardSeconds : 0f);
+                    ApplyRainNightOutcome();
                 }
-
-                var healedLines = chapterOne ? chapterOne.GetLagoonHealedLines() : System.Array.Empty<DialogueLine>();
-                if (dialogue && healedLines.Length > 0)
-                {
-                    Townsperson.TalkOnly("Ivan");
-                    yield return dialogue.PlayRoutine(healedLines);
-                    Townsperson.StopAll();
-                }
-
-                if (audioManager) audioManager.PlayRainStorm(1f);
-                if (overlays) overlays.ShowRainNight(true);
-                yield return new WaitForSeconds(2.4f);
-
-                if (stormDrain) stormDrain.SetFlow(2.8f);
-                if (drainSetbackTrashRoot)
-                {
-                    drainSetbackTrashRoot.SetActive(true);
-                    foreach (Transform child in drainSetbackTrashRoot.transform)
-                        if (child) child.gameObject.SetActive(true);
-                }
-                var drop = tuning ? tuning.RainZone1HealthDrop : -0.25f;
-                if (lagoonZone) lagoonZone.Add(drop);
-                if (beachRating) beachRating.ApplyRainSetback();
-
-                if (swim && towerSpawnPoint)
-                {
-                    var pos = towerSpawnPoint.position;
-                    swim.Teleport(pos, Quaternion.identity);
-                    swim.ForceGroundSnap();
-                    if (ivanTransform)
-                    {
-                        var look = ivanTransform.position - pos;
-                        look.y = 0f;
-                        if (look.sqrMagnitude > 0.1f)
-                            swim.SetPitchAndYaw(Quaternion.LookRotation(look.normalized, Vector3.up).eulerAngles.y, -2f);
-                    }
-                }
-
-                yield return new WaitForSeconds(1.0f);
-                if (overlays) overlays.ShowRainNight(false);
+                PlacePlayerAtTower(ivanTransform);
+                EnterStep(StoryStep.MorningCard);
                 if (audioManager) audioManager.PlayRainStorm(0f);
-
-                if (hud) hud.ShowChapter("Chapter 2 · Coral Garden", "Where It Comes From");
-
-                var ch2Lines = new[]
-                {
-                    MakeLine("Ivan", ivanPortrait, "We cleaned it. We didn't fix it. Last night's rain flushed town rubbish straight out of the storm drain."),
-                    MakeLine("Ivan", ivanPortrait, "Clear the fresh spill in the lagoon, then take the dock speedboat straight out to Zone 2's Coral Garden! Bu Sari and Pak Darto know more than they're letting on.")
-                };
-                if (dialogue)
-                {
-                    Townsperson.TalkOnly("Ivan");
-                    yield return dialogue.PlayRoutine(ch2Lines);
-                    Townsperson.StopAll();
-                }
-
-                if (cutsceneCamera)
-                    yield return cutsceneCamera.PlayShotsRoutine(StoryCutsceneCamera.BuildZone2PreviewShots(), ResolvePlayerEyeTransform(), 0.55f);
+                if (script) ShowCard(script.MorningCard);
+                yield return Wait(tuning ? tuning.MorningCardSeconds : 0f);
+                if (overlays) overlays.HideCard();
+                if (script) ShowBanner(script.Chapter2Banner);
+                EnterStep(StoryStep.Chapter2Lines);
+                yield return PlayLines(script ? script.Chapter2IvanLines : null, true);
+                if (cutsceneCamera) cutsceneCamera.StopImmediate();
+                EnterStep(StoryStep.Zone2Preview);
+                yield return PlayShots(tuning ? tuning.Zone2PreviewShots : null, tuning ? tuning.Zone2PreviewEndBlendSeconds : 0f);
+                PendingTransition = StoryStep.None;
             }
             finally
             {
-                if (overlays)
-                {
-                    overlays.ShowRainNight(false);
-                    overlays.ShowCutsceneLetterbox(false);
-                    overlays.SetFade(0f);
-                }
-                if (cutsceneCamera) cutsceneCamera.StopImmediate();
-                if (audioManager) audioManager.PlayRainStorm(0f);
-                Townsperson.StopAll();
-
-                CurrentChapter = StoryChapter.Chapter2_WhereItComesFrom;
-                GameEvents.RaiseChapterStarted(2);
-                GameEvents.RaiseObjectiveChanged("Clean the storm drain spill in Zone 1 and heal the Coral Garden");
-
-                if (swim)
-                {
-                    swim.SetLocked(this, false);
-                    swim.ForceGroundSnap();
-                }
-                CutsceneState.Exit(this);
-                rainNightRunning = false;
-                if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+                EndPresentation();
+                End(rainNightKey);
             }
+            FinishSequence();
         }
 
-        IEnumerator StartChapter3AfterSequence()
+        void ApplyRainNightOutcome()
         {
-            if (chapter3Running) yield break;
-            chapter3Running = true;
-            CutsceneState.Enter(this);
-            if (swim) swim.SetLocked(this, true);
+            if (RainNightDone) return;
+            if (stormDrain && tuning) stormDrain.SetFlow(tuning.RainDrainFlow);
+            if (drainSetbackTrashRoot)
+            {
+                drainSetbackTrashRoot.SetActive(true);
+                foreach (Transform child in drainSetbackTrashRoot.transform)
+                    if (child) child.gameObject.SetActive(true);
+            }
+            if (lagoonZone && tuning) lagoonZone.Add(tuning.RainZone1HealthDrop);
+            if (beachRating) beachRating.ApplyRainSetback();
+            PendingTransition = StoryStep.MorningCard;
+            AdvanceTo(StoryChapter.Chapter2_WhereItComesFrom);
+            GameEvents.RaiseChapterStarted((int)StoryChapter.Chapter2_WhereItComesFrom);
+        }
 
+        IEnumerator Chapter3Routine()
+        {
+            if (!Begin(chapter3Key)) yield break;
+            LifeguardChair.StandUpAny();
+            ModalUiCoordinator.CloseAllModals();
             try
             {
-                if (gardenHealedSequence)
-                {
-                    gardenHealedSequence.EnsureStarted();
-                    while (gardenHealedSequence.IsPlaying) yield return null;
-                }
-
-                CurrentChapter = StoryChapter.Chapter3_TheGhostNet;
-                if (hud) hud.ShowChapter("Chapter 3 · Deep Drop-Off", "The Ghost Net");
-                GameEvents.RaiseChapterStarted(3);
-
-                var airSec = tuning ? tuning.IvanAirSeconds : 120f;
-                if (trappedIvan) trappedIvan.Activate(airSec);
+                EnterStep(StoryStep.HealAnimation);
+                yield return WaitForHealAnimation(gardenHealedSequence);
+                PendingTransition = StoryStep.RadioWakeCard;
+                EnterStep(StoryStep.RadioWakeCard);
+                if (overlays && tuning) yield return overlays.FadeRoutine(0f, 1f, tuning.FadeSeconds);
+                PlacePlayerAtTower(null);
+                if (script) ShowCard(script.RadioWakeCard);
+                if (overlays) overlays.SetFade(0f);
                 if (audioManager) audioManager.PlayOneShot(CreatureSounds.RadioBeep, 0.75f);
-
-                var lines = new[]
-                {
-                    MakeLine("Ivan (Radio)", ivanPortrait, "Mayday, trainee! I dove down to cut a sea turtle out of a ghost net at the Deep Drop-Off, and the current tangled my rig too!"),
-                    MakeLine("Ivan (Radio)", ivanPortrait, "My air won't hold forever. Grab the Torch and Net Cutter from the Gear Shop and swim deep past Zone 2!")
-                };
-                if (dialogue)
-                    yield return dialogue.PlayRoutine(lines);
-
-                GameEvents.RaiseObjectiveChanged("Equip Torch & Net Cutter and rescue Ivan & the Turtle at Zone 3");
-                if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+                yield return Wait(tuning ? tuning.RadioWakeCardSeconds : 0f);
+                if (overlays) overlays.HideCard();
+                ApplyChapter3Outcome();
+                if (script) ShowBanner(script.Chapter3Banner);
+                EnterStep(StoryStep.Chapter3RadioLines);
+                yield return PlayLines(script ? script.Chapter3RadioLines : null);
+                PendingTransition = StoryStep.None;
             }
             finally
             {
-                if (swim) swim.SetLocked(this, false);
-                CutsceneState.Exit(this);
-                chapter3Running = false;
+                EndPresentation();
+                End(chapter3Key);
             }
+            FinishSequence();
+        }
+
+        void ApplyChapter3Outcome()
+        {
+            if (CurrentChapter >= StoryChapter.Chapter3_TheGhostNet) return;
+            if (trappedIvan)
+            {
+                if (tuning) trappedIvan.Activate(tuning.IvanAirSeconds);
+                else trappedIvan.Activate();
+            }
+            AdvanceTo(StoryChapter.Chapter3_TheGhostNet);
+            GameEvents.RaiseChapterStarted((int)StoryChapter.Chapter3_TheGhostNet);
         }
 
         void OnIvanAirDepleted()
         {
-            if (trappedIvan == null || trappedIvan.IsFreed || retryRunning) return;
-            StartCoroutine(RetryIvanRescueCoroutine());
+            if (!trappedIvan || trappedIvan.IsFreed || running.Contains(ivanRetryKey) || !isActiveAndEnabled) return;
+            StartCoroutine(IvanRetryRoutine());
         }
 
-        IEnumerator RetryIvanRescueCoroutine()
+        IEnumerator IvanRetryRoutine()
         {
-            retryRunning = true;
-            CutsceneState.Enter(this);
-            if (swim) swim.SetLocked(this, true);
+            if (!Begin(ivanRetryKey)) yield break;
+            if (trappedIvan) trappedIvan.ResetAir();
             try
             {
+                EnterStep(StoryStep.BackupAirCard);
                 if (audioManager) audioManager.PlayOneShot(CreatureSounds.RadioBeep, 0.8f);
-                if (overlays)
-                    overlays.ShowRainNight(true, "IVAN SWITCHES TO BACKUP AIR", "His spare pony bottle gives you one more chance — hurry back to the Deep Drop-Off!");
-                yield return new WaitForSeconds(2.4f);
-                if (overlays) overlays.ShowRainNight(false);
-                if (swim && towerSpawnPoint)
-                {
-                    swim.Teleport(towerSpawnPoint.position, towerSpawnPoint.rotation);
-                    swim.ForceGroundSnap();
-                }
-                if (trappedIvan) trappedIvan.ResetAir();
+                if (script) ShowCard(script.BackupAirCard);
+                yield return Wait(tuning ? tuning.BackupAirCardSeconds : 0f);
+                PlacePlayerAtTower(null);
             }
             finally
             {
-                if (overlays) overlays.ShowRainNight(false);
-                if (swim) swim.SetLocked(this, false);
-                CutsceneState.Exit(this);
-                retryRunning = false;
+                EndPresentation();
+                End(ivanRetryKey);
             }
+            AdvanceStory();
         }
 
         void OnIvanFreed()
         {
             if (hud) hud.SetIvanAir(false, 1f);
-            StartCoroutine(HandleIvanFreedDialogue());
+            if (isActiveAndEnabled) StartCoroutine(IvanFreedRoutine());
         }
 
-        IEnumerator HandleIvanFreedDialogue()
+        IEnumerator IvanFreedRoutine()
         {
-            var msg = turtleFreed
-                ? "You saved both the sea turtle and me out of that ghost net! Head back up and finish healing the Deep Drop-Off."
-                : "Thanks for cutting me loose! The sea turtle is still caught right nearby if you have air — then finish healing Zone 3!";
-            var lines = new[]
+            if (!Begin(ivanFreedKey)) yield break;
+            try
             {
-                MakeLine("Ivan", ivanPortrait, msg),
-                MakeLine("Ivan", ivanPortrait, "Once all three zones are at 100%, Pak Hadi is calling the whole bay together at the lifeguard tower.")
-            };
-            if (dialogue)
-            {
-                Townsperson.TalkOnly("Ivan");
-                yield return dialogue.PlayRoutine(lines);
-                Townsperson.StopAll();
+                EnterStep(StoryStep.IvanFreedLines);
+                yield return PlayLines(script ? (turtleFreed ? script.IvanFreedWithTurtleLines : script.IvanFreedAloneLines) : null);
             }
-
-            if (reefTracker && reefTracker.AreAllZonesHealed)
-                UnlockTownMeeting();
-            else
-                GameEvents.RaiseObjectiveChanged("Heal the Deep Drop-Off to 100%");
+            finally
+            {
+                End(ivanFreedKey);
+            }
+            RaiseChapterObjective();
+            FinishSequence();
         }
 
         void UnlockTownMeeting()
         {
-            CurrentChapter = StoryChapter.TownMeetingReady;
-            GameEvents.RaiseObjectiveChanged("Speak with Pak Hadi or Ivan at the Lifeguard Tower for the Town Meeting");
-            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
-        }
-
-        public void StartTownMeeting()
-        {
-            if (meetingInProgress || endingRunning) return;
-            StartCoroutine(TownMeetingRoutine());
+            AdvanceTo(StoryChapter.TownMeetingReady);
+            Save();
         }
 
         IEnumerator TownMeetingRoutine()
         {
-            meetingInProgress = true;
-            CutsceneState.Enter(this);
-            if (swim) swim.SetLocked(this, true);
-
-            if (dropOffHealedSequence)
+            if (!Begin(meetingKey)) yield break;
+            var choiceShown = false;
+            try
             {
-                dropOffHealedSequence.EnsureStarted();
-                while (dropOffHealedSequence.IsPlaying) yield return null;
+                EnterStep(StoryStep.HealAnimation);
+                yield return WaitForHealAnimation(dropOffHealedSequence);
+                PlacePlayerAtTower(pakHadiTransform);
+                EnterStep(StoryStep.MeetingLines);
+                yield return PlayLines(BuildMeetingLines(), true);
+                if (cutsceneCamera) cutsceneCamera.StopImmediate();
+                EnterStep(StoryStep.MeetingChoice);
+                choiceShown = ShowMeetingChoice();
             }
-
-            if (swim && towerSpawnPoint)
+            finally
             {
-                swim.Teleport(towerSpawnPoint.position, Quaternion.identity);
-                swim.ForceGroundSnap();
-                if (pakHadiTransform)
-                {
-                    var dir = pakHadiTransform.position - towerSpawnPoint.position;
-                    dir.y = 0f;
-                    if (dir.sqrMagnitude > 0.1f)
-                        swim.SetPitchAndYaw(Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y, -2f);
-                }
-            }
-
-            var sources = trashLog ? trashLog.GetFoundSources() : (IReadOnlyCollection<TrashSource>)System.Array.Empty<TrashSource>();
-            var evidence = BuildEvidenceSummary(sources, turtleFreed);
-
-            var lines = new List<DialogueLine>
-            {
-                MakeLine("Pak Hadi", pakHadiPortrait, $"Pelangi Bay's reef is glowing again! Your Trash Log showed our council the truth: {evidence}."),
-                MakeLine("Bu Sari", buSariPortrait, "Seeing Sari's Shack cups all over the lagoon opened my eyes. If the town backs reusable deposit cups, I'll switch today."),
-                MakeLine("Pak Darto", pakDartoPortrait, turtleFreed
-                    ? "And I won't forget how you freed that sea turtle at the drop-off. Give us a net drop-off bin on the dock and my crew will use it."
-                    : "The reefs are alive again, though storms keep ripping our nets at the drop-off. We need proper disposal on the dock."),
-                MakeLine("Ivan", ivanPortrait, $"Trainee, your Beach Rating stands at {Mathf.RoundToInt(beachRating ? beachRating.Value : 0f)}/100. The council will match your funding — what's our call?")
-            };
-
-            if (dialogue)
-            {
-                for (var i = 0; i < lines.Count; i++)
-                {
-                    Townsperson.TalkOnly(lines[i].speaker);
-                    yield return dialogue.PlayRoutine(new[] { lines[i] });
-                }
-                Townsperson.StopAll();
-            }
-
-            if (overlays)
-            {
-                var minRating = tuning ? tuning.PelangiPlanMinRating : 60f;
-                var planCost = tuning ? tuning.PelangiPlanCost : 150;
-                var coins = wallet ? wallet.Balance : 0;
-                var found = trashLog ? trashLog.FoundCount : 0;
-                var total = trashLog && trashLog.Settings ? trashLog.Settings.Types.Count : 15;
-                var rating = beachRating ? beachRating.Value : 0f;
-
-                overlays.ShowTownMeetingChoice(
-                    rating,
-                    coins,
-                    found,
-                    total,
-                    turtleFreed,
-                    minRating,
-                    planCost,
-                    fundPlan => StartCoroutine(RunEndingSequence(fundPlan)),
-                    () =>
-                    {
-                        meetingInProgress = false;
-                        CutsceneState.Exit(this);
-                        if (swim) swim.SetLocked(this, false);
-                    });
-            }
-            else
-            {
-                meetingInProgress = false;
-                CutsceneState.Exit(this);
-                if (swim) swim.SetLocked(this, false);
+                if (!choiceShown) End(meetingKey);
             }
         }
 
-        IEnumerator RunEndingSequence(bool fundPelangiPlan)
+        List<DialogueLine> BuildMeetingLines()
         {
-            endingRunning = true;
-            meetingInProgress = false;
-            CurrentChapter = StoryChapter.EndingComplete;
-            endingChoice = fundPelangiPlan ? 1 : 2;
-
-            var planCost = tuning ? tuning.PelangiPlanCost : 150;
-            if (fundPelangiPlan && wallet) wallet.Charge(planCost);
-            if (touristCrowd && fundPelangiPlan) touristCrowd.ShowAll(true);
-            if (audioManager) audioManager.PlayEndingCue(fundPelangiPlan);
-
-            if (endingFlyover)
-                yield return endingFlyover.PlayFlyoverRoutine(fundPelangiPlan);
-
-            if (endingFlyover)
-                endingFlyover.ShowBadgeCloseUp(ivanTransform);
-
-            var badgeLines = fundPelangiPlan
-                ? new[]
+            var lines = new List<DialogueLine>();
+            if (!script) return lines;
+            if (script.MeetingOpeningLines != null) lines.AddRange(script.MeetingOpeningLines);
+            if (trashLog && trashLog.Settings && trashLog.Settings.Types != null)
+            {
+                foreach (var item in trashLog.Settings.Types)
                 {
-                    MakeLine("Ivan", ivanPortrait, "The drain trap is bolted, Sari's Shack runs reusable cups, and Pelangi Bay's beaches are thriving."),
-                    MakeLine("Ivan", ivanPortrait, "Here is your Head Lifeguard badge, partner. You didn't just clean the reef. You stopped it getting dirty.")
+                    if (!trashLog.IsFound(item)) continue;
+                    var evidence = $"{item.DisplayName}, from {trashLog.Settings.SourceName(item.Source)}.";
+                    if (!string.IsNullOrWhiteSpace(item.SourceNote)) evidence += $" {item.SourceNote}";
+                    var speaker = item.Source switch
+                    {
+                        TrashSource.SarisShack => BuSari,
+                        TrashSource.FishingBoats => PakDarto,
+                        _ => "Pak Hadi"
+                    };
+                    lines.Add(CreateLine(speaker, SpeakerPortrait(speaker), evidence));
                 }
-                : new[]
-                {
-                    MakeLine("Ivan", ivanPortrait, "The reef is bright today, yet storm runoff and single-use cups are already drifting back into the lagoon."),
-                    MakeLine("Ivan", ivanPortrait, "You earned your badge today — quietly. We cleaned it. We didn't fix it.")
-                };
-
-            if (dialogue)
-            {
-                Townsperson.TalkOnly("Ivan");
-                yield return dialogue.PlayRoutine(badgeLines);
-                Townsperson.StopAll();
             }
-
-            if (endingFlyover) endingFlyover.EndCinematic();
-
-            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
-
-            // Release StoryManager lock before handing control to StoryOverlaysUi finale modal
-            CutsceneState.Exit(this);
-            if (swim) swim.SetLocked(this, false);
-
-            if (overlays)
-            {
-                var found = trashLog ? trashLog.FoundCount : 0;
-                var total = trashLog && trashLog.Settings ? trashLog.Settings.Types.Count : 15;
-                var rating = beachRating ? beachRating.Value : 0f;
-                overlays.ShowSdgFinale(
-                    fundPelangiPlan,
-                    rating,
-                    found,
-                    total,
-                    turtleFreed,
-                    () =>
-                    {
-                        endingRunning = false;
-                        StartTownMeeting();
-                    },
-                    () =>
-                    {
-                        endingRunning = false;
-                        GameEvents.RaiseObjectiveChanged(fundPelangiPlan
-                            ? "Pelangi Bay Reborn! Explore the restored reef."
-                            : "Explore Pelangi Bay or talk to Pak Hadi to replay the Town Meeting.");
-                    },
-                    () =>
-                    {
-                        endingRunning = false;
-                        if (menus) menus.ReturnToMainMenu();
-                    });
-            }
-            else
-            {
-                endingRunning = false;
-            }
+            lines.AddRange(script.EvidenceLines(trashLog ? trashLog.GetFoundSources() : null, turtleFreed));
+            var darto = turtleFreed ? script.DartoMeetingTurtleLine : script.DartoMeetingLine;
+            if (darto) lines.Add(darto);
+            if (script.IvanMeetingRatingLine) lines.Add(WithRating(script.IvanMeetingRatingLine));
+            return lines;
         }
 
-        public void RestoreStoryState(int chapterIdx, bool isRainDone, bool isTurtleFreed, bool isIvanFreed, int savedEndingChoice)
+        DialogueLine WithRating(DialogueLine template) => CreateLine(template.speaker,
+            template.portrait ? template.portrait : SpeakerPortrait(template.speaker),
+            DialogueLine.FillRating(template.text, beachRating ? beachRating.Value : 0f));
+
+        Texture2D SpeakerPortrait(string speaker) => speaker switch
         {
-            CurrentChapter = (StoryChapter)Mathf.Clamp(chapterIdx, 0, (int)StoryChapter.EndingComplete);
-            rainNightDone = isRainDone;
+            BuSari => buSariPortrait,
+            PakDarto => pakDartoPortrait,
+            "Pak Hadi" => pakHadiPortrait,
+            "Ivan" or "Ivan (Radio)" => ivanPortrait,
+            _ => null
+        };
+
+        DialogueLine CreateLine(string speaker, Texture2D portrait, string text)
+        {
+            var line = ScriptableObject.CreateInstance<DialogueLine>();
+            line.speaker = speaker;
+            line.portrait = portrait;
+            line.text = text;
+            runtimeLines.Add(line);
+            return line;
+        }
+
+        bool ShowMeetingChoice()
+        {
+            if (!overlays) return false;
+            var coins = wallet ? wallet.Balance : 0;
+            var planCost = tuning ? tuning.PelangiPlanCostFor(coins) : 0;
+            overlays.ShowTownMeetingChoice(
+                beachRating ? beachRating.Value : 0f,
+                coins,
+                trashLog ? trashLog.FoundCount : 0,
+                trashLog ? trashLog.TotalCount : 0,
+                turtleFreed,
+                tuning ? tuning.PelangiPlanMinRating : 0f,
+                planCost,
+                fundPlan =>
+                {
+                    End(meetingKey);
+                    if (isActiveAndEnabled) StartCoroutine(EndingRoutine(fundPlan, planCost));
+                },
+                () => End(meetingKey));
+            return true;
+        }
+
+        IEnumerator EndingRoutine(bool fundPlan, int planCost, bool resume = false)
+        {
+            if (!Begin(endingKey)) yield break;
+            PendingTransition = StoryStep.EndingFlyover;
+            if (!resume) ApplyEndingOutcome(fundPlan, planCost);
+            try
+            {
+                if (!fundPlan && script)
+                {
+                    EnterStep(StoryStep.SeasonLaterCard);
+                    ShowCard(script.SeasonLaterCard);
+                    yield return Wait(tuning ? tuning.SeasonLaterCardSeconds : 0f);
+                    if (overlays) overlays.HideCard();
+                }
+                EnterStep(StoryStep.EndingFlyover);
+                if (endingFlyover) yield return endingFlyover.PlayFlyoverRoutine(fundPlan);
+                EnterStep(StoryStep.EndingLines);
+                yield return PlayLines(script ? (fundPlan ? script.EndingATownLines : script.EndingBTownLines) : null);
+                if (endingFlyover) endingFlyover.ShowBadgeCloseUp(ivanTransform);
+                yield return PlayLines(script ? (fundPlan ? script.EndingABadgeLines : script.EndingBBadgeLines) : null);
+                PendingTransition = StoryStep.None;
+            }
+            finally
+            {
+                if (endingFlyover) endingFlyover.EndCinematic();
+                EndPresentation();
+                End(endingKey);
+            }
+            Save();
+            ShowFinale(fundPlan);
+        }
+
+        void ApplyEndingOutcome(bool fundPlan, int planCost)
+        {
+            endingChoice = fundPlan ? 1 : 2;
+            AdvanceTo(StoryChapter.EndingComplete);
+            if (fundPlan && wallet) wallet.Charge(planCost);
+            if (touristCrowd) touristCrowd.ShowAll(fundPlan);
+            if (endingFlyover) endingFlyover.ApplyEndingWorldState(fundPlan);
+            else if (pelangiProps) pelangiProps.Show(fundPlan);
+            if (audioManager) audioManager.PlayEndingCue(fundPlan);
+        }
+
+        void ShowFinale(bool fundPlan)
+        {
+            if (!overlays) return;
+            overlays.ShowSdgFinale(
+                fundPlan,
+                beachRating ? beachRating.Value : 0f,
+                trashLog ? trashLog.FoundCount : 0,
+                trashLog ? trashLog.TotalCount : 0,
+                turtleFreed,
+                StartTownMeeting,
+                RaiseChapterObjective,
+                () =>
+                {
+                    if (menus) menus.ReturnToMainMenu();
+                });
+        }
+
+        public void RestoreStoryState(int chapterIdx, bool isRainDone, bool isTurtleFreed, bool isIvanFreed, int savedEndingChoice, bool sariHeard = false, bool dartoHeard = false, StoryStep pendingTransition = StoryStep.None)
+        {
+            CurrentChapter = RestoredChapter(chapterIdx, isRainDone);
+            PendingTransition = pendingTransition;
             turtleFreed = isTurtleFreed;
             endingChoice = savedEndingChoice;
+            SariSceneHeard = sariHeard;
+            DartoSceneHeard = dartoHeard;
 
-            if (pelangiProps)
-                pelangiProps.Show(savedEndingChoice == 1);
+            if (pelangiProps) pelangiProps.Show(savedEndingChoice == 1);
+            if (RainNightDone)
+            {
+                if (drainSetbackTrashRoot) drainSetbackTrashRoot.SetActive(true);
+                if (stormDrain && tuning && savedEndingChoice != 1) stormDrain.SetFlow(tuning.RainDrainFlow);
+            }
 
-            if (drainSetbackTrashRoot && isRainDone)
-                drainSetbackTrashRoot.SetActive(true);
-            if (stormDrain && isRainDone && savedEndingChoice != 1)
-                stormDrain.SetFlow(2.8f);
-
-            if (trappedTurtle && isTurtleFreed)
-                trappedTurtle.RestoreFreed();
+            if (trappedTurtle && isTurtleFreed) trappedTurtle.RestoreFreed();
 
             if (trappedIvan)
             {
-                var shouldIvanBeTrapped = CurrentChapter == StoryChapter.Chapter3_TheGhostNet && !isIvanFreed;
-                trappedIvan.RestoreState(shouldIvanBeTrapped, isIvanFreed);
+                var stillTrapped = CurrentChapter == StoryChapter.Chapter3_TheGhostNet && !isIvanFreed;
+                trappedIvan.RestoreState(stillTrapped, isIvanFreed);
+                if (stillTrapped && tuning) trappedIvan.Activate(tuning.IvanAirSeconds);
             }
 
-            if (((lagoonZone && lagoonZone.Value >= 0.999f) || isRainDone) && lagoonHealedSequence)
-                lagoonHealedSequence.RestoreAsHealed();
-            if (gardenZone && gardenZone.Value >= 0.999f && gardenHealedSequence)
-                gardenHealedSequence.RestoreAsHealed();
-            if (dropOffZone && dropOffZone.Value >= 0.999f && dropOffHealedSequence)
-                dropOffHealedSequence.RestoreAsHealed();
+            if ((IsLagoonHealed || RainNightDone) && lagoonHealedSequence) lagoonHealedSequence.RestoreAsHealed();
+            if (IsHealed(gardenZone) && gardenHealedSequence) gardenHealedSequence.RestoreAsHealed();
+            if (IsHealed(dropOffZone) && dropOffHealedSequence) dropOffHealedSequence.RestoreAsHealed();
 
             if (savedEndingChoice > 0)
             {
@@ -735,30 +829,7 @@ namespace ReefRescue.Story
                 if (endingFlyover) endingFlyover.ApplyEndingWorldState(savedEndingChoice == 1);
             }
 
-            if (CurrentChapter < StoryChapter.TownMeetingReady && reefTracker && reefTracker.AreAllZonesHealed)
-            {
-                if (!trappedIvan || isIvanFreed || !trappedIvan.IsActive)
-                    CurrentChapter = StoryChapter.TownMeetingReady;
-            }
-            else if (CurrentChapter < StoryChapter.Chapter3_TheGhostNet && gardenZone && gardenZone.Value >= 0.999f)
-            {
-                CurrentChapter = StoryChapter.Chapter3_TheGhostNet;
-                if (trappedIvan && !isIvanFreed)
-                    trappedIvan.Activate(tuning ? tuning.IvanAirSeconds : 120f);
-            }
-
-            if (CurrentChapter == StoryChapter.TownMeetingReady)
-                GameEvents.RaiseObjectiveChanged("Speak with Pak Hadi or Ivan at the Lifeguard Tower for the Town Meeting");
-        }
-
-        DialogueLine MakeLine(string speaker, Texture2D portrait, string text)
-        {
-            var asset = ScriptableObject.CreateInstance<DialogueLine>();
-            asset.speaker = speaker;
-            asset.portrait = portrait;
-            asset.text = text;
-            runtimeLines.Add(asset);
-            return asset;
+            RaiseChapterObjective();
         }
     }
 }

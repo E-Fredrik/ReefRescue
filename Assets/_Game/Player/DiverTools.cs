@@ -147,7 +147,7 @@ namespace ReefRescue.Player
             {
                 nextSnip = snipEverySeconds;
                 if (cutterAnimator) cutterAnimator.SetTrigger(Use);
-                if (arms) arms.PlayGrab();
+                if (arms) arms.PulseToolUse(0.4f);
                 if (sfx) sfx.PlayOneShot(ToolSounds.Snip, GameAudioSettings.ScaleSfx(1f));
             }
             if (cutProgress < 1f) return;
@@ -179,6 +179,10 @@ namespace ReefRescue.Player
         {
             if (torchModel) torchModel.SetActive(Has(ToolKind.Torch));
             if (cutterModel) cutterModel.SetActive(Has(ToolKind.NetCutter));
+            if (arms)
+                arms.SetToolGrip(
+                    torchModel && Has(ToolKind.Torch) ? torchModel.transform : null,
+                    cutterModel && Has(ToolKind.NetCutter) ? cutterModel.transform : null);
             SetTorch(TorchOn);
         }
 

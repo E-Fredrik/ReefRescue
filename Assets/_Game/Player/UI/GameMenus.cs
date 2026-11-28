@@ -171,7 +171,7 @@ namespace ReefRescue.Player
 
         void Start()
         {
-            if (showMainMenuOnStart && !GameSessionController.HasPendingSession)
+            if (showMainMenuOnStart && !HasStarted && !GameSessionController.HasPendingSession)
             {
                 RefreshMainMenuState();
                 Open(mainMenu);

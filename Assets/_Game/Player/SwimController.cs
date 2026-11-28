@@ -18,6 +18,8 @@ namespace ReefRescue.Player
         [SerializeField] float lookSensitivity = 0.1f;
         [SerializeField] float gravity = -24f;
         [SerializeField] float maxPitch = 85f;
+        [SerializeField] LayerMask groundMask = 1;
+        [SerializeField] float groundProbeLift = 0.5f;
 
         [Header("Jump")]
         [SerializeField] float jumpSpeed = 9.0f;
@@ -62,6 +64,8 @@ namespace ReefRescue.Player
 
         readonly HashSet<object> locks = new HashSet<object>();
         readonly Collider[] headroomColliders = new Collider[8];
+        readonly RaycastHit[] groundHits = new RaycastHit[16];
+        InputActionMap playerMap;
         CharacterController body;
         InputAction move;
         InputAction look;
@@ -100,47 +104,41 @@ namespace ReefRescue.Player
                 hasBaseCameraPos = true;
                 currentCameraHeight = baseCameraLocalPos.y;
             }
-            if (!actions) return;
-            var map = actions.FindActionMap("Player", false);
-            if (map == null) return;
-            move = map.FindAction("Move", false);
-            look = map.FindAction("Look", false);
-            up = map.FindAction("Jump", false);
-            down = map.FindAction("Crouch", false);
-            sprint = map.FindAction("Sprint", false);
+            playerMap = actions ? actions.FindActionMap("Player", false) : null;
+            if (playerMap == null) return;
+            move = playerMap.FindAction("Move", false);
+            look = playerMap.FindAction("Look", false);
+            up = playerMap.FindAction("Jump", false);
+            down = playerMap.FindAction("Crouch", false);
+            sprint = playerMap.FindAction("Sprint", false);
         }
 
         void Start() => ForceGroundSnap();
 
-        void OnEnable()
-        {
-            if (actions)
-            {
-                var map = actions.FindActionMap("Player", false);
-                map?.Enable();
-            }
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
+        void OnEnable() => ApplyControlState(!IsLocked);
 
-        void OnDisable()
-        {
-            MoveInput = Vector2.zero;
-            IsSprinting = false;
-            if (actions)
-            {
-                var map = actions.FindActionMap("Player", false);
-                map?.Disable();
-            }
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        void OnDisable() => ApplyControlState(false);
 
         public void SetLocked(object source, bool locked)
         {
+            if (source == null) return;
+            var wasLocked = IsLocked;
             if (locked) locks.Add(source);
             else locks.Remove(source);
-            enabled = !IsLocked;
+            if (wasLocked != IsLocked && isActiveAndEnabled) ApplyControlState(!IsLocked);
+        }
+
+        void ApplyControlState(bool playerHasControl)
+        {
+            if (!playerHasControl)
+            {
+                MoveInput = Vector2.zero;
+                IsSprinting = false;
+            }
+            if (playerHasControl) playerMap?.Enable();
+            else playerMap?.Disable();
+            Cursor.lockState = playerHasControl ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !playerHasControl;
         }
 
         public void SetSpeedMultiplier(float multiplier) => SpeedMultiplier = Mathf.Max(0f, multiplier);
@@ -202,36 +200,18 @@ namespace ReefRescue.Player
             GetComponentInChildren<DiverArms>(true)?.ResetPose();
         }
 
-        public static bool IsValidGroundSnapHit(float currentY, float hitY, float maxStepUp = 0.65f) =>
-            hitY <= currentY + maxStepUp;
+        public const float SwimEnterDepth = 0.24f;
+
+        public static bool CanStandAt(float feetY, float bodyCenterHeight, float surfaceY) =>
+            !IsBelowSurface(feetY + bodyCenterHeight, surfaceY - SwimEnterDepth);
 
         public void ForceGroundSnap()
         {
             Physics.SyncTransforms();
-            if (transform.position.y <= waterSurfaceY - 0.15f) return;
-            var curY = transform.position.y;
-            var hits = Physics.RaycastAll(
-                transform.position + Vector3.up * 1.0f,
-                Vector3.down,
-                16f,
-                ~0,
-                QueryTriggerInteraction.Ignore);
-            var bestGroundY = float.MinValue;
-            var found = false;
-            for (var i = 0; i < hits.Length; i++)
-            {
-                var hit = hits[i];
-                var col = hit.collider;
-                if (!col || col.transform.IsChildOf(transform) || col.transform == transform) continue;
-                if (IsIgnoredGroundCollider(col)) continue;
-                if (!IsValidGroundSnapHit(curY, hit.point.y, 0.75f)) continue;
-                if (!found || hit.point.y > bestGroundY)
-                {
-                    bestGroundY = hit.point.y;
-                    found = true;
-                }
-            }
-            if (!found || bestGroundY <= waterSurfaceY - 0.05f) return;
+            var centerY = body ? body.center.y : 0.9f;
+            if (!CanStandAt(transform.position.y, centerY, waterSurfaceY)) return;
+            if (!TryFindGroundBelow(transform.position, out var bestGroundY)) return;
+            if (!CanStandAt(bestGroundY, centerY, waterSurfaceY)) return;
             var wasEnabled = body && body.enabled;
             if (body) body.enabled = false;
             var p = transform.position;
@@ -240,40 +220,53 @@ namespace ReefRescue.Player
             if (body && wasEnabled) body.enabled = true;
             Physics.SyncTransforms();
             var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
-            IsSwimming = IsBelowSurface(bodyY, waterSurfaceY);
+            IsSwimming = IsBelowSurface(bodyY, waterSurfaceY - SwimEnterDepth);
             if (cameraPivot)
                 UpdateUnderwater(IsBelowSurface(transform.position.y + currentCameraHeight, waterSurfaceY));
         }
 
-        static bool IsIgnoredGroundCollider(Collider col) =>
-            NameMatchesIgnored(col.name) || (col.transform.parent && NameMatchesIgnored(col.transform.parent.name));
-
-        static bool NameMatchesIgnored(string name) =>
-            name.IndexOf("water", StringComparison.OrdinalIgnoreCase) >= 0
-            || name.IndexOf("boundary", StringComparison.OrdinalIgnoreCase) >= 0
-            || name.IndexOf("cloud", StringComparison.OrdinalIgnoreCase) >= 0
-            || name.IndexOf("trash", StringComparison.OrdinalIgnoreCase) >= 0;
-
-        void Update()
+        bool TryFindGroundBelow(Vector3 feet, out float groundY)
         {
-            var dt = Time.deltaTime;
+            groundY = feet.y;
+            var count = Physics.RaycastNonAlloc(feet + Vector3.up * groundProbeLift, Vector3.down, groundHits, 16f, groundMask, QueryTriggerInteraction.Ignore);
+            var nearest = float.MaxValue;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = groundHits[i];
+                if (!hit.collider || hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                groundY = hit.point.y;
+            }
+            return nearest < float.MaxValue;
+        }
+
+        void Update() => Step(Time.deltaTime);
+
+        void Step(float dt)
+        {
             if (dt <= 0f) return;
+            if (!body || !body.enabled)
+            {
+                CurrentVelocity = Vector3.zero;
+                return;
+            }
+            var hasControl = !IsLocked;
             if (swimToggleCooldown > 0f) swimToggleCooldown = Mathf.Max(0f, swimToggleCooldown - dt);
             if (splashEventCooldown > 0f) splashEventCooldown = Mathf.Max(0f, splashEventCooldown - dt);
 
-            var lookDelta = look != null ? look.ReadValue<Vector2>() * lookSensitivity : Vector2.zero;
-            Look(lookDelta);
+            if (hasControl && look != null) Look(look.ReadValue<Vector2>() * lookSensitivity);
 
-            var input = MoveInput = move != null ? move.ReadValue<Vector2>() : Vector2.zero;
-            var upPressed = up != null && up.IsPressed();
-            var upTriggered = up != null && up.WasPressedThisFrame();
-            var downPressed = down != null && down.IsPressed();
-            var ctrlPressed = Keyboard.current != null && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed);
-            var wantsSprint = (sprint != null && sprint.IsPressed())
-                || (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed);
+            var input = MoveInput = hasControl && move != null ? move.ReadValue<Vector2>() : Vector2.zero;
+            var upPressed = hasControl && up != null && up.IsPressed();
+            var upTriggered = hasControl && up != null && up.WasPressedThisFrame();
+            var downPressed = hasControl && down != null && down.IsPressed();
+            var keyboard = hasControl ? Keyboard.current : null;
+            var ctrlPressed = keyboard != null && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
+            var wantsSprint = (hasControl && sprint != null && sprint.IsPressed())
+                || (keyboard != null && keyboard.leftShiftKey.isPressed);
 
             var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
-            var threshold = IsSwimming ? waterSurfaceY + 0.14f : waterSurfaceY - 0.24f;
+            var threshold = IsSwimming ? waterSurfaceY + 0.14f : waterSurfaceY - SwimEnterDepth;
             var nextSwimming = IsBelowSurface(bodyY, threshold);
             if (nextSwimming != IsSwimming && swimToggleCooldown <= 0f)
             {
@@ -331,8 +324,8 @@ namespace ReefRescue.Player
             knockbackVelocity = Vector3.Lerp(knockbackVelocity, Vector3.zero, 1f - Mathf.Exp(-7f * dt));
             CurrentVelocity = vel;
 
-            if (body && body.enabled) body.Move(vel * dt);
-            ApplyCameraMotion(input, dt);
+            body.Move(vel * dt);
+            if (hasControl) ApplyCameraMotion(input, dt);
         }
 
         bool HasStandHeadroom()
@@ -417,7 +410,6 @@ namespace ReefRescue.Player
             var boost = IsSprinting ? stats.swimBoostMultiplier : 1f;
             var horizontalSpeed = swimSpeed * SpeedMultiplier * boost;
 
-            // 3D look-aligned thrust underwater so looking down/up while moving forward dives/ascends naturally
             var lookRot = cameraPivot ? Quaternion.Euler(pitch, transform.eulerAngles.y, 0f) : transform.rotation;
             var forward3D = lookRot * Vector3.forward;
             var right3D = transform.rotation * Vector3.right;
@@ -431,7 +423,6 @@ namespace ReefRescue.Player
 
             if (nearSurface)
             {
-                // Gentle surface wave buoyancy cradle + optional breach hop to climb onto dock/beach
                 var waveBobY = waterSurfaceY - 0.14f + 0.04f * Mathf.Sin(Time.time * 1.15f + transform.position.x * 0.16f);
                 if (desired.y > 0f && !jumpTriggered) desired.y = Mathf.Min(desired.y, 0.25f);
                 desired.y += (waveBobY - bodyY) * surfaceBuoyancy;
@@ -439,7 +430,6 @@ namespace ReefRescue.Player
             }
             else if (Mathf.Abs(desired.y) < 0.05f && input.sqrMagnitude < 0.02f)
             {
-                // Subtle neutral-buoyancy floating hover oscillation when idling underwater
                 desired.y += Mathf.Sin(Time.time * hoverBobFrequency) * hoverBobAmplitude;
             }
 

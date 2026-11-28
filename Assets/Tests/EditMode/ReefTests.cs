@@ -738,6 +738,16 @@ namespace ReefRescue.Tests
                 Assert.IsNotNull(drainGo);
                 Assert.Less(drainGo.transform.position.y, -7.0f, "Storm drain must rest on seabed, not float mid-water");
 
+                var trapRoot = FindInScene(scene, "PelangiPlanProps/DrainTrashTrap");
+                Assert.IsNotNull(trapRoot);
+                var trap = trapRoot.transform;
+                var mount = drainGo.transform.InverseTransformPoint(trap.position);
+                Assert.That(mount.x, Is.EqualTo(0f).Within(0.01f));
+                Assert.That(mount.z, Is.GreaterThan(0.80f));
+                Assert.That(mount.y, Is.LessThan(0.80f));
+                Assert.That(mount.y + trap.localScale.y * 1.12f, Is.GreaterThan(2.06f));
+                Assert.That(Quaternion.Angle(drainGo.transform.rotation, trap.rotation), Is.LessThan(0.1f));
+
                 var bargeGo = FindInScene(scene, "P_ScrapBarge");
                 Assert.IsNotNull(bargeGo);
                 Assert.GreaterOrEqual(bargeGo.transform.position.z, 10f, "Scrap barge must sit seaward of beach sand slope");

@@ -19,6 +19,7 @@ namespace ReefRescue.Story
         VisualElement cutsceneLetterbox;
         VisualElement screenFade;
 
+        Label rainEyebrow;
         Label rainTitle;
         Label rainSub;
 
@@ -57,6 +58,7 @@ namespace ReefRescue.Story
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
             rainScreen = root.Q("rain-screen");
+            rainEyebrow = root.Q<Label>("rain-eyebrow");
             rainTitle = root.Q<Label>("rain-title");
             rainSub = root.Q<Label>("rain-sub");
 
@@ -112,6 +114,17 @@ namespace ReefRescue.Story
             if (!string.IsNullOrEmpty(sub) && rainSub != null) rainSub.text = sub;
             rainScreen.EnableInClassList("hidden", !visible);
         }
+
+        public void ShowCard(StoryCard card)
+        {
+            if (rainScreen == null) return;
+            if (rainEyebrow != null) rainEyebrow.text = card.eyebrow ?? string.Empty;
+            if (rainTitle != null) rainTitle.text = card.title ?? string.Empty;
+            if (rainSub != null) rainSub.text = card.sub ?? string.Empty;
+            rainScreen.RemoveFromClassList("hidden");
+        }
+
+        public void HideCard() => ShowRainNight(false);
 
         public void ShowCutsceneLetterbox(bool visible, string eyebrow = null, string caption = null, bool showSkip = true)
         {

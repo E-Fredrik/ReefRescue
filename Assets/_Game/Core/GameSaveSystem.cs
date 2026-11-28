@@ -27,10 +27,13 @@ namespace ReefRescue.Core
         public float beachRating;
         public int storyStep;
         public int storyChapter;
+        public int pendingStoryTransition;
         public bool rainNightDone;
         public bool turtleFreed;
         public bool ivanFreed;
         public int endingChoice;
+        public bool sariChapter2Heard;
+        public bool dartoChapter2Heard;
         public int tutorialStep;
         public bool tutorialDone;
         public string tutorialStageName;
