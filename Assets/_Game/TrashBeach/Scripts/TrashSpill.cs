@@ -34,6 +34,7 @@ namespace ReefRescue.TrashBeach
         {
             var items = collector.Bag.TakeAll();
             if (items.Count == 0) return;
+            collector.PlaySound(TrashSounds.Spill);
             collector.RaiseBagChanged();
             SpillPosition = Ground(where);
             for (var i = 0; i < items.Count; i++)
@@ -53,6 +54,7 @@ namespace ReefRescue.TrashBeach
         {
             item.Collected -= OnRecovered;
             spilled.Remove(item);
+            collector.PlaySound(TrashSounds.Recover);
             if (toast) toast.Show(settings.RecoveredTitle, HasSpill ? settings.RecoveredDetail : settings.AllRecoveredDetail, settings.ToastSeconds, item.Type ? item.Type.Icon : null);
             Recovered?.Invoke(item.Type);
             SpillChanged?.Invoke();

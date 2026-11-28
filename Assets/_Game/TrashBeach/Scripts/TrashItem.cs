@@ -19,9 +19,27 @@ namespace ReefRescue.TrashBeach
 
         public event Action<TrashItem> Collected;
 
+        TrashHighlight highlight;
+
+        void Awake()
+        {
+            if (Application.isPlaying && !TryGetComponent(out highlight))
+                highlight = gameObject.AddComponent<TrashHighlight>();
+        }
+
         void OnEnable() => active.Add(this);
 
-        void OnDisable() => active.Remove(this);
+        void OnDisable()
+        {
+            SetFocused(false);
+            active.Remove(this);
+        }
+
+        public void SetFocused(bool focused)
+        {
+            if (!highlight) TryGetComponent(out highlight);
+            if (highlight) highlight.SetFocused(focused);
+        }
 
         public void Setup(TrashType trashType, ZoneId trashZone, bool spilled = false)
         {

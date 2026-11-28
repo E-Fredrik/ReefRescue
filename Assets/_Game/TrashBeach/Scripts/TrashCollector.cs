@@ -43,7 +43,7 @@ namespace ReefRescue.TrashBeach
 
         void OnDisable()
         {
-            target = null;
+            SetTarget(null);
             station = null;
             SetPrompt(string.Empty);
         }
@@ -51,7 +51,7 @@ namespace ReefRescue.TrashBeach
         void Update()
         {
             var looking = eye && interact.enabled && !PanelBusy;
-            target = looking ? FindTarget() : null;
+            SetTarget(looking ? FindTarget() : null);
             station = looking && !target ? FindStation() : null;
             SetPrompt(target ? PromptFor(target) : StationPrompt(station));
             if (!interact.WasPressedThisFrame()) return;
@@ -68,11 +68,21 @@ namespace ReefRescue.TrashBeach
 
         public void RaiseBagChanged() => GameEvents.RaiseBagChanged(Bag.Count, Bag.Capacity);
 
+        public void PlaySound(AudioClip clip) => Play(clip);
+
+        void SetTarget(TrashItem next)
+        {
+            if (target == next) return;
+            if (target) target.SetFocused(false);
+            target = next;
+            if (target) target.SetFocused(true);
+        }
+
         void TryCollect(TrashItem item)
         {
             if (!Bag.TryAdd(item.Type))
             {
-                Play(bagFullSound);
+                Play(bagFullSound ? bagFullSound : TrashSounds.BagFull);
                 if (card) card.Show(settings.BagFullTitle, settings.BagFullDetail, settings.CardSeconds, settings.BagIcon, true);
                 return;
             }
@@ -80,9 +90,9 @@ namespace ReefRescue.TrashBeach
             item.Collect();
             if (log) log.Record(type);
             if (card && !card.ShownThisFrame) card.Show(settings.CollectedTitle(type.DisplayName), settings.CollectedDetail(type.Rarity.ToString()), settings.CardSeconds, type.Icon);
-            target = null;
+            SetTarget(null);
             if (arms) arms.PlayGrab();
-            Play(pickupSound);
+            Play(pickupSound ? pickupSound : TrashSounds.Pickup(type.Bin));
             RaiseBagChanged();
         }
 
