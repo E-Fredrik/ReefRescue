@@ -20,6 +20,9 @@ namespace ReefRescue.Creatures
         [SerializeField] private float pufferfishSpikeCooldownSeconds = 1.5f;
         [SerializeField, Range(0f, 1f)] private float pufferfishSpikeMinInflation = 0.7f;
         [SerializeField] private float armorMaxDurability = 60f;
+        [SerializeField, Range(0f, 1f)] private float jellyfishThinStartHealth = 0.15f;
+        [SerializeField] private float jellyfishThinEndHealth = 1.15f;
+        [SerializeField] private float jellyfishFadeSeconds = 1.5f;
 
         public float JellyfishStingDamage => jellyfishStingDamage;
         public float JellyfishStingCooldownSeconds => jellyfishStingCooldownSeconds;
@@ -36,5 +39,8 @@ namespace ReefRescue.Creatures
         public float PufferfishSpikeCooldownSeconds => pufferfishSpikeCooldownSeconds;
         public float PufferfishSpikeMinInflation => pufferfishSpikeMinInflation;
         public float ArmorMaxDurability => armorMaxDurability;
+        public float JellyfishThinStartHealth => jellyfishThinStartHealth;
+        public float JellyfishThinEndHealth => jellyfishThinEndHealth;
+        public float JellyfishFadeSeconds => jellyfishFadeSeconds;
     }
 }

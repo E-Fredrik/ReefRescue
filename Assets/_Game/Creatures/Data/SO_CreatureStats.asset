@@ -27,3 +27,6 @@ MonoBehaviour:
   pufferfishSpikeCooldownSeconds: 1.5
   pufferfishSpikeMinInflation: 0.7
   armorMaxDurability: 60
+  jellyfishThinStartHealth: 0.15
+  jellyfishThinEndHealth: 1.15
+  jellyfishFadeSeconds: 1.5

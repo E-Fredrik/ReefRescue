@@ -88,6 +88,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: f9cfb8ebaba18452da52659d7e8da067, type: 3}
       insertIndex: -1
       addedObject: {fileID: 348036631332393773}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: f9cfb8ebaba18452da52659d7e8da067, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7746254056026719590}
   m_SourcePrefab: {fileID: 100100000, guid: f9cfb8ebaba18452da52659d7e8da067, type: 3}
 --- !u!1 &6150911814323351275 stripped
 GameObject:
@@ -156,10 +159,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 19ed2af40110069469c878d959b43ea9, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.PufferfishSwim
   patrolRadius: 7.5
   patrolSpeed: 1.05
   aggroRadius: 5.5
   aggroSpeed: 1.7
   turnSmoothing: 4.2
+--- !u!114 &7746254056026719590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6150911814323351275}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c619b26932f7aa24faeb904a16be16ca, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.DangerOutline
+  outlineMaterial: {fileID: 2100000, guid: 005dde1dc3a080a458ac30df57a2592f, type: 2}
