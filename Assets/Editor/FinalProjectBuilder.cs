@@ -46,7 +46,10 @@ namespace ReefRescue.Editor
         const string IvanCtrlPath = "Assets/_Game/Player/Animations/AC_Ivan.controller";
 
         const string SarisShackPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_SarisShack.prefab";
+        const string ClinicPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_Clinic.prefab";
         const string PalmTreePrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_PalmTree.prefab";
+        const string BeachPalmLeaningPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BeachPalmLeaning.prefab";
+        const string BeachAlmondTreePrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BeachAlmondTree.prefab";
         const string DrainTrapPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_DrainTrashTrap.prefab";
         const string CupStandPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_CupDepositStand.prefab";
         const string NetBinPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_NetDropOffBin.prefab";
@@ -640,10 +643,64 @@ namespace ReefRescue.Editor
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_SarisShack.fbx", SarisShackPrefabPath, "P_SarisShack", addMeshCollider: true);
             UpgradeSarisShackPrefab();
             UpgradeShopHutPrefab();
+            BuildClinicPrefab();
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SK_PalmTree.fbx", PalmTreePrefabPath, "P_PalmTree", addMeshCollider: false, addCapsuleTrunk: true, addSway: true);
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_DrainTrashTrap.fbx", DrainTrapPrefabPath, "P_DrainTrashTrap", addMeshCollider: true);
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_CupDepositStand.fbx", CupStandPrefabPath, "P_CupDepositStand", addMeshCollider: true);
             MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_NetDropOffBin.fbx", NetBinPrefabPath, "P_NetDropOffBin", addMeshCollider: true);
+        }
+
+        static void BuildClinicPrefab()
+        {
+            const string clinicFbxPath = "Assets/_Game/TrashBeach/Models/SM_PelangiClinic.fbx";
+            const string atlasMatPath = "Assets/_Game/Reef/Materials/World/M_PelangiCoast.mat";
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(clinicFbxPath);
+            if (!fbx) throw new InvalidOperationException($"Missing {clinicFbxPath}");
+            var atlasMat = AssetDatabase.LoadAssetAtPath<Material>(atlasMatPath);
+
+            var root = new GameObject("P_Clinic");
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
+            model.name = "SM_PelangiClinic";
+            BoatAndWorldBuilder.ApplyMaterialRecursive(model, atlasMat);
+
+            var trigger = root.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.center = new Vector3(0f, 1.4f, 1.6f);
+            trigger.size = new Vector3(6.2f, 2.8f, 6.8f);
+
+            var station = root.AddComponent<TrashStation>();
+            var soStation = new SerializedObject(station);
+            soStation.FindProperty("kind").enumValueIndex = (int)StationKind.Clinic;
+            soStation.ApplyModifiedPropertiesWithoutUndo();
+
+            var sfx = root.AddComponent<AudioSource>();
+            sfx.playOnAwake = false;
+            sfx.spatialBlend = 0f;
+
+            var clinicComp = root.AddComponent<Clinic>();
+            var soClinic = new SerializedObject(clinicComp);
+            soClinic.FindProperty("sfx").objectReferenceValue = sfx;
+            soClinic.FindProperty("fullHealCost").intValue = 60;
+            soClinic.FindProperty("minHealCost").intValue = 5;
+            soClinic.ApplyModifiedPropertiesWithoutUndo();
+
+            var colRoot = new GameObject("ClinicColliders");
+            colRoot.transform.SetParent(root.transform, false);
+            AddSolidBoxColliderChild(colRoot.transform, "Floor", new Vector3(0f, 0.12f, 0.25f), new Vector3(6.4f, 0.32f, 6.2f));
+            AddSolidBoxColliderChild(colRoot.transform, "Ramp", new Vector3(0f, 0.04f, 3.95f), new Vector3(1.9f, 0.24f, 1.55f), new Vector3(11f, 0f, 0f));
+            AddSolidBoxColliderChild(colRoot.transform, "WallBack", new Vector3(0f, 1.55f, -2.55f), new Vector3(6.6f, 2.8f, 0.40f));
+            AddSolidBoxColliderChild(colRoot.transform, "WallLeft", new Vector3(-3.05f, 1.55f, 0f), new Vector3(0.40f, 2.8f, 5.4f));
+            AddSolidBoxColliderChild(colRoot.transform, "WallRight", new Vector3(3.05f, 1.55f, 0f), new Vector3(0.40f, 2.8f, 5.4f));
+            AddSolidBoxColliderChild(colRoot.transform, "WallFrontLeft", new Vector3(-2.10f, 1.55f, 2.50f), new Vector3(2.20f, 2.8f, 0.36f));
+            AddSolidBoxColliderChild(colRoot.transform, "WallFrontRight", new Vector3(2.10f, 1.55f, 2.50f), new Vector3(2.20f, 2.8f, 0.36f));
+            AddSolidBoxColliderChild(colRoot.transform, "DoorHeader", new Vector3(0f, 2.70f, 2.50f), new Vector3(2.20f, 0.75f, 0.36f));
+            AddSolidBoxColliderChild(colRoot.transform, "ReceptionDesk", new Vector3(-1.30f, 0.72f, -0.55f), new Vector3(1.45f, 0.90f, 0.85f));
+            AddSolidBoxColliderChild(colRoot.transform, "RoofBase", new Vector3(0f, 2.95f, 0.1f), new Vector3(7.6f, 0.25f, 6.0f));
+            AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeLeft", new Vector3(-1.90f, 3.90f, 0.1f), new Vector3(4.1f, 0.28f, 6.0f), new Vector3(0f, 0f, 27f));
+            AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeRight", new Vector3(1.90f, 3.90f, 0.1f), new Vector3(4.1f, 0.28f, 6.0f), new Vector3(0f, 0f, -27f));
+
+            PrefabUtility.SaveAsPrefabAsset(root, ClinicPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
         }
 
         static Material EnsureLitColorMaterial(string path, string matName, Color color, float smoothness, float metallic = 0f)
@@ -1644,30 +1701,59 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(shack);
             }
 
-            // Palm trees lining the beach flanks
+            var oldClinic = GameObject.Find("P_Clinic");
+            if (oldClinic) UnityEngine.Object.DestroyImmediate(oldClinic);
+            var clinicPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ClinicPrefabPath);
+            if (clinicPrefab)
+            {
+                var clinicPos = new Vector3(5.5f, GroundYAt(5.5f, -29f) - 0.04f, -29f);
+                var clinicGo = (GameObject)PrefabUtility.InstantiatePrefab(clinicPrefab, beachRoot ? beachRoot.transform : null);
+                clinicGo.name = "P_Clinic";
+                clinicGo.transform.position = clinicPos;
+                clinicGo.transform.rotation = Quaternion.identity;
+                EditorUtility.SetDirty(clinicGo);
+            }
+
+            // Coastal palm & almond trees lining beach flanks and framing the clinic
             var palmsRoot = GameObject.Find("BeachPalms");
             if (palmsRoot) UnityEngine.Object.DestroyImmediate(palmsRoot);
             palmsRoot = new GameObject("BeachPalms");
             if (beachRoot) palmsRoot.transform.SetParent(beachRoot.transform, false);
             var palmPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PalmTreePrefabPath);
-            if (palmPrefab)
+            var leaningPalmPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BeachPalmLeaningPrefabPath);
+            var almondPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BeachAlmondTreePrefabPath);
+            if (palmPrefab || leaningPalmPrefab || almondPrefab)
             {
-                Vector2[] palmCoords =
+                (Vector2 pos, int kind, float yaw)[] treeSpots =
                 {
-                    new Vector2(-24f, -29f), new Vector2(-26f, -18f), new Vector2(-23f, -8f),
-                    new Vector2(-19f, -31f), new Vector2(-14f, -33f),
-                    new Vector2(21f, -29f), new Vector2(24f, -19f), new Vector2(22f, -9f),
-                    new Vector2(16f, -31f), new Vector2(26f, -26f)
+                    (new Vector2(-24f, -29f), 1, 20f),
+                    (new Vector2(-26f, -18f), 2, 75f),
+                    (new Vector2(-23f, -8f),  0, 110f),
+                    (new Vector2(-19f, -33f), 1, -35f),
+                    (new Vector2(-10f, -34f), 2, 145f),
+                    (new Vector2(-1.5f, -34f), 1, 45f),
+                    (new Vector2(11.5f, -31.5f), 2, -25f),
+                    (new Vector2(10.5f, -35.5f), 1, 160f),
+                    (new Vector2(21f, -29f),  1, -60f),
+                    (new Vector2(24f, -19f),  2, 30f),
+                    (new Vector2(22f, -9f),   0, -110f),
+                    (new Vector2(26f, -26f),  1, 95f),
+                    (new Vector2(-31f, -24f), 2, 120f),
+                    (new Vector2(30f, -22f),  1, -80f)
                 };
-                for (var i = 0; i < palmCoords.Length; i++)
+                for (var i = 0; i < treeSpots.Length; i++)
                 {
-                    var p = palmCoords[i];
-                    var palm = (GameObject)PrefabUtility.InstantiatePrefab(palmPrefab, palmsRoot.transform);
-                    palm.name = $"BeachPalm_{i:00}";
-                    palm.transform.position = new Vector3(p.x, GroundYAt(p.x, p.y) - 0.05f, p.y);
-                    palm.transform.rotation = Quaternion.Euler(0f, i * 53f, 0f);
-                    var s = 0.92f + (i % 3) * 0.14f;
-                    palm.transform.localScale = new Vector3(s, s, s);
+                    var spot = treeSpots[i];
+                    var chosen = spot.kind == 2 ? (almondPrefab ?? palmPrefab)
+                        : spot.kind == 1 ? (leaningPalmPrefab ?? palmPrefab)
+                        : (palmPrefab ?? leaningPalmPrefab);
+                    if (!chosen) continue;
+                    var tree = (GameObject)PrefabUtility.InstantiatePrefab(chosen, palmsRoot.transform);
+                    tree.name = $"BeachTree_{i:00}";
+                    tree.transform.position = new Vector3(spot.pos.x, GroundYAt(spot.pos.x, spot.pos.y) - 0.05f, spot.pos.y);
+                    tree.transform.rotation = Quaternion.Euler(0f, spot.yaw, 0f);
+                    var s = 0.94f + (i % 3) * 0.12f;
+                    tree.transform.localScale = new Vector3(s, s, s);
                 }
             }
 
@@ -2222,7 +2308,7 @@ namespace ReefRescue.Editor
             WireNpc(pakHadi, "Pak Hadi", Portrait("T_PakHadi_Portrait"));
             WireNpc(ivanBeach, "Ivan", Portrait("T_Ivan_Portrait"));
 
-            // 6. Wire Shop player gear references cleanly
+            // 6. Wire Shop & Clinic player references cleanly
             if (shop && swim)
             {
                 var soShop = new SerializedObject(shop);
@@ -2231,6 +2317,25 @@ namespace ReefRescue.Editor
                 soShop.FindProperty("goggles").objectReferenceValue = swim.GetComponent<DangerGoggles>();
                 soShop.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(shop);
+            }
+
+            var clinicComp = UnityEngine.Object.FindAnyObjectByType<Clinic>(FindObjectsInactive.Include);
+            var spillToast = UnityEngine.Object.FindAnyObjectByType<SpillToast>(FindObjectsInactive.Include);
+            if (clinicComp)
+            {
+                var soClinic = new SerializedObject(clinicComp);
+                soClinic.FindProperty("health").objectReferenceValue = swim ? swim.GetComponent<PlayerHealth>() : null;
+                soClinic.FindProperty("wallet").objectReferenceValue = wallet;
+                soClinic.FindProperty("toast").objectReferenceValue = spillToast;
+                soClinic.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(clinicComp);
+            }
+            if (collector && clinicComp)
+            {
+                var soCol = new SerializedObject(collector);
+                soCol.FindProperty("clinic").objectReferenceValue = clinicComp;
+                soCol.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(collector);
             }
 
             // 7. Wire GameSessionController for all 3 zones & full story save/restore

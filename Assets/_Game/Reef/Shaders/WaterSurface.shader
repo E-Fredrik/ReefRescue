@@ -105,9 +105,9 @@ Shader "Reef Rescue/Water Surface"
                 float shoreWaveDamp = smoothstep(2.5, 14.0, posWS.z);
                 float height = _WaveAmp * (w1 * 0.48 + w2 * 0.28 + w3 * 0.16 + w4 * 0.08) * shoreWaveDamp;
 
-                // Tiny millimeter-scale shoreline lap (~3-5mm vertical max) so water stops right at coastline
+                // Gentle shoreline lap washing further onto beach slope without flooding dry sand
                 float swash = sin(t * _WaveSpeed + sin(posWS.x * 0.16) * 1.4 + cos(posWS.x * 0.07) * 0.7);
-                float swashLap = smoothstep(8.0, 2.0, posWS.z) * (_SwashReach * 0.09 * (0.5 + 0.5 * swash));
+                float swashLap = smoothstep(8.0, 1.5, posWS.z) * (_SwashReach * 0.42 * (0.5 + 0.5 * swash));
                 posWS.y += height + swashLap;
 
                 output.positionWS = posWS;
@@ -196,18 +196,19 @@ Shader "Reef Rescue/Water Surface"
                 float foamNoise = FoamFbm(posWS.xz * 1.65 + float2(time * 0.18, -_Time.y * 0.45));
                 float fineBubbles = Noise2D(posWS.xz * 5.2 + float2(0.0, -_Time.y * 0.8));
 
-                // 1) Narrow bubbly swash foam strictly hugging water-sand shoreline contact
-                float edgeFoamBand = (1.0 - smoothstep(0.008, 0.13 + 0.04 * input.swashState, verticalDepth)) * smoothstep(0.0, 0.008, rayWaterDepth);
-                float edgeLace = smoothstep(0.34, 0.72, foamNoise * 0.72 + fineBubbles * 0.45 + edgeFoamBand * 0.50);
-                float swashFoam = edgeFoamBand * edgeLace;
+                // 1) Extended frothy shoreline whitewater hugging water-sand contact further along coastline
+                float shoreLip = (1.0 - smoothstep(0.0, 0.065 + 0.025 * input.swashState, verticalDepth)) * smoothstep(0.0, 0.006, rayWaterDepth);
+                float edgeFoamBand = (1.0 - smoothstep(0.01, 0.34 + 0.10 * input.swashState, verticalDepth)) * smoothstep(0.0, 0.008, rayWaterDepth);
+                float edgeLace = smoothstep(0.22, 0.62, foamNoise * 0.74 + fineBubbles * 0.45 + edgeFoamBand * 0.55);
+                float swashFoam = saturate(edgeFoamBand * edgeLace + shoreLip * 0.85);
 
-                // 2) Rolling surf wave crests strictly offshore beyond shallows
-                float surfZone = smoothstep(14.0, 5.5, posWS.z) * smoothstep(3.8, 5.5, posWS.z) * smoothstep(0.18, 0.55, verticalDepth);
+                // 2) Rolling surf wave crests closer toward the coastline
+                float surfZone = smoothstep(15.0, 4.5, posWS.z) * smoothstep(1.2, 3.2, posWS.z) * smoothstep(0.06, 0.28, verticalDepth);
                 float waveLine = pow(saturate(sin(posWS.z * 0.42 + _Time.y * (_WaveSpeed * 1.15) + sin(posWS.x * 0.16) * 1.4)), 4.0);
                 float crestFoam = surfZone * waveLine * smoothstep(0.38, 0.75, foamNoise * 0.8 + fineBubbles * 0.35) * (0.45 + 0.55 * input.waveCrest);
 
-                float totalFoam = saturate(swashFoam * 1.05 + crestFoam * 0.75);
-                aboveRgb = lerp(aboveRgb, _FoamColor.rgb, totalFoam * 0.90);
+                float totalFoam = saturate(swashFoam * 1.2 + crestFoam * 0.85);
+                aboveRgb = lerp(aboveRgb, _FoamColor.rgb, totalFoam * 0.94);
                 half aboveAlpha = lerp(0.88, 0.99, saturate(depthOpacity * 0.85 + glance * 0.55 + offshore * 0.30)) * shoreFeather;
                 aboveAlpha = saturate(aboveAlpha + totalFoam * 0.35 * shoreFeather);
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ReefRescue.Player;
 using ReefRescue.Reef;
+using ReefRescue.TrashBeach;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,10 +16,34 @@ namespace ReefRescue.Editor
         const string WaterMeshPath = "Assets/_Game/Reef/Meshes/SM_WaterSurface.asset";
         const string WaterPrefabPath = "Assets/_Game/Reef/Prefabs/P_WaterSurface.prefab";
         const string WaterMatPath = "Assets/_Game/Reef/Materials/M_WaterSurface.mat";
+
         const string FerryPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_FerryBoat.prefab";
         const string FishingBoatPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_FishingBoat.prefab";
-        const string PalmFbxPath = "Assets/_Game/TrashBeach/Models/SK_PalmTree.fbx";
+        const string SailboatPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BaySailboat.prefab";
+        const string DinghyPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_LagoonDinghy.prefab";
+        const string SpeedboatPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BaySpeedboat.prefab";
+        const string JetSkiPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BayJetSki.prefab";
+        const string BeachPalmLeaningPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BeachPalmLeaning.prefab";
+        const string BeachAlmondTreePrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_BeachAlmondTree.prefab";
+
+        const string PelangiAtlasPath = "Assets/_Game/Reef/Textures/T_PelangiCoast_BaseColor.png";
         const string MaterialsFolder = "Assets/_Game/Reef/Materials/World";
+
+        const string IslandBroadFbx = "Assets/_Game/Reef/Models/SM_PelangiIslandBroad.fbx";
+        const string IslandPeakFbx = "Assets/_Game/Reef/Models/SM_PelangiIslandPeak.fbx";
+        const string IslandRidgeFbx = "Assets/_Game/Reef/Models/SM_PelangiIslandRidge.fbx";
+        const string ShophousesFbx = "Assets/_Game/Reef/Models/SM_PelangiShophouses.fbx";
+        const string CivicBlocksFbx = "Assets/_Game/Reef/Models/SM_PelangiCivicBlocks.fbx";
+        const string HarborWarehousesFbx = "Assets/_Game/Reef/Models/SM_PelangiHarborWarehouses.fbx";
+
+        const string BeachPalmLeaningFbx = "Assets/_Game/TrashBeach/Models/SM_BeachPalmLeaning.fbx";
+        const string BeachAlmondTreeFbx = "Assets/_Game/TrashBeach/Models/SM_BeachAlmondTree.fbx";
+        const string FerryFbx = "Assets/_Game/TrashBeach/Models/SM_PelangiFerry.fbx";
+        const string SailboatFbx = "Assets/_Game/TrashBeach/Models/SM_BaySailboat.fbx";
+        const string DinghyFbx = "Assets/_Game/TrashBeach/Models/SM_LagoonDinghy.fbx";
+        const string MotorboatFbx = "Assets/_Game/TrashBeach/Models/SM_HarborMotorboat.fbx";
+        const string SpeedboatFbx = "Assets/_Game/TrashBeach/Models/SM_BaySpeedboat.fbx";
+        const string JetSkiFbx = "Assets/_Game/TrashBeach/Models/SM_BayJetSki.fbx";
 
         [MenuItem("Reef Rescue/Build Boats, Water & World Backdrop")]
         public static void BuildAll()
@@ -26,21 +51,32 @@ namespace ReefRescue.Editor
             var waterMesh = BuildWaterSurfaceMesh();
             UpdateWaterSurfacePrefab(waterMesh);
             var mats = EnsureWorldMaterials();
-            var ferryPrefab = BuildFerryPrefab(mats);
-            var boatPrefab = BuildFishingBoatPrefab(mats);
+
+            var boats = new BoatPrefabs
+            {
+                ferry = BuildBoatPrefab("P_FerryBoat", FerryFbx, FerryPrefabPath, mats.pelangiCoast, 0.10f, 0.85f, 1.5f, 1.0f),
+                motorboat = BuildBoatPrefab("P_FishingBoat", MotorboatFbx, FishingBoatPrefabPath, mats.pelangiCoast, 0.13f, 1.15f, 2.4f, 1.6f),
+                sailboat = BuildBoatPrefab("P_BaySailboat", SailboatFbx, SailboatPrefabPath, mats.pelangiCoast, 0.14f, 1.05f, 3.0f, 1.8f),
+                dinghy = BuildBoatPrefab("P_LagoonDinghy", DinghyFbx, DinghyPrefabPath, mats.pelangiCoast, 0.15f, 1.25f, 3.4f, 2.1f),
+                speedboat = BuildBoatPrefab("P_BaySpeedboat", SpeedboatFbx, SpeedboatPrefabPath, mats.pelangiCoast, 0.14f, 1.30f, 2.8f, 1.9f),
+                jetski = BuildBoatPrefab("P_BayJetSki", JetSkiFbx, JetSkiPrefabPath, mats.pelangiCoast, 0.16f, 1.45f, 4.2f, 2.8f)
+            };
+
+            var palmLeaningPrefab = BuildTreePrefab("P_BeachPalmLeaning", BeachPalmLeaningFbx, BeachPalmLeaningPrefabPath, mats.pelangiCoastDoubleSided, 2.0f, 0.8f);
+            var almondTreePrefab = BuildTreePrefab("P_BeachAlmondTree", BeachAlmondTreeFbx, BeachAlmondTreePrefabPath, mats.pelangiCoast, 0.8f, 0.65f);
 
             var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             try
             {
                 ApplyWaterSurfaceInScene(waterMesh);
-                BuildWorldBackdropInScene(ferryPrefab, boatPrefab, mats);
+                BuildWorldBackdropInScene(boats, palmLeaningPrefab, almondTreePrefab, mats);
                 EnsurePlayerBoundary();
 
                 EditorSceneManager.MarkSceneDirty(scene);
                 if (!EditorSceneManager.SaveScene(scene))
                     throw new InvalidOperationException($"Failed saving {MainScenePath}");
 
-                Debug.Log($"[BoatAndWorldBuilder] Built SM_WaterSurface ({waterMesh.vertexCount} verts), ferry & fishing boats, coastal town backdrop, islands, lighthouse & perimeter buoys.");
+                Debug.Log($"[BoatAndWorldBuilder] Built SM_WaterSurface ({waterMesh.vertexCount} verts), 15 vessels, big city, mountains, trees & sky clouds.");
             }
             catch (Exception ex)
             {
@@ -51,7 +87,6 @@ namespace ReefRescue.Editor
 
         static Mesh BuildWaterSurfaceMesh()
         {
-            // Non-uniform X and Z spacing: ultra-fine near beach shoreline (z in -4.5..12), wider to horizon (-280..280, z to 360)
             var xCoords = BuildAxisCoords(-280f, -44f, 44f, 280f, 1.5f, 20.0f);
             var zList = new List<float>();
             for (var z = -4.5f; z <= 12.01f; z += 0.35f) zList.Add(z);
@@ -145,7 +180,7 @@ namespace ReefRescue.Editor
                 var waterMat = AssetDatabase.LoadAssetAtPath<Material>(WaterMatPath);
                 if (waterMat)
                 {
-                    if (waterMat.HasProperty("_SwashReach")) waterMat.SetFloat("_SwashReach", 0.05f);
+                    if (waterMat.HasProperty("_SwashReach")) waterMat.SetFloat("_SwashReach", 0.08f);
                     EditorUtility.SetDirty(waterMat);
                 }
                 if (mr && waterMat) mr.sharedMaterial = waterMat;
@@ -169,20 +204,25 @@ namespace ReefRescue.Editor
             EditorUtility.SetDirty(go);
         }
 
+        struct BoatPrefabs
+        {
+            public GameObject ferry;
+            public GameObject motorboat;
+            public GameObject sailboat;
+            public GameObject dinghy;
+            public GameObject speedboat;
+            public GameObject jetski;
+        }
+
         struct WorldMaterials
         {
-            public Material navyHull;
+            public Material pelangiCoast;
+            public Material pelangiCoastDoubleSided;
+            public Material cloud;
             public Material whiteCabin;
-            public Material coralTrim;
             public Material windowGlass;
-            public Material woodDeck;
             public Material grassHill;
-            public Material cliffRock;
-            public Material sandIsland;
             public Material pastelCream;
-            public Material pastelAqua;
-            public Material pastelPeach;
-            public Material terracottaRoof;
             public Material redBuoy;
         }
 
@@ -191,22 +231,74 @@ namespace ReefRescue.Editor
             if (!AssetDatabase.IsValidFolder(MaterialsFolder))
                 AssetDatabase.CreateFolder("Assets/_Game/Reef/Materials", "World");
 
+            var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(PelangiAtlasPath);
+            if (!atlas) throw new InvalidOperationException($"Missing atlas texture at {PelangiAtlasPath}");
+
             return new WorldMaterials
             {
-                navyHull = MakeLitMat("M_World_NavyHull", new Color(0.08f, 0.24f, 0.36f, 1f), 0.25f),
+                pelangiCoast = MakeAtlasMat("M_PelangiCoast", atlas, 0.12f, doubleSided: false),
+                pelangiCoastDoubleSided = MakeAtlasMat("M_PelangiCoast_DoubleSided", atlas, 0.10f, doubleSided: true),
+                cloud = MakeCloudMat(),
                 whiteCabin = MakeLitMat("M_World_WhiteCabin", new Color(0.95f, 0.96f, 0.94f, 1f), 0.2f),
-                coralTrim = MakeLitMat("M_World_CoralTrim", new Color(0.96f, 0.48f, 0.32f, 1f), 0.2f),
                 windowGlass = MakeLitMat("M_World_Glass", new Color(0.24f, 0.62f, 0.72f, 1f), 0.75f),
-                woodDeck = MakeLitMat("M_World_WoodDeck", new Color(0.56f, 0.37f, 0.22f, 1f), 0.1f),
                 grassHill = MakeLitMat("M_World_GrassHill", new Color(0.32f, 0.62f, 0.36f, 1f), 0.05f),
-                cliffRock = MakeLitMat("M_World_CliffRock", new Color(0.42f, 0.47f, 0.50f, 1f), 0.08f),
-                sandIsland = MakeLitMat("M_World_SandIsland", new Color(0.90f, 0.79f, 0.58f, 1f), 0.05f),
                 pastelCream = MakeLitMat("M_World_TownCream", new Color(0.94f, 0.89f, 0.78f, 1f), 0.08f),
-                pastelAqua = MakeLitMat("M_World_TownAqua", new Color(0.56f, 0.82f, 0.83f, 1f), 0.08f),
-                pastelPeach = MakeLitMat("M_World_TownPeach", new Color(0.96f, 0.72f, 0.54f, 1f), 0.08f),
-                terracottaRoof = MakeLitMat("M_World_Roof", new Color(0.84f, 0.42f, 0.30f, 1f), 0.1f),
                 redBuoy = MakeLitMat("M_World_RedBuoy", new Color(0.92f, 0.22f, 0.20f, 1f), 0.3f)
             };
+        }
+
+        static Material MakeAtlasMat(string name, Texture2D atlas, float smoothness, bool doubleSided)
+        {
+            var path = $"{MaterialsFolder}/{name}.mat";
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat)
+            {
+                mat = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", atlas);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", atlas);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", doubleSided ? 0f : 2f);
+            if (doubleSided) mat.EnableKeyword("_DOUBLE_SIDED_NORMALS");
+            else mat.DisableKeyword("_DOUBLE_SIDED_NORMALS");
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        static Material MakeCloudMat()
+        {
+            var path = $"{MaterialsFolder}/M_World_Cloud.mat";
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat)
+            {
+                mat = new Material(shader) { name = "M_World_Cloud" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.98f, 0.99f, 1.0f, 1f));
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", new Color(0.98f, 0.99f, 1.0f, 1f));
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0f);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", new Color(0.32f, 0.36f, 0.40f, 1f));
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         static Material MakeLitMat(string name, Color color, float smoothness)
@@ -230,64 +322,98 @@ namespace ReefRescue.Editor
             return mat;
         }
 
-        static GameObject BuildFerryPrefab(WorldMaterials mats)
+        public static void ApplyMaterialRecursive(GameObject root, Material mat)
         {
-            var root = new GameObject("P_FerryBoat");
-            root.AddComponent<BoatBob>();
+            if (!root || !mat) return;
+            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var count = Mathf.Max(1, mr.sharedMaterials.Length);
+                var arr = new Material[count];
+                for (var i = 0; i < count; i++) arr[i] = mat;
+                mr.sharedMaterials = arr;
+            }
+        }
+
+        static Bounds CombinedLocalBounds(GameObject root)
+        {
+            var rends = root.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) return new Bounds(Vector3.zero, Vector3.one);
+            var b = rends[0].bounds;
+            for (var i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+            return b;
+        }
+
+        static void ConfigureBoatBob(BoatBob bob, float heaveAmp, float heaveSpeed, float rollDeg, float pitchDeg, Vector3 patrolAmp, float patrolSpeed = 0.08f)
+        {
+            var so = new SerializedObject(bob);
+            so.FindProperty("heaveAmplitude").floatValue = heaveAmp;
+            so.FindProperty("heaveSpeed").floatValue = heaveSpeed;
+            so.FindProperty("rollAmplitudeDeg").floatValue = rollDeg;
+            so.FindProperty("pitchAmplitudeDeg").floatValue = pitchDeg;
+            so.FindProperty("patrolAmplitude").vector3Value = patrolAmp;
+            so.FindProperty("patrolSpeed").floatValue = patrolSpeed;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static GameObject BuildBoatPrefab(
+            string prefabName,
+            string fbxPath,
+            string prefabPath,
+            Material atlasMat,
+            float heaveAmp,
+            float heaveSpeed,
+            float rollDeg,
+            float pitchDeg)
+        {
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (!fbx) throw new InvalidOperationException($"Missing boat FBX: {fbxPath}");
+
+            var root = new GameObject(prefabName);
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
+            visual.name = System.IO.Path.GetFileNameWithoutExtension(fbxPath);
+            ApplyMaterialRecursive(visual, atlasMat);
+
+            var bob = root.AddComponent<BoatBob>();
+            ConfigureBoatBob(bob, heaveAmp, heaveSpeed, rollDeg, pitchDeg, Vector3.zero);
+
+            var b = CombinedLocalBounds(visual);
             var col = root.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 1.4f, 0f);
-            col.size = new Vector3(6.2f, 4.4f, 20f);
+            col.center = b.center;
+            col.size = new Vector3(Mathf.Max(0.8f, b.size.x * 0.92f), Mathf.Max(0.9f, b.size.y * 0.85f), Mathf.Max(1.2f, b.size.z * 0.94f));
 
-            // Hull lower & upper body
-            AddPart("HullBase", PrimitiveType.Cube, root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(5.6f, 1.8f, 18.5f), mats.navyHull);
-            AddPart("HullBow", PrimitiveType.Cube, root.transform, new Vector3(0f, 0.55f, 9.6f), new Vector3(4.0f, 1.9f, 3.4f), mats.navyHull, Quaternion.Euler(0f, 45f, 0f));
-            AddPart("WaterlineStripe", PrimitiveType.Cube, root.transform, new Vector3(0f, 1.45f, 0f), new Vector3(5.8f, 0.35f, 19.0f), mats.coralTrim);
-            AddPart("MainDeck", PrimitiveType.Cube, root.transform, new Vector3(0f, 1.75f, 0f), new Vector3(5.8f, 0.25f, 19.4f), mats.woodDeck);
-
-            // Passenger lower & upper cabins
-            AddPart("LowerCabin", PrimitiveType.Cube, root.transform, new Vector3(0f, 2.85f, -0.8f), new Vector3(4.8f, 2.0f, 12.8f), mats.whiteCabin);
-            AddPart("LowerWindowsL", PrimitiveType.Cube, root.transform, new Vector3(-2.42f, 3.0f, -0.8f), new Vector3(0.08f, 0.85f, 10.6f), mats.windowGlass);
-            AddPart("LowerWindowsR", PrimitiveType.Cube, root.transform, new Vector3(2.42f, 3.0f, -0.8f), new Vector3(0.08f, 0.85f, 10.6f), mats.windowGlass);
-
-            AddPart("UpperDeckFloor", PrimitiveType.Cube, root.transform, new Vector3(0f, 3.95f, -0.6f), new Vector3(5.1f, 0.22f, 13.8f), mats.coralTrim);
-            AddPart("Wheelhouse", PrimitiveType.Cube, root.transform, new Vector3(0f, 4.95f, 2.6f), new Vector3(4.0f, 1.8f, 4.6f), mats.whiteCabin);
-            AddPart("BridgeVisor", PrimitiveType.Cube, root.transform, new Vector3(0f, 5.15f, 3.1f), new Vector3(4.12f, 0.8f, 3.9f), mats.windowGlass);
-            AddPart("CabinRoof", PrimitiveType.Cube, root.transform, new Vector3(0f, 5.95f, 2.5f), new Vector3(4.3f, 0.24f, 5.0f), mats.whiteCabin);
-
-            // Twin funnels & mast
-            AddPart("FunnelL", PrimitiveType.Cylinder, root.transform, new Vector3(-1.1f, 5.2f, -4.4f), new Vector3(0.75f, 1.3f, 0.75f), mats.navyHull);
-            AddPart("FunnelCapL", PrimitiveType.Cylinder, root.transform, new Vector3(-1.1f, 6.2f, -4.4f), new Vector3(0.78f, 0.3f, 0.78f), mats.coralTrim);
-            AddPart("FunnelR", PrimitiveType.Cylinder, root.transform, new Vector3(1.1f, 5.2f, -4.4f), new Vector3(0.75f, 1.3f, 0.75f), mats.navyHull);
-            AddPart("FunnelCapR", PrimitiveType.Cylinder, root.transform, new Vector3(1.1f, 6.2f, -4.4f), new Vector3(0.78f, 0.3f, 0.78f), mats.coralTrim);
-            AddPart("RadarMast", PrimitiveType.Cylinder, root.transform, new Vector3(0f, 6.9f, 2.8f), new Vector3(0.16f, 0.9f, 0.16f), mats.whiteCabin);
-
-            // Railings & benches
-            AddPart("BowRail", PrimitiveType.Cube, root.transform, new Vector3(0f, 2.25f, 9.1f), new Vector3(4.4f, 0.12f, 0.12f), mats.whiteCabin);
-            AddPart("SideRailL", PrimitiveType.Cube, root.transform, new Vector3(-2.82f, 2.25f, 0f), new Vector3(0.12f, 0.12f, 18.2f), mats.whiteCabin);
-            AddPart("SideRailR", PrimitiveType.Cube, root.transform, new Vector3(2.82f, 2.25f, 0f), new Vector3(0.12f, 0.12f, 18.2f), mats.whiteCabin);
-
-            var saved = PrefabUtility.SaveAsPrefabAsset(root, FerryPrefabPath);
+            var saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             UnityEngine.Object.DestroyImmediate(root);
             return saved;
         }
 
-        static GameObject BuildFishingBoatPrefab(WorldMaterials mats)
+        static GameObject BuildTreePrefab(
+            string prefabName,
+            string fbxPath,
+            string prefabPath,
+            Material mat,
+            float swayAngle,
+            float swaySpeed)
         {
-            var root = new GameObject("P_FishingBoat");
-            root.AddComponent<BoatBob>();
-            var col = root.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 0.9f, 0f);
-            col.size = new Vector3(2.8f, 2.2f, 7.6f);
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (!fbx) throw new InvalidOperationException($"Missing tree FBX: {fbxPath}");
 
-            AddPart("Hull", PrimitiveType.Cube, root.transform, new Vector3(0f, 0.3f, 0f), new Vector3(2.5f, 1.1f, 6.8f), mats.whiteCabin);
-            AddPart("HullTrim", PrimitiveType.Cube, root.transform, new Vector3(0f, 0.85f, 0f), new Vector3(2.62f, 0.24f, 7.0f), mats.pastelAqua);
-            AddPart("Deck", PrimitiveType.Cube, root.transform, new Vector3(0f, 0.95f, 0f), new Vector3(2.3f, 0.14f, 6.4f), mats.woodDeck);
-            AddPart("Cabin", PrimitiveType.Cube, root.transform, new Vector3(0f, 1.65f, 0.7f), new Vector3(1.8f, 1.3f, 2.2f), mats.whiteCabin);
-            AddPart("CabinWindow", PrimitiveType.Cube, root.transform, new Vector3(0f, 1.8f, 0.7f), new Vector3(1.86f, 0.5f, 1.6f), mats.windowGlass);
-            AddPart("Canopy", PrimitiveType.Cube, root.transform, new Vector3(0f, 2.38f, 0.4f), new Vector3(2.1f, 0.14f, 3.0f), mats.coralTrim);
-            AddPart("Mast", PrimitiveType.Cylinder, root.transform, new Vector3(0f, 2.8f, 2.3f), new Vector3(0.10f, 1.8f, 0.10f), mats.woodDeck);
+            var root = new GameObject(prefabName);
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
+            visual.name = System.IO.Path.GetFileNameWithoutExtension(fbxPath);
+            ApplyMaterialRecursive(visual, mat);
 
-            var saved = PrefabUtility.SaveAsPrefabAsset(root, FishingBoatPrefabPath);
+            var cap = root.AddComponent<CapsuleCollider>();
+            cap.center = new Vector3(0f, 1.8f, 0f);
+            cap.radius = 0.30f;
+            cap.height = 3.6f;
+
+            var sway = root.AddComponent<PalmSway>();
+            var so = new SerializedObject(sway);
+            so.FindProperty("swayAngle").floatValue = swayAngle;
+            so.FindProperty("swaySpeed").floatValue = swaySpeed;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             UnityEngine.Object.DestroyImmediate(root);
             return saved;
         }
@@ -299,7 +425,8 @@ namespace ReefRescue.Editor
             Vector3 localPos,
             Vector3 localScale,
             Material mat,
-            Quaternion? localRot = null)
+            Quaternion? localRot = null,
+            bool shadows = true)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -310,127 +437,234 @@ namespace ReefRescue.Editor
             var col = go.GetComponent<Collider>();
             if (col) UnityEngine.Object.DestroyImmediate(col);
             var mr = go.GetComponent<MeshRenderer>();
-            if (mr && mat) mr.sharedMaterial = mat;
+            if (mr)
+            {
+                if (mat) mr.sharedMaterial = mat;
+                if (!shadows)
+                {
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                }
+            }
             return go;
         }
 
-        static void BuildWorldBackdropInScene(GameObject ferryPrefab, GameObject boatPrefab, WorldMaterials mats)
+        static GameObject SpawnStaticModel(string fbxPath, string name, Transform parent, Vector3 pos, float yaw, Vector3 scale, Material mat)
+        {
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (!fbx) throw new InvalidOperationException($"Missing FBX: {fbxPath}");
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(fbx, parent);
+            go.name = name;
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = scale;
+            ApplyMaterialRecursive(go, mat);
+            return go;
+        }
+
+        static void BuildWorldBackdropInScene(BoatPrefabs boats, GameObject palmLeaningPrefab, GameObject almondTreePrefab, WorldMaterials mats)
         {
             var existing = GameObject.Find("WorldBackdrop");
             if (existing) UnityEngine.Object.DestroyImmediate(existing);
 
             var root = new GameObject("WorldBackdrop");
 
-            // 1. Boats & Ferries in the Bay
+            // 1. Boats & JetSkis sprinkled around Pelangi Bay (origins on waterline y = 0)
             var boatsRoot = new GameObject("Boats");
             boatsRoot.transform.SetParent(root.transform, false);
-            var ferryMain = (GameObject)PrefabUtility.InstantiatePrefab(ferryPrefab, boatsRoot.transform);
-            ferryMain.name = "Ferry_BayCruise";
-            ferryMain.transform.position = new Vector3(25f, -0.22f, 58f);
-            ferryMain.transform.rotation = Quaternion.Euler(0f, -38f, 0f);
 
-            var ferryOuter = (GameObject)PrefabUtility.InstantiatePrefab(ferryPrefab, boatsRoot.transform);
-            ferryOuter.name = "Ferry_OuterChannel";
-            ferryOuter.transform.position = new Vector3(-42f, -0.22f, 88f);
-            ferryOuter.transform.rotation = Quaternion.Euler(0f, 62f, 0f);
+            void SpawnVessel(GameObject prefab, string name, Vector3 pos, float yaw, Vector3 patrolAmp, float patrolSpeed = 0.08f)
+            {
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, boatsRoot.transform);
+                inst.name = name;
+                inst.transform.position = pos;
+                inst.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                if (patrolAmp.sqrMagnitude > 0.001f && inst.TryGetComponent<BoatBob>(out var bob))
+                {
+                    var so = new SerializedObject(bob);
+                    so.FindProperty("patrolAmplitude").vector3Value = patrolAmp;
+                    so.FindProperty("patrolSpeed").floatValue = patrolSpeed;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
 
-            var boatL = (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, boatsRoot.transform);
-            boatL.name = "FishingBoat_West";
-            boatL.transform.position = new Vector3(-22f, -0.16f, 22f);
-            boatL.transform.rotation = Quaternion.Euler(0f, 28f, 0f);
+            // 2 Ferries
+            SpawnVessel(boats.ferry, "Ferry_BayCruise", new Vector3(34f, 0f, 58f), -42f, new Vector3(1.5f, 0f, 2.5f), 0.05f);
+            SpawnVessel(boats.ferry, "Ferry_OuterChannel", new Vector3(-54f, 0f, 128f), 58f, new Vector3(2.5f, 0f, 3.0f), 0.045f);
+            // 3 Sailboats
+            SpawnVessel(boats.sailboat, "Sailboat_WestLagoon", new Vector3(-32f, 0f, 38f), 35f, new Vector3(1.8f, 0f, 2.2f), 0.07f);
+            SpawnVessel(boats.sailboat, "Sailboat_CoralGarden", new Vector3(44f, 0f, 118f), -65f, new Vector3(2.2f, 0f, 2.8f), 0.06f);
+            SpawnVessel(boats.sailboat, "Sailboat_OuterBay", new Vector3(-28f, 0f, 194f), 112f, new Vector3(2.6f, 0f, 2.4f), 0.055f);
+            // 2 Lagoon Dinghies
+            SpawnVessel(boats.dinghy, "Dinghy_WestShallows", new Vector3(-20f, 0f, 18f), 24f, new Vector3(0.8f, 0f, 0.8f), 0.09f);
+            SpawnVessel(boats.dinghy, "Dinghy_EastDock", new Vector3(29f, 0f, 29f), -30f, new Vector3(0.9f, 0f, 1.0f), 0.085f);
+            // 3 Harbor Motorboats
+            SpawnVessel(boats.motorboat, "FishingBoat_East", new Vector3(27f, 0f, 16f), -18f, new Vector3(1.0f, 0f, 1.4f), 0.07f);
+            SpawnVessel(boats.motorboat, "FishingBoat_WestMid", new Vector3(-38f, 0f, 76f), 48f, new Vector3(1.8f, 0f, 2.0f), 0.065f);
+            SpawnVessel(boats.motorboat, "FishingBoat_DeepEast", new Vector3(40f, 0f, 168f), -125f, new Vector3(2.0f, 0f, 2.2f), 0.06f);
+            // 2 Speedboats
+            SpawnVessel(boats.speedboat, "Speedboat_West", new Vector3(-16f, 0f, 48f), 72f, new Vector3(2.4f, 0f, 1.5f), 0.11f);
+            SpawnVessel(boats.speedboat, "Speedboat_East", new Vector3(34f, 0f, 94f), -55f, new Vector3(2.6f, 0f, 2.2f), 0.10f);
+            // 3 JetSkis
+            SpawnVessel(boats.jetski, "JetSki_WestShore", new Vector3(-24f, 0f, 14f), 15f, new Vector3(1.8f, 0f, 1.6f), 0.16f);
+            SpawnVessel(boats.jetski, "JetSki_EastShore", new Vector3(21f, 0f, 22f), -40f, new Vector3(1.6f, 0f, 1.9f), 0.15f);
+            SpawnVessel(boats.jetski, "JetSki_MidBay", new Vector3(-31f, 0f, 62f), 85f, new Vector3(2.5f, 0f, 2.2f), 0.14f);
 
-            var boatR = (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, boatsRoot.transform);
-            boatR.name = "SnorkelBoat_East";
-            boatR.transform.position = new Vector3(23f, -0.16f, 26f);
-            boatR.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
-
-            // 2. Coastal Town & Rolling Green Hills behind the Beach (z = -46 .. -135)
+            // 2. Big Coastal City between beach land and mountains behind the shops
             var townRoot = new GameObject("CoastalTownAndHills");
             townRoot.transform.SetParent(root.transform, false);
 
-            // Broad coastal ground shelf connecting seamlessly behind Beach
-            AddPart("TownGround", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, -0.5f, -86f), new Vector3(240f, 2f, 100f), mats.grassHill);
-            AddPart("BoardwalkRoad", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, 0.56f, -44f), new Vector3(110f, 0.25f, 8f), mats.pastelCream);
+            AddPart("TownGround", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, -0.5f, -112f), new Vector3(360f, 2f, 152f), mats.grassHill);
+            AddPart("BoardwalkRoad", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, 0.55f, -43.5f), new Vector3(220f, 0.22f, 7.5f), mats.pastelCream);
 
-            var rng = new System.Random(1402);
-            Material[] buildingWalls = { mats.pastelCream, mats.pastelAqua, mats.pastelPeach, mats.whiteCabin };
-            for (var i = 0; i < 24; i++)
+            const float groundTopY = 0.5f;
+
+            // Row 1: Waterfront Promenade (Z = -51..-55)
+            float[] row1X = { -96f, -77f, -58f, -39f, -20f, -1f, 18f, 37f, 57f, 78f, 98f };
+            for (var i = 0; i < row1X.Length; i++)
             {
-                var bx = -64f + i * 5.6f + ((float)rng.NextDouble() - 0.5f) * 1.4f;
-                var bz = -54f - (i % 3) * 11f - (float)rng.NextDouble() * 5f;
-                var w = 3.8f + (float)rng.NextDouble() * 3.0f;
-                var h = 3.2f + (i % 4 == 0 ? 5.5f : (float)rng.NextDouble() * 3.8f);
-                var d = 3.6f + (float)rng.NextDouble() * 2.4f;
-                var wallMat = buildingWalls[i % buildingWalls.Length];
-
-                var bldg = AddPart($"TownBuilding_{i:00}", PrimitiveType.Cube, townRoot.transform, new Vector3(bx, 0.5f + h * 0.5f, bz), new Vector3(w, h, d), wallMat);
-                AddPart($"Roof_{i:00}", PrimitiveType.Cube, bldg.transform, new Vector3(0f, 0.54f, 0f), new Vector3(1.06f, 0.14f, 1.06f), mats.terracottaRoof);
-                AddPart($"Window_{i:00}", PrimitiveType.Cube, bldg.transform, new Vector3(0f, 0.1f, 0.51f), new Vector3(0.65f, 0.35f, 0.04f), mats.windowGlass);
+                var x = row1X[i];
+                var isWarehouse = i == 0 || i >= 8;
+                var fbx = isWarehouse ? HarborWarehousesFbx : ShophousesFbx;
+                var z = isWarehouse ? -54f : -51.5f;
+                var yaw = (i % 3 - 1) * 4f;
+                var s = isWarehouse ? 1.05f : 1.0f + (i % 2) * 0.08f;
+                SpawnStaticModel(fbx, $"CityRow1_{i:00}", townRoot.transform, new Vector3(x, groundTopY, z), yaw, new Vector3(s, s, s), mats.pelangiCoast);
             }
 
-            // Rolling coastal hills framing background skyline
-            for (var i = 0; i < 11; i++)
+            // Row 2: Mid-Town Boulevard (Z = -68..-74)
+            float[] row2X = { -98f, -79f, -60f, -42f, -24f, -6f, 12f, 30f, 49f, 68f, 88f, 106f };
+            for (var i = 0; i < row2X.Length; i++)
             {
-                var hx = -115f + i * 23f;
-                var hz = -95f - (i % 2) * 18f;
-                var radius = 26f + (i % 3) * 10f;
-                var height = 14f + (i % 4) * 5.5f;
-                AddPart($"CoastalHill_{i:00}", PrimitiveType.Sphere, townRoot.transform, new Vector3(hx, 0f, hz), new Vector3(radius, height, radius * 0.85f), mats.grassHill);
+                var fbx = (i % 3 == 1) ? ShophousesFbx : (i == 0 || i == row2X.Length - 1 ? HarborWarehousesFbx : CivicBlocksFbx);
+                var z = -69f - (i % 2) * 4.5f;
+                var hScale = fbx == CivicBlocksFbx ? 0.95f + (i % 3) * 0.18f : 1.05f;
+                var yaw = (i % 2 == 0 ? 3f : -3f);
+                SpawnStaticModel(fbx, $"CityRow2_{i:00}", townRoot.transform, new Vector3(row2X[i], groundTopY, z), yaw, new Vector3(1.05f, hScale, 1.05f), mats.pelangiCoast);
             }
 
-            // Scatter background palm trees along the town promenade
-            var palmAsset = AssetDatabase.LoadAssetAtPath<GameObject>(PalmFbxPath);
-            if (palmAsset)
+            // Row 3: Downtown Skyline (Z = -88..-96)
+            float[] row3X = { -92f, -73f, -55f, -37f, -19f, -1f, 17f, 35f, 54f, 73f, 92f };
+            for (var i = 0; i < row3X.Length; i++)
             {
-                for (var i = 0; i < 12; i++)
-                {
-                    var px = -48f + i * 8.6f;
-                    var pz = -40f - (i % 2) * 5.5f;
-                    var palm = (GameObject)PrefabUtility.InstantiatePrefab(palmAsset, townRoot.transform);
-                    palm.name = $"TownPalm_{i:00}";
-                    palm.transform.position = new Vector3(px, 0.5f, pz);
-                    palm.transform.rotation = Quaternion.Euler(0f, i * 47f, 0f);
-                    var s = 0.9f + (i % 3) * 0.2f;
-                    palm.transform.localScale = new Vector3(s, s, s);
-                }
+                var fbx = (i % 4 == 2) ? ShophousesFbx : CivicBlocksFbx;
+                var z = -88f - (i % 3) * 3.5f;
+                var hScale = fbx == CivicBlocksFbx ? 1.15f + (i % 3) * 0.25f : 1.15f;
+                var yaw = ((i * 7) % 11 - 5) * 1.2f;
+                SpawnStaticModel(fbx, $"CityRow3_{i:00}", townRoot.transform, new Vector3(row3X[i], groundTopY, z), yaw, new Vector3(1.1f, hScale, 1.1f), mats.pelangiCoast);
             }
 
-            // 3. Left & Right Headland Peninsulas framing all 3 zones along Z = -24 .. 265
-            var headlandsRoot = new GameObject("BayHeadlands");
-            headlandsRoot.transform.SetParent(root.transform, false);
-            for (var side = -1; side <= 1; side += 2)
+            // Row 4: Foothill District against Mountains (Z = -106..-114)
+            float[] row4X = { -84f, -64f, -44f, -24f, -4f, 16f, 36f, 56f, 76f, 96f };
+            for (var i = 0; i < row4X.Length; i++)
             {
-                var label = side < 0 ? "West" : "East";
-                for (var k = 0; k < 12; k++)
-                {
-                    var hx = side * (54f + (k % 3) * 7f + k * 2.5f);
-                    var hz = -24f + k * 24f;
-                    var sx = 24f + (k % 2) * 8f;
-                    var sy = 9f + (k % 3) * 4.5f;
-                    var sz = 28f;
-                    AddPart($"HeadlandCliff_{label}_{k}", PrimitiveType.Sphere, headlandsRoot.transform, new Vector3(hx, 1.5f, hz), new Vector3(sx, sy, sz), mats.cliffRock);
-                    AddPart($"HeadlandCap_{label}_{k}", PrimitiveType.Sphere, headlandsRoot.transform, new Vector3(hx, sy * 0.35f + 1.5f, hz), new Vector3(sx * 0.88f, sy * 0.65f, sz * 0.88f), mats.grassHill);
-                    AddPart($"HeadlandBeach_{label}_{k}", PrimitiveType.Cylinder, headlandsRoot.transform, new Vector3(hx - side * sx * 0.35f, -0.3f, hz), new Vector3(10f, 0.6f, 14f), mats.sandIsland);
-                }
+                var fbx = (i % 3 == 0) ? HarborWarehousesFbx : CivicBlocksFbx;
+                var z = -107f - (i % 2) * 5f;
+                var hScale = fbx == CivicBlocksFbx ? 1.25f + (i % 2) * 0.30f : 1.1f;
+                SpawnStaticModel(fbx, $"CityRow4_{i:00}", townRoot.transform, new Vector3(row4X[i], groundTopY, z), (i % 2 == 0 ? 5f : -5f), new Vector3(1.15f, hScale, 1.15f), mats.pelangiCoast);
             }
 
-            // 4. Distant Tropical Islands & Coastal Lighthouse across the Horizon beyond Zone 3 (z = 295 .. 345)
-            var islandsRoot = new GameObject("HorizonIslandsAndLighthouse");
-            islandsRoot.transform.SetParent(root.transform, false);
+            // New Beach Trees along town boardwalk & street pockets
+            for (var i = 0; i < 20; i++)
+            {
+                var px = -92f + i * 9.7f;
+                var pz = (i % 2 == 0) ? -40.8f : -46.8f;
+                var treePrefab = (i % 3 == 1) ? almondTreePrefab : palmLeaningPrefab;
+                var tree = (GameObject)PrefabUtility.InstantiatePrefab(treePrefab, townRoot.transform);
+                tree.name = $"TownTree_{i:00}";
+                tree.transform.position = new Vector3(px, groundTopY, pz);
+                tree.transform.rotation = Quaternion.Euler(0f, i * 43f, 0f);
+                var s = 0.92f + (i % 3) * 0.14f;
+                tree.transform.localScale = new Vector3(s, s, s);
+            }
 
-            BuildIsland(islandsRoot.transform, "Island_WestLighthouse", new Vector3(-68f, -0.4f, 298f), 40f, 16f, mats, palmAsset);
-            BuildIsland(islandsRoot.transform, "Island_Center", new Vector3(14f, -0.4f, 338f), 52f, 20f, mats, palmAsset);
-            BuildIsland(islandsRoot.transform, "Island_East", new Vector3(88f, -0.4f, 310f), 44f, 17f, mats, palmAsset);
+            // 3. Mountain Backdrop: behind city + bay headlands + horizon islands
+            var mountainsRoot = new GameObject("MountainBackdrop");
+            mountainsRoot.transform.SetParent(root.transform, false);
 
-            // Stylized Red & White Lighthouse on West Island
+            // Behind city skyline (Z = -132 .. -176)
+            (string fbx, Vector3 pos, float yaw, float sx, float sy, float sz)[] backMountains =
+            {
+                (IslandRidgeFbx, new Vector3(-165f, -1.2f, -148f), 14f, 1.7f, 1.8f, 1.6f),
+                (IslandPeakFbx,  new Vector3(-118f, -1.2f, -152f), -22f, 1.8f, 2.0f, 1.7f),
+                (IslandBroadFbx, new Vector3(-72f,  -1.2f, -142f), 8f,   1.6f, 1.7f, 1.5f),
+                (IslandPeakFbx,  new Vector3(-24f,  -1.2f, -162f), 28f,  2.0f, 2.2f, 1.8f),
+                (IslandRidgeFbx, new Vector3(18f,   -1.2f, -138f), -10f, 1.7f, 1.75f, 1.5f),
+                (IslandPeakFbx,  new Vector3(64f,   -1.2f, -158f), -32f, 1.95f, 2.15f, 1.7f),
+                (IslandBroadFbx, new Vector3(114f,  -1.2f, -146f), 19f,  1.65f, 1.8f, 1.5f),
+                (IslandPeakFbx,  new Vector3(162f,  -1.2f, -156f), -18f, 1.85f, 2.0f, 1.7f),
+                (IslandRidgeFbx, new Vector3(-2f,   -1.2f, -182f), 4f,   2.2f, 2.35f, 1.9f),
+            };
+            for (var i = 0; i < backMountains.Length; i++)
+            {
+                var m = backMountains[i];
+                SpawnStaticModel(m.fbx, $"BackdropMountain_{i:00}", mountainsRoot.transform, m.pos, m.yaw, new Vector3(m.sx, m.sy, m.sz), mats.pelangiCoast);
+            }
+
+            // West & East Bay Headlands framing all 3 zones (kept safely outside playable X = +-46)
+            (string fbx, Vector3 pos, float yaw, float scale)[] headlands =
+            {
+                (IslandBroadFbx, new Vector3(-92f,  -0.8f, -10f),  78f, 1.15f),
+                (IslandRidgeFbx, new Vector3(-106f, -0.8f, 54f),   88f, 1.25f),
+                (IslandPeakFbx,  new Vector3(-98f,  -0.8f, 118f),  72f, 1.20f),
+                (IslandBroadFbx, new Vector3(-112f, -0.8f, 182f),  95f, 1.30f),
+                (IslandRidgeFbx, new Vector3(-102f, -0.8f, 242f),  66f, 1.25f),
+                (IslandBroadFbx, new Vector3(92f,   -0.8f, -6f),  -76f, 1.15f),
+                (IslandPeakFbx,  new Vector3(104f,  -0.8f, 58f),  -84f, 1.20f),
+                (IslandRidgeFbx, new Vector3(108f,  -0.8f, 124f), -92f, 1.30f),
+                (IslandBroadFbx, new Vector3(98f,   -0.8f, 188f), -70f, 1.25f),
+                (IslandPeakFbx,  new Vector3(106f,  -0.8f, 246f), -82f, 1.25f),
+            };
+            for (var i = 0; i < headlands.Length; i++)
+            {
+                var h = headlands[i];
+                SpawnStaticModel(h.fbx, $"HeadlandMountain_{i:00}", mountainsRoot.transform, h.pos, h.yaw, new Vector3(h.scale, h.scale, h.scale), mats.pelangiCoast);
+            }
+
+            // Distant Horizon Islands beyond Zone 3 (z = 305 .. 365)
+            SpawnStaticModel(IslandBroadFbx, "HorizonIsland_West", mountainsRoot.transform, new Vector3(-86f, -0.6f, 312f), 22f, new Vector3(1.25f, 1.25f, 1.25f), mats.pelangiCoast);
+            SpawnStaticModel(IslandPeakFbx, "HorizonIsland_Center", mountainsRoot.transform, new Vector3(12f, -0.6f, 355f), -16f, new Vector3(1.45f, 1.45f, 1.45f), mats.pelangiCoast);
+            SpawnStaticModel(IslandRidgeFbx, "HorizonIsland_East", mountainsRoot.transform, new Vector3(104f, -0.6f, 322f), -28f, new Vector3(1.30f, 1.30f, 1.30f), mats.pelangiCoast);
+
+            // Stylized Red & White Lighthouse perched on West Horizon Island shoulder
             var lh = new GameObject("CoastalLighthouse");
-            lh.transform.SetParent(islandsRoot.transform, false);
-            lh.transform.position = new Vector3(-62f, 5.8f, 294f);
+            lh.transform.SetParent(mountainsRoot.transform, false);
+            lh.transform.position = new Vector3(-62f, 11.5f, 304f);
             AddPart("TowerWhite1", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 2f, 0f), new Vector3(3.2f, 2f, 3.2f), mats.whiteCabin);
             AddPart("TowerRed", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 5.5f, 0f), new Vector3(2.8f, 1.5f, 2.8f), mats.redBuoy);
             AddPart("TowerWhite2", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 8.5f, 0f), new Vector3(2.5f, 1.5f, 2.5f), mats.whiteCabin);
             AddPart("LanternGlass", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 10.6f, 0f), new Vector3(2.0f, 0.9f, 2.0f), mats.windowGlass);
             AddPart("LanternCap", PrimitiveType.Sphere, lh.transform, new Vector3(0f, 11.7f, 0f), new Vector3(2.4f, 1.4f, 2.4f), mats.redBuoy);
+
+            // 4. Stylized Drifting Sky Clouds
+            var cloudsRoot = new GameObject("SkyClouds");
+            cloudsRoot.transform.SetParent(root.transform, false);
+            var cloudRng = new System.Random(2026);
+            for (var i = 0; i < 26; i++)
+            {
+                var cx = -290f + (i / 25f) * 580f + ((float)cloudRng.NextDouble() - 0.5f) * 28f;
+                var cy = 62f + (float)cloudRng.NextDouble() * 52f;
+                var cz = -200f + (i % 7) * 88f + ((float)cloudRng.NextDouble() - 0.5f) * 36f;
+                var cluster = new GameObject($"Cloud_{i:00}");
+                cluster.transform.SetParent(cloudsRoot.transform, false);
+                cluster.transform.position = new Vector3(cx, cy, cz);
+                cluster.transform.rotation = Quaternion.Euler(0f, (float)cloudRng.NextDouble() * 50f - 25f, 0f);
+                var drift = cluster.AddComponent<CloudDrift>();
+                drift.Configure(0.65f + (float)cloudRng.NextDouble() * 1.05f, 340f);
+
+                var puffs = 4 + (i % 3);
+                var baseScale = 1.0f + (float)cloudRng.NextDouble() * 0.85f;
+                for (var p = 0; p < puffs; p++)
+                {
+                    var ox = (p - (puffs - 1) * 0.5f) * 8.2f * baseScale;
+                    var oy = (p == puffs / 2 ? 2.4f : (float)cloudRng.NextDouble() * 1.8f) * baseScale;
+                    var oz = ((float)cloudRng.NextDouble() - 0.5f) * 5.0f * baseScale;
+                    var sx = (11.5f + (float)cloudRng.NextDouble() * 5.5f) * baseScale;
+                    var sy = (5.4f + (p == puffs / 2 ? 2.8f : 1.0f)) * baseScale;
+                    var sz = (9.5f + (float)cloudRng.NextDouble() * 4.5f) * baseScale;
+                    AddPart($"Puff_{p}", PrimitiveType.Sphere, cluster.transform, new Vector3(ox, oy, oz), new Vector3(sx, sy, sz), mats.cloud, null, shadows: false);
+                }
+            }
 
             // 5. Perimeter Warning Buoys marking playable 3-zone lagoon boundary (x = +-45, z = 14 .. 266)
             var buoysRoot = new GameObject("PerimeterBuoys");
@@ -452,30 +686,10 @@ namespace ReefRescue.Editor
                 buoy.AddComponent<BoatBob>();
                 AddPart("Base", PrimitiveType.Cylinder, buoy.transform, new Vector3(0f, 0.0f, 0f), new Vector3(0.95f, 0.25f, 0.95f), mats.redBuoy);
                 AddPart("Body", PrimitiveType.Cylinder, buoy.transform, new Vector3(0f, 0.55f, 0f), new Vector3(0.45f, 0.45f, 0.45f), mats.whiteCabin);
-                AddPart("Beacon", PrimitiveType.Sphere, buoy.transform, new Vector3(0f, 1.08f, 0f), new Vector3(0.32f, 0.32f, 0.32f), mats.coralTrim);
+                AddPart("Beacon", PrimitiveType.Sphere, buoy.transform, new Vector3(0f, 1.08f, 0f), new Vector3(0.32f, 0.32f, 0.32f), mats.redBuoy);
             }
 
             EditorUtility.SetDirty(root);
-        }
-
-        static void BuildIsland(Transform parent, string name, Vector3 pos, float radius, float height, WorldMaterials mats, GameObject palmAsset)
-        {
-            var island = new GameObject(name);
-            island.transform.SetParent(parent, false);
-            island.transform.position = pos;
-            AddPart("SandShore", PrimitiveType.Cylinder, island.transform, new Vector3(0f, 0.2f, 0f), new Vector3(radius * 1.15f, 0.7f, radius), mats.sandIsland);
-            AddPart("PeakMain", PrimitiveType.Sphere, island.transform, new Vector3(0f, 1.5f, 0f), new Vector3(radius * 0.82f, height, radius * 0.75f), mats.grassHill);
-            AddPart("PeakSub", PrimitiveType.Sphere, island.transform, new Vector3(radius * 0.28f, 1.0f, -radius * 0.14f), new Vector3(radius * 0.52f, height * 0.68f, radius * 0.5f), mats.cliffRock);
-            if (palmAsset)
-            {
-                for (var i = 0; i < 3; i++)
-                {
-                    var p = (GameObject)PrefabUtility.InstantiatePrefab(palmAsset, island.transform);
-                    p.name = $"IslandPalm_{i}";
-                    p.transform.localPosition = new Vector3((i - 1) * radius * 0.18f, height * 0.35f, (i % 2) * 3f);
-                    p.transform.localScale = Vector3.one * 1.35f;
-                }
-            }
         }
 
         static void EnsurePlayerBoundary()
