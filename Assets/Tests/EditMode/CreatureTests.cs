@@ -2,6 +2,7 @@ using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Creatures;
 using ReefRescue.Player;
+using ReefRescue.Townsfolk;
 using UnityEngine;
 
 namespace ReefRescue.Tests
@@ -856,6 +857,98 @@ namespace ReefRescue.Tests
             {
                 Object.DestroyImmediate(stats);
             }
+        }
+
+        static Townsperson NewTownsperson(string speaker)
+        {
+            var go = new GameObject(speaker);
+            var person = go.AddComponent<Townsperson>();
+            person.Init(speaker);
+            return person;
+        }
+
+        [Test]
+        public void TownspersonStartsIdle()
+        {
+            var person = NewTownsperson("Test Idle Person");
+            try
+            {
+                Assert.IsFalse(person.IsTalking);
+            }
+            finally
+            {
+                Object.DestroyImmediate(person.gameObject);
+            }
+        }
+
+        [Test]
+        public void TalkSwitchesBetweenTalkingAndIdle()
+        {
+            var person = NewTownsperson("Test Talker");
+            var changes = new System.Collections.Generic.List<bool>();
+            person.TalkingChanged += changes.Add;
+            try
+            {
+                person.Talk(true);
+                Assert.IsTrue(person.IsTalking);
+                person.Talk(true);
+                person.Talk(false);
+                Assert.IsFalse(person.IsTalking);
+                CollectionAssert.AreEqual(new[] { true, false }, changes, "Repeated calls do not raise the event again");
+            }
+            finally
+            {
+                Object.DestroyImmediate(person.gameObject);
+            }
+        }
+
+        [Test]
+        public void TownspersonIsFoundByTheDialogueSpeakerName()
+        {
+            var sari = NewTownsperson("Test Bu Sari");
+            var darto = NewTownsperson("Test Pak Darto");
+            try
+            {
+                Assert.AreSame(sari, Townsperson.Find("Test Bu Sari"));
+                Assert.AreSame(darto, Townsperson.Find("  test pak darto "), "Ignores case and spaces around the name");
+                Assert.IsNull(Townsperson.Find("Test Pak Hadi"));
+                Assert.IsNull(Townsperson.Find(""));
+                Assert.IsNull(Townsperson.Find(null));
+            }
+            finally
+            {
+                Object.DestroyImmediate(sari.gameObject);
+                Object.DestroyImmediate(darto.gameObject);
+            }
+        }
+
+        [Test]
+        public void OnlyTheSpeakerTalks()
+        {
+            var sari = NewTownsperson("Test Only Sari");
+            var hadi = NewTownsperson("Test Only Hadi");
+            try
+            {
+                hadi.Talk(true);
+                Townsperson.TalkOnly("Test Only Sari");
+                Assert.IsTrue(sari.IsTalking);
+                Assert.IsFalse(hadi.IsTalking);
+                Townsperson.StopAll();
+                Assert.IsFalse(sari.IsTalking);
+            }
+            finally
+            {
+                Object.DestroyImmediate(sari.gameObject);
+                Object.DestroyImmediate(hadi.gameObject);
+            }
+        }
+
+        [Test]
+        public void FindSkipsTownsfolkThatWereRemoved()
+        {
+            var person = NewTownsperson("Test Removed Person");
+            Object.DestroyImmediate(person.gameObject);
+            Assert.IsNull(Townsperson.Find("Test Removed Person"));
         }
     }
 }
