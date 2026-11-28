@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using ReefRescue.Core;
 using ReefRescue.Story;
 using UnityEngine;
 
@@ -186,6 +187,63 @@ namespace ReefRescue.Tests
             var uiUss = System.IO.File.ReadAllText("Assets/_Game/Player/UI/Ui.uss");
             StringAssert.Contains("#pause-menu .menu-item", uiUss);
             StringAssert.Contains("position: relative;", uiUss);
+        }
+
+        [Test]
+        public void TutorialWarmupNeedsRealLookWalkJumpAndSprint()
+        {
+            Assert.AreEqual(TutorialStage.LookAround, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.LookAround, 40f, 0f, false, 0f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.Walk, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.LookAround, 95f, 0f, false, 0f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.Walk, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Walk, 0f, 3.5f, false, 0f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.Jump, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Walk, 0f, 4f, false, 0f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.Jump, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Jump, 200f, 10f, false, 5f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.Sprint, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Jump, 0f, 0f, true, 0f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.Sprint, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Sprint, 0f, 0f, false, 1f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.HeadToWater, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Sprint, 0f, 0f, false, 1.5f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.HeadToWater, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.HeadToWater, 999f, 999f, true, 999f, 90f, 4f, 1.5f));
+        }
+
+        [Test]
+        public void TutorialWarmupEndsWhenThePlayerIsAlreadyUnderwater()
+        {
+            Assert.AreEqual(TutorialStage.CollectTrash, TutorialGuide.EvaluateStageAdvance(TutorialStage.Walk, true, 0, false, false, false));
+            Assert.AreEqual(TutorialStage.Walk, TutorialGuide.EvaluateStageAdvance(TutorialStage.Walk, false, 0, false, false, false));
+        }
+
+        [Test]
+        public void TutorialStageSurvivesSaveAndLoad()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ReefRescueTutorialSave_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var slot = GameSaveSystem.CreateSlot("Tutorial", dir);
+                slot.tutorialStageName = TutorialStage.Sprint.ToString();
+                slot.tutorialStep = (int)TutorialStage.Sprint;
+                GameSaveSystem.Save(slot, dir);
+                var loaded = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.AreEqual(TutorialStage.Sprint, TutorialGuide.StageFromSave(loaded.tutorialStageName, loaded.tutorialStep, loaded.tutorialDone));
+
+                loaded.tutorialDone = true;
+                GameSaveSystem.Save(loaded, dir);
+                var skipped = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.AreEqual(TutorialStage.Completed, TutorialGuide.StageFromSave(skipped.tutorialStageName, skipped.tutorialStep, skipped.tutorialDone));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir))
+                    System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void OlderSavesKeepTheirTutorialPlace()
+        {
+            Assert.AreEqual(TutorialStage.LookAround, TutorialGuide.StageFromSave(null, 0, false));
+            Assert.AreEqual(TutorialStage.CollectTrash, TutorialGuide.StageFromSave(null, 2, false));
+            Assert.AreEqual(TutorialStage.PlantCoral, TutorialGuide.StageFromSave("", 5, false));
+            Assert.AreEqual(TutorialStage.Completed, TutorialGuide.StageFromSave(null, 99, false));
+            Assert.AreEqual(TutorialStage.CollectTrash, TutorialGuide.StageFromSave("NotAStage", 2, false));
+            Assert.AreEqual(TutorialStage.Completed, TutorialGuide.StageFromSave("Walk", 1, true));
         }
     }
 }

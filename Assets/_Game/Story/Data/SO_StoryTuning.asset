@@ -22,3 +22,6 @@ MonoBehaviour:
   ivanAirSeconds: 120
   pelangiPlanMinRating: 60
   pelangiPlanCost: 150
+  tutorialLookDegrees: 90
+  tutorialWalkMeters: 4
+  tutorialSprintSeconds: 1.5
