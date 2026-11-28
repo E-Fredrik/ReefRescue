@@ -57,7 +57,7 @@ Shader "Reef Rescue/Caustics"
                 half b = SAMPLE_TEXTURE2D(_CausticsB, sampler_CausticsA, uv).a;
                 half facingUp = saturate(normalize(input.normalWS).y);
                 half underwater = saturate((-input.positionWS.y) * 2.0);
-                half viewUnderwater = lerp(0.08, 1.0, smoothstep(0.08, -0.22, _WorldSpaceCameraPos.y));
+                half viewUnderwater = lerp(0.0, 1.0, smoothstep(0.05, -0.20, _WorldSpaceCameraPos.y));
                 half3 light = _Color.rgb * lerp(a, b, _CausticsBlend) * _Strength * facingUp * underwater * viewUnderwater;
                 float distanceToEye = -TransformWorldToView(input.positionWS).z;
                 light = MixFogColor(light, half3(0, 0, 0), ComputeFogFactorZ0ToFar(distanceToEye));

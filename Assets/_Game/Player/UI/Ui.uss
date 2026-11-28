@@ -970,11 +970,12 @@
     border-left-width: 5px;
     border-left-color: rgb(255, 201, 60);
     background-color: rgba(11, 56, 86, 0.86);
+    overflow: hidden;
 }
 
 .tutorial-head {
     flex-direction: row;
-    align-items: center;
+    align-items: flex-start;
     margin-bottom: 4px;
 }
 
@@ -983,19 +984,28 @@
     color: rgb(255, 201, 60);
     margin-right: 10px;
     width: 22px;
+    flex-shrink: 0;
     -unity-text-align: middle-center;
 }
 
 .tutorial-title {
     flex-grow: 1;
-    font-size: 21px;
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
+    font-size: 20px;
     color: rgb(255, 224, 130);
 }
 
 .tutorial-dist {
-    font-size: 19px;
+    flex-shrink: 0;
+    font-size: 18px;
     color: rgb(191, 241, 238);
     margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background-color: rgba(191, 241, 238, 0.14);
+    -unity-text-align: middle-right;
 }
 
 .tutorial-hint {

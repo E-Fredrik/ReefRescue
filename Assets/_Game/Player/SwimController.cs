@@ -15,13 +15,14 @@ namespace ReefRescue.Player
         [SerializeField] float swimSpeed = 3.2f;
         [SerializeField] float verticalSwimSpeed = 2.6f;
         [SerializeField] float lookSensitivity = 0.1f;
-        [SerializeField] float gravity = -14.5f;
+        [SerializeField] float gravity = -24f;
         [SerializeField] float maxPitch = 85f;
 
         [Header("Jump & Stamina")]
         [SerializeField] float sprintMultiplier = 1.55f;
         [SerializeField] float swimBoostMultiplier = 1.55f;
-        [SerializeField] float jumpSpeed = 5.4f;
+        [SerializeField] float jumpSpeed = 9.0f;
+        [SerializeField] float fallGravityMultiplier = 1.25f;
         [SerializeField] float coyoteSeconds = 0.12f;
         [SerializeField] float jumpBufferSeconds = 0.12f;
         [SerializeField] float maxStamina = 100f;
@@ -371,7 +372,7 @@ namespace ReefRescue.Player
             else jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - dt);
 
             var jumped = false;
-            var nextFall = grounded && fallSpeed < 0f ? -1.5f : fallSpeed + gravity * dt;
+            var nextFall = StepFallSpeed(grounded, fallSpeed, gravity, fallGravityMultiplier, dt);
             var resolvedJump = ComputeJumpSpeed(grounded, coyoteTimer, jumpBufferTimer > 0f, nextFall, jumpSpeed);
             if (resolvedJump > nextFall)
             {
@@ -525,6 +526,13 @@ namespace ReefRescue.Player
         {
             if (!jumpBuffered || (!grounded && coyoteRemaining <= 0f)) return currentFallSpeed;
             return Mathf.Max(currentFallSpeed, jumpSpeed);
+        }
+
+        public static float StepFallSpeed(bool grounded, float currentFallSpeed, float gravity, float fallGravityMultiplier, float dt)
+        {
+            if (grounded && currentFallSpeed < 0f) return -1.5f;
+            var mult = currentFallSpeed < 0f ? Mathf.Max(1f, fallGravityMultiplier) : 1f;
+            return currentFallSpeed + gravity * mult * dt;
         }
 
         public static bool StepStamina(

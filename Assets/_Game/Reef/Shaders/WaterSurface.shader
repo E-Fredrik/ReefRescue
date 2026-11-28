@@ -11,7 +11,7 @@ Shader "Reef Rescue/Water Surface"
         _RippleStrength("Ripple Strength", Range(0, 0.5)) = 0.085
         _WaveSpeed("Shore Wave Speed", Float) = 1.15
         _WaveAmp("Wave Height", Range(0, 0.4)) = 0.095
-        _SwashReach("Shore Swash Reach", Range(0, 5)) = 2.5
+        _SwashReach("Shore Swash Reach", Range(0, 0.5)) = 0.05
         _WindowEdge("Window Edge", Range(0, 1)) = 0.62
         _WindowSoftness("Window Softness", Range(0.01, 0.5)) = 0.16
     }
@@ -31,6 +31,7 @@ Shader "Reef Rescue/Water Surface"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShallowColor;
@@ -53,6 +54,7 @@ Shader "Reef Rescue/Water Surface"
                 float3 positionWS : TEXCOORD0;
                 float waveCrest : TEXCOORD1;
                 float swashState : TEXCOORD2;
+                float eyeDepth : TEXCOORD3;
             };
 
             float Hash21(float2 p)
@@ -88,17 +90,6 @@ Shader "Reef Rescue/Water Surface"
                 return s;
             }
 
-            // Analytical Hermite beach+slope elevation near z in [-4, 16] so waves track sand height closely
-            float ApproxShoreHeight(float z, float x)
-            {
-                float contour = 0.46 + 0.12 * sin(x * 0.14) - 0.06 * cos(x * 0.27);
-                if (z <= 0.0)
-                    return contour + (-z) * 0.045;
-                float t = saturate(z / 27.0);
-                float h01 = t * t * (3.0 - 2.0 * t);
-                return lerp(contour, -7.85, h01);
-            }
-
             Varyings Vertex(float4 positionOS : POSITION)
             {
                 Varyings output;
@@ -111,20 +102,19 @@ Shader "Reef Rescue/Water Surface"
                 float w3 = sin(dot(posWS.xz, float2(-0.55, 0.83)) * 0.53 + t * (_WaveSpeed * 1.45));
                 float w4 = sin(dot(posWS.xz, float2(0.84, 0.54)) * 0.72 - t * 0.9);
 
-                float nearShore = 1.0 - saturate((posWS.z - 1.0) / 14.0);
-                float height = _WaveAmp * (w1 * 0.48 + w2 * 0.28 + w3 * 0.16 + w4 * 0.08);
-                // Shoal waves slightly taller in shallow water, taper gently right on dry sand
-                height *= lerp(1.0, 1.35, nearShore);
+                float shoreWaveDamp = smoothstep(2.5, 14.0, posWS.z);
+                float height = _WaveAmp * (w1 * 0.48 + w2 * 0.28 + w3 * 0.16 + w4 * 0.08) * shoreWaveDamp;
 
-                // Swash surge moves water sheet slightly onto sloping beach sand in sync with BeachSandSlope
+                // Tiny millimeter-scale shoreline lap (~3-5mm vertical max) so water stops right at coastline
                 float swash = sin(t * _WaveSpeed + sin(posWS.x * 0.16) * 1.4 + cos(posWS.x * 0.07) * 0.7);
-                float swashPush = smoothstep(8.0, -3.0, posWS.z) * (_SwashReach * 0.22 * (0.5 + 0.5 * swash));
-                posWS.y += height + swashPush;
+                float swashLap = smoothstep(8.0, 2.0, posWS.z) * (_SwashReach * 0.09 * (0.5 + 0.5 * swash));
+                posWS.y += height + swashLap;
 
                 output.positionWS = posWS;
                 output.positionCS = TransformWorldToHClip(posWS);
                 output.waveCrest = saturate(w1 * 0.65 + w2 * 0.35);
                 output.swashState = 0.5 + 0.5 * swash;
+                output.eyeDepth = -TransformWorldToView(posWS).z;
                 return output;
             }
 
@@ -172,9 +162,26 @@ Shader "Reef Rescue/Water Surface"
                 // Above-water appearance: depth-tinted turquoise water, Fresnel reflections, sun sparkle & shoreline whitewash
                 float glance = pow(1.0 - facing, 3.0);
                 float offshore = saturate((posWS.z + 1.0) / 30.0);
-                float sandY = ApproxShoreHeight(posWS.z, posWS.x);
-                float waterDepth = posWS.y - sandY;
-                float depthOpacity = smoothstep(0.05, 1.35, waterDepth);
+
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                float rawSceneDepth = SampleSceneDepth(screenUV);
+                #if UNITY_REVERSED_Z
+                    bool isSky = rawSceneDepth <= 0.00001;
+                #else
+                    bool isSky = rawSceneDepth >= 0.99999;
+                #endif
+                float surfaceEyeDepth = max(input.eyeDepth, 0.001);
+                float rayWaterDepth = 25.0;
+                float verticalDepth = 10.0;
+                if (!isSky)
+                {
+                    float sceneEyeDepth = LinearEyeDepth(rawSceneDepth, _ZBufferParams);
+                    rayWaterDepth = max(0.0, sceneEyeDepth - surfaceEyeDepth);
+                    float3 scenePosWS = _WorldSpaceCameraPos + (posWS - _WorldSpaceCameraPos) * (sceneEyeDepth / surfaceEyeDepth);
+                    verticalDepth = max(0.0, posWS.y - scenePosWS.y);
+                }
+
+                float depthOpacity = smoothstep(0.02, 0.45, verticalDepth);
                 half3 waterBase = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(offshore * 0.85 + depthOpacity * 0.25));
                 half3 aboveRgb = lerp(waterBase, _LightColor.rgb, saturate(glance * 0.58 + underwaterCaustics * 0.14));
 
@@ -183,26 +190,26 @@ Shader "Reef Rescue/Water Surface"
                 float spec = pow(saturate(dot(normal, halfVec)), 96.0);
                 aboveRgb += mainLight.color * spec * 0.55;
 
-                // Smooth shore alpha cutout where wave recedes off dry sand
-                float shoreMask = smoothstep(-0.04, 0.16, waterDepth);
+                // Razor-tight depth-based feathering at sand contact (zero see-through shoreline gap)
+                float shoreFeather = smoothstep(0.0, 0.015, rayWaterDepth);
 
                 float foamNoise = FoamFbm(posWS.xz * 1.65 + float2(time * 0.18, -_Time.y * 0.45));
                 float fineBubbles = Noise2D(posWS.xz * 5.2 + float2(0.0, -_Time.y * 0.8));
 
-                // 1) Leading bubbly swash foam where wave laps the beach
-                float edgeFoamBand = 1.0 - smoothstep(0.02, 0.52 + 0.35 * input.swashState, waterDepth);
-                float edgeLace = smoothstep(0.28, 0.68, foamNoise * 0.75 + fineBubbles * 0.45 + edgeFoamBand * 0.55);
-                float swashFoam = edgeFoamBand * edgeLace * smoothstep(-0.02, 0.04, waterDepth);
+                // 1) Narrow bubbly swash foam strictly hugging water-sand shoreline contact
+                float edgeFoamBand = (1.0 - smoothstep(0.008, 0.13 + 0.04 * input.swashState, verticalDepth)) * smoothstep(0.0, 0.008, rayWaterDepth);
+                float edgeLace = smoothstep(0.34, 0.72, foamNoise * 0.72 + fineBubbles * 0.45 + edgeFoamBand * 0.50);
+                float swashFoam = edgeFoamBand * edgeLace;
 
-                // 2) Rolling surf wave crests approaching the beach (z in [0, 12])
-                float surfZone = smoothstep(14.0, 1.5, posWS.z) * smoothstep(-1.5, 1.0, posWS.z);
+                // 2) Rolling surf wave crests strictly offshore beyond shallows
+                float surfZone = smoothstep(14.0, 5.5, posWS.z) * smoothstep(3.8, 5.5, posWS.z) * smoothstep(0.18, 0.55, verticalDepth);
                 float waveLine = pow(saturate(sin(posWS.z * 0.42 + _Time.y * (_WaveSpeed * 1.15) + sin(posWS.x * 0.16) * 1.4)), 4.0);
                 float crestFoam = surfZone * waveLine * smoothstep(0.38, 0.75, foamNoise * 0.8 + fineBubbles * 0.35) * (0.45 + 0.55 * input.waveCrest);
 
-                float totalFoam = saturate(swashFoam * 1.15 + crestFoam * 0.85);
-                aboveRgb = lerp(aboveRgb, _FoamColor.rgb, totalFoam * 0.92);
-                half aboveAlpha = lerp(0.72, 0.99, saturate(depthOpacity * 0.78 + glance * 0.55 + offshore * 0.35)) * shoreMask;
-                aboveAlpha = saturate(aboveAlpha + totalFoam * 0.45 * shoreMask);
+                float totalFoam = saturate(swashFoam * 1.05 + crestFoam * 0.75);
+                aboveRgb = lerp(aboveRgb, _FoamColor.rgb, totalFoam * 0.90);
+                half aboveAlpha = lerp(0.88, 0.99, saturate(depthOpacity * 0.85 + glance * 0.55 + offshore * 0.30)) * shoreFeather;
+                aboveAlpha = saturate(aboveAlpha + totalFoam * 0.35 * shoreFeather);
 
                 // Underwater view (looking UP from beneath): Snell's Window + shimmering sun sky + organic waves
                 float window = smoothstep(_WindowEdge - _WindowSoftness, _WindowEdge + _WindowSoftness, facing);
@@ -211,11 +218,10 @@ Shader "Reef Rescue/Water Surface"
                 half3 skyWindowCol = lerp(_ShallowColor.rgb * 0.95, _LightColor.rgb, 0.65) + mainLight.color * (sunAligned * 0.32 + underwaterCaustics * 0.28);
                 half3 tirDepthCol = lerp(_DeepColor.rgb * 0.45, _ShallowColor.rgb * 0.72, underwaterCaustics * 0.55);
                 half3 belowRgb = lerp(tirDepthCol, skyWindowCol, window) + _LightColor.rgb * (ringGlow * 0.25 + totalFoam * 0.2);
-                half belowAlpha = lerp(0.95, 0.78, window) * shoreMask;
+                half belowAlpha = lerp(0.95, 0.78, window) * shoreFeather;
 
                 half4 color = toCamera.y < 0.0 ? half4(belowRgb, belowAlpha) : half4(aboveRgb, aboveAlpha);
-                float distanceToEye = -TransformWorldToView(posWS).z;
-                color.rgb = MixFog(color.rgb, ComputeFogFactorZ0ToFar(distanceToEye));
+                color.rgb = MixFog(color.rgb, ComputeFogFactorZ0ToFar(surfaceEyeDepth));
                 return color;
             }
             ENDHLSL

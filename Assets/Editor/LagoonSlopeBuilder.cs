@@ -25,12 +25,17 @@ namespace ReefRescue.Editor
             try
             {
                 var beachSand = FindBeachSand();
-                var shorePoints = ExtractShorePointsWithTangents(beachSand, out var beachSlopes);
+                var shorePoints = ExtractShorePointsWithTangents(beachSand, out var beachSlopes, out var shoreUVs);
                 if (shorePoints.Count < 10)
                     throw new InvalidOperationException($"Expected at least 10 shoreline vertices on SM_BeachSand, found {shorePoints.Count}.");
 
                 var seabedFloorY = SampleSeabedHeights(shorePoints);
-                var slopeMesh = BuildSlopeMesh(shorePoints, beachSlopes, seabedFloorY);
+                var seabedUvY = SampleSeabedSandUvY();
+                var minShoreUvY = shoreUVs.Min(u => u.y);
+                var maxShoreUvY = shoreUVs.Max(u => u.y);
+                Debug.Log($"[LagoonSlopeBuilder] Sampled sand palette UVs: shoreUV.y=[{minShoreUvY:F4}, {maxShoreUvY:F4}], seabedUV.y={seabedUvY:F4}");
+
+                var slopeMesh = BuildSlopeMesh(shorePoints, beachSlopes, shoreUVs, seabedUvY, seabedFloorY);
                 var savedMesh = SaveMeshAsset(slopeMesh);
                 var slopeMat = EnsureSlopeMaterial();
                 ApplyToSceneSlope(savedMesh, slopeMat);
@@ -69,12 +74,14 @@ namespace ReefRescue.Editor
             throw new InvalidOperationException("Could not find SM_BeachSand in Main.unity.");
         }
 
-        static List<Vector3> ExtractShorePointsWithTangents(MeshFilter beachSand, out List<float> slopes)
+        static List<Vector3> ExtractShorePointsWithTangents(MeshFilter beachSand, out List<float> slopes, out List<Vector2> shoreUVs)
         {
             var mesh = beachSand.sharedMesh;
             if (!mesh) throw new InvalidOperationException("SM_BeachSand has no sharedMesh.");
 
             var verts = mesh.vertices;
+            var meshUvs = mesh.uv;
+            var hasUvs = meshUvs != null && meshUvs.Length == verts.Length;
             var worldVerts = new Vector3[verts.Length];
             var maxZ = float.MinValue;
             for (var i = 0; i < verts.Length; i++)
@@ -84,12 +91,13 @@ namespace ReefRescue.Editor
                 if (w.z > maxZ) maxZ = w.z;
             }
 
-            var buckets = new List<(float sumX, float sumY, int count)>();
+            var buckets = new List<(float sumX, float sumY, float sumU, float sumV, int count)>();
             for (var i = 0; i < worldVerts.Length; i++)
             {
                 var w = worldVerts[i];
                 if (w.z < maxZ - 0.05f) continue;
 
+                var uv = hasUvs ? meshUvs[i] : new Vector2(0.5f, 0.235f);
                 var foundIdx = -1;
                 for (var b = 0; b < buckets.Count; b++)
                 {
@@ -103,19 +111,27 @@ namespace ReefRescue.Editor
                 if (foundIdx >= 0)
                 {
                     var cur = buckets[foundIdx];
-                    buckets[foundIdx] = (cur.sumX + w.x, cur.sumY + w.y, cur.count + 1);
+                    buckets[foundIdx] = (cur.sumX + w.x, cur.sumY + w.y, cur.sumU + uv.x, cur.sumV + uv.y, cur.count + 1);
                 }
                 else
                 {
-                    buckets.Add((w.x, w.y, 1));
+                    buckets.Add((w.x, w.y, uv.x, uv.y, 1));
                 }
             }
 
-            var result = new List<Vector3>(buckets.Count);
+            var indexed = new List<(Vector3 pos, Vector2 uv)>(buckets.Count);
             foreach (var b in buckets)
-                result.Add(new Vector3(b.sumX / b.count, b.sumY / b.count, maxZ));
+                indexed.Add((new Vector3(b.sumX / b.count, b.sumY / b.count, maxZ), new Vector2(b.sumU / b.count, b.sumV / b.count)));
 
-            result.Sort((a, b) => a.x.CompareTo(b.x));
+            indexed.Sort((a, b) => a.pos.x.CompareTo(b.pos.x));
+
+            var result = new List<Vector3>(indexed.Count);
+            shoreUVs = new List<Vector2>(indexed.Count);
+            foreach (var item in indexed)
+            {
+                result.Add(item.pos);
+                shoreUVs.Add(item.uv);
+            }
 
             // Estimate gentle incoming beach tangent dy/dz near the shoreline for C1 crest continuity
             slopes = new List<float>(result.Count);
@@ -174,7 +190,25 @@ namespace ReefRescue.Editor
             return heights;
         }
 
-        static Mesh BuildSlopeMesh(List<Vector3> shorePoints, List<float> beachSlopes, float[] seabedFloorY)
+        static float SampleSeabedSandUvY()
+        {
+            var seabed = GameObject.Find("P_Seabed_Lagoon");
+            if (seabed)
+            {
+                var mf = seabed.GetComponentInChildren<MeshFilter>(true);
+                if (mf && mf.sharedMesh && mf.sharedMesh.uv != null && mf.sharedMesh.uv.Length > 0)
+                {
+                    var uvs = mf.sharedMesh.uv;
+                    double sumV = 0;
+                    for (var i = 0; i < uvs.Length; i++) sumV += uvs[i].y;
+                    var avgV = (float)(sumV / uvs.Length);
+                    return Mathf.Clamp(avgV, 0.208f, 0.292f);
+                }
+            }
+            return 0.265f;
+        }
+
+        static Mesh BuildSlopeMesh(List<Vector3> shorePoints, List<float> beachSlopes, List<Vector2> shoreUVs, float seabedUvY, float[] seabedFloorY)
         {
             var nx = shorePoints.Count;
             var shoreZ = shorePoints[0].z;
@@ -280,8 +314,13 @@ namespace ReefRescue.Editor
             var normals = new Vector3[vertCount];
             var uvs = new Vector2[vertCount];
 
+            const float SandUvMin = 0.208f;
+            const float SandUvMax = 0.292f;
+            var vSeabed = Mathf.Clamp(seabedUvY, SandUvMin, SandUvMax);
+
             for (var ix = 0; ix < nx; ix++)
             {
+                var vShore = Mathf.Clamp(shoreUVs[ix].y, SandUvMin, SandUvMax);
                 for (var iz = 0; iz < nz; iz++)
                 {
                     var idx = ix * nz + iz;
@@ -291,7 +330,11 @@ namespace ReefRescue.Editor
                     if (iz == 1)
                         n = Vector3.Slerp(n, Vector3.up, 0.45f).normalized;
                     normals[idx] = n;
-                    uvs[idx] = new Vector2(p.x * 0.08f, p.z * 0.08f);
+
+                    var tSpan = iz <= 1 ? 0f : (iz <= spanSamples + 1 ? Mathf.Clamp01((zList[iz] - shoreZ) / SlopeLength) : 1f);
+                    var v = Mathf.Clamp(Mathf.Lerp(vShore, vSeabed, tSpan), SandUvMin, SandUvMax);
+                    var u = 0.06f + 0.88f * Mathf.PingPong(p.x * 0.035f + p.z * 0.025f, 1f);
+                    uvs[idx] = new Vector2(u, v);
                 }
             }
 
@@ -330,9 +373,13 @@ namespace ReefRescue.Editor
 
         static Material EnsureSlopeMaterial()
         {
-            var shader = Shader.Find(SlopeShaderName);
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (!shader)
-                throw new InvalidOperationException($"Shader not found: {SlopeShaderName}");
+                throw new InvalidOperationException("Shader not found: Universal Render Pipeline/Lit");
+
+            var reefMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_ReefSurface.mat");
+            var sandTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Reef/Textures/T_ReefSurface_BaseColor.png");
+            if (!sandTex && reefMat) sandTex = reefMat.GetTexture("_BaseMap") as Texture2D;
 
             var mat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
             if (!mat)
@@ -345,16 +392,18 @@ namespace ReefRescue.Editor
                 mat.shader = shader;
             }
 
-            mat.SetColor("_DrySandColor", new Color(0.918f, 0.808f, 0.604f, 1f));
-            mat.SetColor("_WarmSandColor", new Color(0.878f, 0.753f, 0.541f, 1f));
-            mat.SetColor("_WetSandColor", new Color(0.59f, 0.48f, 0.34f, 1f));
-            mat.SetColor("_DeepSandColor", new Color(0.74f, 0.70f, 0.55f, 1f));
-            mat.SetFloat("_WaveSpeed", 1.15f);
-            mat.SetFloat("_WaveRunup", 0.42f);
-            mat.SetFloat("_GrainScale", 20f);
-            mat.SetFloat("_RippleScale", 2.4f);
-            mat.SetFloat("_RippleStrength", 0.28f);
-            mat.SetFloat("_BumpScale", 0.22f);
+            if (reefMat) mat.CopyPropertiesFromMaterial(reefMat);
+            if (sandTex)
+            {
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", sandTex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", sandTex);
+            }
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.15f);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+            if (mat.HasProperty("_SpecularHighlights")) mat.SetFloat("_SpecularHighlights", 0f);
+            mat.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
             EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
             return AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);

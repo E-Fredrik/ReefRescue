@@ -540,5 +540,76 @@ namespace ReefRescue.Tests
             Assert.IsNotNull(towPrefab.transform.Find("Rig/TowRope"), "TowRope missing on P_RescueTow");
             Assert.IsNotNull(towPrefab.transform.Find("Rig/Ivan"), "Ivan missing on P_RescueTow");
         }
+
+        [Test]
+        public void JumpArcHasHigherPeakWithLessHoverAndPrefabValuesMatch()
+        {
+            const float gravity = -24f;
+            const float jumpSpeed = 9.0f;
+            const float fallMult = 1.25f;
+            const float dt = 1f / 120f;
+
+            Assert.Greater(Mathf.Abs(SwimController.StepFallSpeed(false, -1f, gravity, fallMult, dt) - (-1f)),
+                Mathf.Abs(SwimController.StepFallSpeed(false, 1f, gravity, fallMult, dt) - 1f),
+                "Falling should accelerate faster than rising");
+
+            var y = 0f;
+            var maxY = 0f;
+            var velY = jumpSpeed;
+            var airTime = 0f;
+            for (var i = 0; i < 300; i++)
+            {
+                y += velY * dt;
+                airTime += dt;
+                if (y > maxY) maxY = y;
+                velY = SwimController.StepFallSpeed(false, velY, gravity, fallMult, dt);
+                if (y <= 0f && i > 0) break;
+            }
+            Assert.Greater(maxY, 1.60f);
+            Assert.Less(airTime, 0.78f);
+
+            var playerPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Player.prefab");
+            var swim = playerPrefab.GetComponent<SwimController>();
+            var so = new UnityEditor.SerializedObject(swim);
+            Assert.LessOrEqual(so.FindProperty("gravity").floatValue, -20f);
+            Assert.GreaterOrEqual(so.FindProperty("jumpSpeed").floatValue, 8.5f);
+
+            var cam = playerPrefab.GetComponentInChildren<Camera>(true);
+            var urpCam = cam.GetComponent("UniversalAdditionalCameraData");
+            Assert.IsNotNull(urpCam);
+            var soCam = new UnityEditor.SerializedObject(urpCam);
+            Assert.AreEqual(1, soCam.FindProperty("m_RequiresDepthTextureOption").intValue);
+        }
+
+        [Test]
+        public void DiverArmsGrabAnimationClenchesAndBlendIsSmooth()
+        {
+            DiverArms.EvaluateGrab(0.20f, out var reachPos, out _, out var openCurl, out _, out _);
+            Assert.Greater(reachPos.z, 0.08f);
+            Assert.Less(openCurl, 0f, "Fingers should open while reaching out");
+
+            DiverArms.EvaluateGrab(0.50f, out _, out _, out var gripCurl, out var thumbCurl, out _);
+            Assert.GreaterOrEqual(gripCurl, 0.9f, "Fingers must clench at grasp peak");
+            Assert.GreaterOrEqual(thumbCurl, 0.9f, "Thumb must clench at grasp peak");
+
+            DiverArms.EvaluateGrab(0.72f, out var pullPos, out _, out var holdCurl, out _, out _);
+            Assert.Less(pullPos.z, 0.08f, "Arm should pull clenched hand back toward body");
+            Assert.GreaterOrEqual(holdCurl, 0.9f, "Fist stays clenched during pullback");
+
+            DiverArms.EvaluateGrab(1.0f, out var endPos, out var endEuler, out var endCurl, out var endThumb, out var endBrace);
+            Assert.AreEqual(0f, endPos.magnitude, 1e-4f);
+            Assert.AreEqual(0f, endEuler.magnitude, 1e-4f);
+            Assert.AreEqual(0f, endCurl, 1e-4f);
+            Assert.AreEqual(0f, endThumb, 1e-4f);
+            Assert.AreEqual(0f, endBrace, 1e-4f);
+
+            var stepped = DiverArms.StepBlend(1f, 0f, 6.0f, 1f / 60f);
+            Assert.Greater(stepped, 0.8f);
+            Assert.Less(stepped, 0.99f);
+
+            var uiUss = System.IO.File.ReadAllText("Assets/_Game/Player/UI/Ui.uss");
+            Assert.IsTrue(uiUss.Contains("flex-shrink: 1;") && uiUss.Contains("white-space: normal;"));
+            Assert.IsTrue(uiUss.Contains("overflow: hidden;"));
+        }
     }
 }

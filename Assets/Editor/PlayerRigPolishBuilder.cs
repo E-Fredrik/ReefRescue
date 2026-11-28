@@ -2,6 +2,7 @@ using System;
 using ReefRescue.Player;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UIElements;
 
 namespace ReefRescue.Editor
@@ -37,6 +38,12 @@ namespace ReefRescue.Editor
                 if (cam)
                 {
                     cam.nearClipPlane = 0.015f;
+                    var urpCam = cam.GetComponent<UniversalAdditionalCameraData>();
+                    if (urpCam)
+                    {
+                        urpCam.requiresDepthOption = CameraOverrideOption.On;
+                        EditorUtility.SetDirty(urpCam);
+                    }
                     EditorUtility.SetDirty(cam);
                 }
                 foreach (var smr in armsTf.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -49,6 +56,9 @@ namespace ReefRescue.Editor
                 if (swimComp)
                 {
                     var soSwim = new SerializedObject(swimComp);
+                    soSwim.FindProperty("gravity").floatValue = -24f;
+                    soSwim.FindProperty("jumpSpeed").floatValue = 9.0f;
+                    soSwim.FindProperty("fallGravityMultiplier").floatValue = 1.25f;
                     soSwim.FindProperty("landSprintDrain").floatValue = 10f;
                     soSwim.FindProperty("swimSprintDrain").floatValue = 8.5f;
                     soSwim.FindProperty("staminaRegen").floatValue = 22f;

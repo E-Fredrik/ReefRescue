@@ -209,6 +209,7 @@ namespace ReefRescue.Player
             tutorialKeys.text = keys;
             tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(keys));
             tutorialDist.text = showDirection ? $"{Mathf.RoundToInt(distanceMeters)}m" : string.Empty;
+            if (tutorialDist != null) tutorialDist.EnableInClassList("hidden", !showDirection);
             if (tutorialArrow != null)
             {
                 tutorialArrow.EnableInClassList("hidden", !showDirection);

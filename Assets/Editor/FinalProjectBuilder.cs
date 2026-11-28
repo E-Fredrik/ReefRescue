@@ -870,7 +870,8 @@ namespace ReefRescue.Editor
                 -8.0f, -14.0f,
                 96f,
                 slopeMat,
-                caustics);
+                caustics,
+                useSandPaletteUv: true);
 
             CreateTransitionSlopeMesh(
                 "Assets/_Game/Reef/Meshes/SM_Zone2To3DropOff.asset",
@@ -880,7 +881,8 @@ namespace ReefRescue.Editor
                 -14.0f, -22.5f,
                 96f,
                 rockMat ? rockMat : slopeMat,
-                caustics);
+                caustics,
+                useSandPaletteUv: false);
         }
 
         static void CreateTransitionSlopeMesh(
@@ -893,13 +895,28 @@ namespace ReefRescue.Editor
             float yEnd,
             float widthX,
             Material mainMat,
-            Material causticsMat)
+            Material causticsMat,
+            bool useSandPaletteUv = false)
         {
             const int nx = 24;
             const int nz = 28;
             var verts = new Vector3[nx * nz];
             var norms = new Vector3[nx * nz];
             var uvs = new Vector2[nx * nz];
+
+            var sandUvY = 0.25f;
+            if (useSandPaletteUv)
+            {
+                var seabed = GameObject.Find("P_Seabed_Lagoon");
+                var mfSeabed = seabed ? seabed.GetComponentInChildren<MeshFilter>(true) : null;
+                if (mfSeabed && mfSeabed.sharedMesh && mfSeabed.sharedMesh.uv != null && mfSeabed.sharedMesh.uv.Length > 0)
+                {
+                    var sUvs = mfSeabed.sharedMesh.uv;
+                    double sumV = 0;
+                    for (var i = 0; i < sUvs.Length; i++) sumV += sUvs[i].y;
+                    sandUvY = Mathf.Clamp((float)(sumV / sUvs.Length), 0.208f, 0.292f);
+                }
+            }
 
             for (var ix = 0; ix < nx; ix++)
             {
@@ -915,7 +932,9 @@ namespace ReefRescue.Editor
                     var idx = ix * nz + iz;
                     verts[idx] = new Vector3(x, y, z);
                     norms[idx] = Vector3.up;
-                    uvs[idx] = new Vector2(x * 0.08f, z * 0.08f);
+                    uvs[idx] = useSandPaletteUv
+                        ? new Vector2(0.06f + 0.88f * Mathf.PingPong(x * 0.035f + z * 0.025f, 1f), sandUvY)
+                        : new Vector2(x * 0.08f, z * 0.08f);
                 }
             }
 
@@ -1644,6 +1663,7 @@ namespace ReefRescue.Editor
             flyCam.enabled = false;
             var urp = camObj.AddComponent<UniversalAdditionalCameraData>();
             urp.renderPostProcessing = true;
+            urp.requiresDepthOption = CameraOverrideOption.On;
 
             GameObject badgeObj = null;
             var badgeFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Models/SM_LifeguardBadge.fbx");

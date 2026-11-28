@@ -6,7 +6,9 @@ namespace ReefRescue.Player
     public class DiverArms : MonoBehaviour
     {
         static readonly int Swimming = Animator.StringToHash("Swimming");
-        static readonly int Grab = Animator.StringToHash("Grab");
+        static readonly float[] FingerCurlWeights = { 62f, 74f, 56f };
+        static readonly float[] ThumbCurlWeights = { 40f, 44f, 34f };
+        static readonly string[] FingerNames = { "index", "middle", "ring", "pinky" };
 
         [SerializeField] SwimController swim;
         [SerializeField] Animator animator;
@@ -15,6 +17,7 @@ namespace ReefRescue.Player
         [SerializeField] float armOutwardYaw = 6.5f;
         [SerializeField] float shoreDropY = 0.045f;
         [SerializeField] float emergeDuration = 0.65f;
+        [SerializeField] float grabDuration = 0.44f;
         [SerializeField] float handScale = 1.24f;
 
         InputAction grab;
@@ -22,10 +25,27 @@ namespace ReefRescue.Player
         Transform rightUpperArm;
         Transform leftHand;
         Transform rightHand;
+        readonly Transform[][] rightFingers =
+        {
+            new Transform[3],
+            new Transform[3],
+            new Transform[3],
+            new Transform[3]
+        };
+        readonly Transform[] rightThumb = new Transform[3];
         Vector3 baseAnimatorLocalPos;
         Quaternion baseAnimatorLocalRot = Quaternion.identity;
         bool initializedTransforms;
         float swimPosture;
+        float airborneBlend;
+        float airVelY;
+        float walkBobBlend;
+        float smoothedLandDip;
+        Vector3 currentOffsetPos;
+        Vector3 currentOffsetRotEuler;
+        bool hasSmoothedOffset;
+        bool grabActive;
+        float grabElapsed;
         float emergeTimer;
         float emergeSign = 1f;
         float lastEmergeTime = -10f;
@@ -80,6 +100,21 @@ namespace ReefRescue.Player
                     else if (!rightHand && (n.Contains("hand.r") || n.Contains("hand_r") || n.Contains("r_hand")))
                         rightHand = tf;
                 }
+                else if (n.EndsWith(".r") || n.EndsWith("_r"))
+                {
+                    for (var f = 0; f < FingerNames.Length; f++)
+                    {
+                        for (var j = 0; j < 3; j++)
+                        {
+                            var prefix = $"{FingerNames[f]}{j + 1}";
+                            if (n.StartsWith(prefix)) rightFingers[f][j] = tf;
+                        }
+                    }
+                    for (var j = 0; j < 3; j++)
+                    {
+                        if (n.StartsWith($"thumb{j + 1}")) rightThumb[j] = tf;
+                    }
+                }
             }
         }
 
@@ -97,7 +132,8 @@ namespace ReefRescue.Player
 
         public void PlayGrab()
         {
-            if (animator) animator.SetTrigger(Grab);
+            grabActive = true;
+            grabElapsed = 0f;
         }
 
         public void PulseToolUse(float amount = 1f) => toolUsePitch = Mathf.Clamp01(toolUsePitch + amount);
@@ -127,28 +163,44 @@ namespace ReefRescue.Player
             swimPosture = Mathf.MoveTowards(swimPosture, swim.IsSwimming ? 1f : 0f, dt * 4.5f);
             toolUsePitch = Mathf.MoveTowards(toolUsePitch, 0f, dt * 4f);
 
-            var offsetPos = new Vector3(0f, Mathf.Lerp(-shoreDropY, 0.015f, swimPosture), Mathf.Lerp(-0.02f, 0.025f, swimPosture));
-            var offsetRotEuler = new Vector3(Mathf.Lerp(4f, -3f, swimPosture) - toolUsePitch * 6f, 0f, 0f);
+            var inAirTarget = !swim.IsSwimming && !swim.IsGrounded ? 1f : 0f;
+            airborneBlend = StepBlend(airborneBlend, inAirTarget, inAirTarget > airborneBlend ? 9.5f : 6.0f, dt);
 
-            if (!swim.IsSwimming && swim.MoveInput.sqrMagnitude > 0.01f && swim.IsGrounded)
+            var airVelTarget = !swim.IsSwimming && !swim.IsGrounded
+                ? Mathf.Clamp(swim.CurrentVelocity.y / 9f, -1f, 1f)
+                : 0f;
+            airVelY = StepBlend(airVelY, airVelTarget, 7.5f, dt);
+
+            var walkingNow = !swim.IsSwimming && swim.IsGrounded && swim.MoveInput.sqrMagnitude > 0.01f;
+            walkBobBlend = StepBlend(walkBobBlend, walkingNow ? 1f : 0f, walkingNow ? 6.5f : 9.0f, dt);
+
+            var targetPos = new Vector3(0f, Mathf.Lerp(-shoreDropY, 0.015f, swimPosture), Mathf.Lerp(-0.02f, 0.025f, swimPosture));
+            var targetRotEuler = new Vector3(Mathf.Lerp(4f, -3f, swimPosture) - toolUsePitch * 6f, 0f, 0f);
+
+            if (swim.IsSwimming)
             {
-                walkCycle += dt * (swim.IsSprinting ? 13.5f : 9.5f) * Mathf.Clamp01(swim.MoveInput.magnitude);
-                offsetPos.y += Mathf.Sin(walkCycle) * (swim.IsSprinting ? 0.024f : 0.012f);
-                offsetPos.x += Mathf.Cos(walkCycle * 0.5f) * 0.016f;
-                offsetRotEuler.z += Mathf.Sin(walkCycle * 0.5f) * 2.0f;
+                targetPos.y += Mathf.Sin(Time.time * 2.2f) * 0.014f;
+                targetRotEuler.z += -swim.MoveInput.x * 3.5f;
             }
-            else if (swim.IsSwimming)
+            else
             {
-                offsetPos.y += Mathf.Sin(Time.time * 2.2f) * 0.014f;
-                offsetRotEuler.z += -swim.MoveInput.x * 3.5f;
+                if (walkBobBlend > 0.005f)
+                {
+                    var moveFactor = Mathf.Max(0.25f, Mathf.Clamp01(swim.MoveInput.magnitude));
+                    walkCycle += dt * (swim.IsSprinting ? 13.5f : 9.5f) * moveFactor;
+                    targetPos.y += Mathf.Sin(walkCycle) * (swim.IsSprinting ? 0.024f : 0.012f) * walkBobBlend;
+                    targetPos.x += Mathf.Cos(walkCycle * 0.5f) * 0.016f * walkBobBlend;
+                    targetRotEuler.z += Mathf.Sin(walkCycle * 0.5f) * 2.0f * walkBobBlend;
+                }
+
+                // Continuous air-to-ground blend so landing never snaps arms down onto idle walk pose
+                targetPos.y += airborneBlend * (0.024f - airVelY * 0.016f);
+                targetRotEuler.x += airborneBlend * (-3.5f + airVelY * 2.5f);
             }
 
-            if (!swim.IsSwimming && !swim.IsGrounded)
-            {
-                offsetPos.y += 0.03f;
-                offsetRotEuler.x -= 4f;
-            }
-            offsetPos.y -= swim.LandImpactImpulse * 0.055f;
+            smoothedLandDip = StepBlend(smoothedLandDip, swim.LandImpactImpulse, 13f, dt);
+            targetPos.y -= smoothedLandDip * 0.048f;
+            targetRotEuler.x += smoothedLandDip * 2.5f;
 
             if (emergeTimer > 0f)
             {
@@ -156,18 +208,35 @@ namespace ReefRescue.Player
                 var p = 1f - emergeTimer / Mathf.Max(0.01f, emergeDuration);
                 var lift = Mathf.Sin(p * Mathf.PI);
                 var shake = Mathf.Sin(p * Mathf.PI * 4f) * (1f - p);
-                offsetPos.y += lift * 0.075f;
-                offsetPos.z += lift * 0.04f;
-                offsetRotEuler.x -= lift * 12f;
-                offsetRotEuler.z += shake * 10f * emergeSign;
+                targetPos.y += lift * 0.075f;
+                targetPos.z += lift * 0.04f;
+                targetRotEuler.x -= lift * 12f;
+                targetRotEuler.z += shake * 10f * emergeSign;
             }
 
-            animator.transform.localPosition = baseAnimatorLocalPos + offsetPos;
-            animator.transform.localRotation = baseAnimatorLocalRot * Quaternion.Euler(offsetRotEuler);
+            if (!hasSmoothedOffset)
+            {
+                currentOffsetPos = targetPos;
+                currentOffsetRotEuler = targetRotEuler;
+                hasSmoothedOffset = true;
+            }
+            else
+            {
+                var tLerp = 1f - Mathf.Exp(-14f * dt);
+                currentOffsetPos = Vector3.Lerp(currentOffsetPos, targetPos, tLerp);
+                currentOffsetRotEuler = new Vector3(
+                    Mathf.LerpAngle(currentOffsetRotEuler.x, targetRotEuler.x, tLerp),
+                    Mathf.LerpAngle(currentOffsetRotEuler.y, targetRotEuler.y, tLerp),
+                    Mathf.LerpAngle(currentOffsetRotEuler.z, targetRotEuler.z, tLerp));
+            }
+
+            animator.transform.localPosition = baseAnimatorLocalPos + currentOffsetPos;
+            animator.transform.localRotation = baseAnimatorLocalRot * Quaternion.Euler(currentOffsetRotEuler);
 
             // Spread left and right arms outward laterally in animator/camera space (invariant to bone roll)
             var spreadRight = animator.transform.right;
             var spreadUp = animator.transform.up;
+            var spreadForward = animator.transform.forward;
             if (leftUpperArm)
             {
                 leftUpperArm.position -= spreadRight * armSpreadX;
@@ -180,6 +249,144 @@ namespace ReefRescue.Player
             }
             if (leftHand) leftHand.localScale = Vector3.one * handScale;
             if (rightHand) rightHand.localScale = Vector3.one * handScale;
+
+            if (grabActive)
+            {
+                grabElapsed += dt;
+                var gt = grabElapsed / Mathf.Max(0.05f, grabDuration);
+                if (gt >= 1f)
+                {
+                    grabActive = false;
+                }
+                else
+                {
+                    EvaluateGrab(gt, out var armOff, out var handEuler, out var fingerCurl, out var thumbCurl, out var leftBrace);
+                    ApplyGrabPose(armOff, handEuler, fingerCurl, thumbCurl, leftBrace, spreadRight, spreadUp, spreadForward);
+                }
+            }
+        }
+
+        void ApplyGrabPose(
+            Vector3 armOff,
+            Vector3 handEuler,
+            float fingerCurl,
+            float thumbCurl,
+            float leftBrace,
+            Vector3 spreadRight,
+            Vector3 spreadUp,
+            Vector3 spreadForward)
+        {
+            if (leftUpperArm)
+                leftUpperArm.position -= spreadUp * (0.016f * leftBrace) + spreadForward * (0.022f * leftBrace);
+
+            if (rightUpperArm)
+                rightUpperArm.position += spreadRight * armOff.x + spreadUp * armOff.y + spreadForward * armOff.z;
+
+            if (rightHand)
+            {
+                var handDelta = Quaternion.AngleAxis(handEuler.y, spreadUp)
+                              * Quaternion.AngleAxis(handEuler.x, spreadRight)
+                              * Quaternion.AngleAxis(handEuler.z, spreadForward);
+                rightHand.rotation = handDelta * rightHand.rotation;
+            }
+
+            // Geometric knuckle curl axis across Index1.R -> Pinky1.R
+            var indexBase = rightFingers[0][0];
+            var pinkyBase = rightFingers[3][0];
+            var knuckleAxis = spreadRight;
+            if (indexBase && pinkyBase)
+            {
+                var span = pinkyBase.position - indexBase.position;
+                if (span.sqrMagnitude > 1e-6f)
+                {
+                    knuckleAxis = span.normalized;
+                    if (Vector3.Dot(knuckleAxis, spreadRight) < 0f) knuckleAxis = -knuckleAxis;
+                }
+            }
+
+            for (var f = 0; f < rightFingers.Length; f++)
+            {
+                for (var j = 0; j < 3; j++)
+                {
+                    var bone = rightFingers[f][j];
+                    if (!bone) continue;
+                    var deg = FingerCurlWeights[j] * fingerCurl;
+                    bone.rotation = Quaternion.AngleAxis(deg, knuckleAxis) * bone.rotation;
+                }
+            }
+
+            var midBase = rightFingers[1][0];
+            var palmTarget = (midBase && pinkyBase)
+                ? (midBase.position + pinkyBase.position) * 0.5f - spreadUp * 0.045f
+                : (rightHand ? rightHand.position + spreadForward * 0.05f - spreadUp * 0.04f : Vector3.zero);
+
+            for (var j = 0; j < 3; j++)
+            {
+                var bone = rightThumb[j];
+                if (!bone) continue;
+                var nextPos = j < 2 && rightThumb[j + 1]
+                    ? rightThumb[j + 1].position
+                    : bone.position + (rightThumb[Mathf.Max(0, j - 1)] ? (bone.position - rightThumb[Mathf.Max(0, j - 1)].position) : spreadForward * 0.03f);
+                var dir = (nextPos - bone.position).normalized;
+                var toPalm = (palmTarget - bone.position).normalized;
+                var axis = Vector3.Cross(dir, toPalm);
+                if (axis.sqrMagnitude < 1e-5f) axis = spreadUp;
+                else axis.Normalize();
+                bone.rotation = Quaternion.AngleAxis(ThumbCurlWeights[j] * thumbCurl, axis) * bone.rotation;
+            }
+        }
+
+        public static float StepBlend(float current, float target, float sharpness, float dt)
+        {
+            if (dt <= 0f) return current;
+            return Mathf.Lerp(current, target, 1f - Mathf.Exp(-Mathf.Max(0.01f, sharpness) * dt));
+        }
+
+        public static void EvaluateGrab(
+            float t,
+            out Vector3 armOffsetCamSpace,
+            out Vector3 handEulerCamSpace,
+            out float fingerCurl,
+            out float thumbCurl,
+            out float leftBrace)
+        {
+            t = Mathf.Clamp01(t);
+            if (t <= 0.28f)
+            {
+                var u = Mathf.SmoothStep(0f, 1f, t / 0.28f);
+                armOffsetCamSpace = Vector3.Lerp(Vector3.zero, new Vector3(-0.095f, 0.045f, 0.20f), u);
+                handEulerCamSpace = Vector3.Lerp(Vector3.zero, new Vector3(-8f, -14f, -34f), u);
+                fingerCurl = Mathf.Lerp(0f, -0.18f, u);
+                thumbCurl = Mathf.Lerp(0f, -0.20f, u);
+                leftBrace = u;
+            }
+            else if (t <= 0.50f)
+            {
+                var u = Mathf.SmoothStep(0f, 1f, (t - 0.28f) / 0.22f);
+                armOffsetCamSpace = Vector3.Lerp(new Vector3(-0.095f, 0.045f, 0.20f), new Vector3(-0.095f, 0.025f, 0.18f), u);
+                handEulerCamSpace = Vector3.Lerp(new Vector3(-8f, -14f, -34f), new Vector3(12f, -14f, -44f), u);
+                fingerCurl = Mathf.Lerp(-0.18f, 1.0f, u);
+                thumbCurl = Mathf.Lerp(-0.20f, 1.0f, u);
+                leftBrace = 1.0f;
+            }
+            else if (t <= 0.76f)
+            {
+                var u = Mathf.SmoothStep(0f, 1f, (t - 0.50f) / 0.26f);
+                armOffsetCamSpace = Vector3.Lerp(new Vector3(-0.095f, 0.025f, 0.18f), new Vector3(-0.03f, -0.065f, -0.055f), u);
+                handEulerCamSpace = Vector3.Lerp(new Vector3(12f, -14f, -44f), new Vector3(6f, -8f, -18f), u);
+                fingerCurl = 1.0f;
+                thumbCurl = 1.0f;
+                leftBrace = Mathf.Lerp(1.0f, 0.45f, u);
+            }
+            else
+            {
+                var u = Mathf.SmoothStep(0f, 1f, (t - 0.76f) / 0.24f);
+                armOffsetCamSpace = Vector3.Lerp(new Vector3(-0.03f, -0.065f, -0.055f), Vector3.zero, u);
+                handEulerCamSpace = Vector3.Lerp(new Vector3(6f, -8f, -18f), Vector3.zero, u);
+                fingerCurl = Mathf.Lerp(1.0f, 0f, u);
+                thumbCurl = Mathf.Lerp(1.0f, 0f, u);
+                leftBrace = Mathf.Lerp(0.45f, 0f, u);
+            }
         }
 
         public static bool IsStroking(bool swimming, Vector2 moveInput) => swimming && moveInput.sqrMagnitude > 0.01f;
