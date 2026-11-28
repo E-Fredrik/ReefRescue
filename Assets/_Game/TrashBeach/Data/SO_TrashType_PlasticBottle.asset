@@ -18,3 +18,5 @@ MonoBehaviour:
   value: 5
   silhouette: {fileID: 2800000, guid: 3c43a964dc4034df4b27cc42d668e302, type: 3}
   icon: {fileID: 2800000, guid: deab802d30b194a83a9b5b6ad2614b27, type: 3}
+  source: 3
+  sourceNote: A drinking bottle left behind on the sand by a beach visitor.
