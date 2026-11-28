@@ -1,0 +1,50 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/TrashBeach/UI/Station.uss" />
+    <ui:Style src="project://database/Assets/_Game/TrashBeach/UI/Shop.uss" />
+    <ui:VisualElement name="shop" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="shop-screen" class="shop-screen hidden">
+            <ui:VisualElement class="shop-shade" />
+            <ui:VisualElement class="shop-panel">
+                <ui:Label name="eyebrow" text="SHOP HUT" class="eyebrow" />
+                <ui:VisualElement class="station-head">
+                    <ui:Label name="title" text="Gear shop" class="display station-title" />
+                    <ui:Label name="coins" text="0 coins" class="display shop-coins" />
+                </ui:VisualElement>
+                <ui:VisualElement class="station-rule" />
+                <ui:VisualElement class="shop-body">
+                    <ui:VisualElement name="rows" class="shop-rows" />
+                    <ui:VisualElement class="shop-divider" />
+                    <ui:VisualElement name="detail" class="shop-detail">
+                        <ui:VisualElement class="shop-stage">
+                            <ui:VisualElement name="ring" class="shop-ring" picking-mode="Ignore" />
+                            <ui:VisualElement name="detail-icon" class="shop-detail-icon" picking-mode="Ignore" />
+                            <ui:VisualElement name="sparks" class="shop-sparks" picking-mode="Ignore" />
+                            <ui:Label name="detail-eyebrow" text="UPGRADE" class="eyebrow shop-stage-label" />
+                        </ui:VisualElement>
+                        <ui:Label name="detail-title" text="Oxygen tank" class="display shop-detail-title" />
+                        <ui:Label name="detail-text" text="" class="item-hint shop-detail-text" />
+                        <ui:VisualElement class="shop-rule" />
+                        <ui:VisualElement class="barge-row">
+                            <ui:Label name="stat-label" text="OXYGEN CAPACITY" class="eyebrow" />
+                            <ui:Label name="stat-value" text="60 s" class="display shop-stat" />
+                        </ui:VisualElement>
+                        <ui:Button name="buy" class="shop-buy">
+                            <ui:VisualElement class="dump-text" picking-mode="Ignore">
+                                <ui:Label name="buy-title" text="UPGRADE TANK" class="display dump-title" picking-mode="Ignore" />
+                                <ui:Label name="buy-sub" text="80 coins" class="dump-sub" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:Label text="Enter" class="key dump-key" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="station-footer">
+                    <ui:Button name="close" class="close-button">
+                        <ui:Label text="E" class="key" picking-mode="Ignore" />
+                        <ui:Label text="Close" class="close-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

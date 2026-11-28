@@ -11,6 +11,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private SortingSettings sorting;
         [SerializeField] private Wallet wallet;
         [SerializeField] private StationPanel stationPanel;
+        [SerializeField] private ShopPanel shopPanel;
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private DiverArms arms;
         [SerializeField] private AudioSource audioSource;
@@ -47,12 +48,13 @@ namespace ReefRescue.TrashBeach
 
         void Update()
         {
-            var looking = eye && interact.enabled && !(stationPanel && (stationPanel.IsOpen || stationPanel.JustClosed));
+            var looking = eye && interact.enabled && !PanelBusy;
             target = looking ? FindTarget() : null;
             station = looking && !target ? FindStation() : null;
             SetPrompt(target ? PromptFor(target) : StationPrompt(station));
             if (!interact.WasPressedThisFrame()) return;
             if (target) TryCollect(target);
+            else if (station && station.Kind == StationKind.Shop && shopPanel) shopPanel.Open();
             else if (station && Bag.Count > 0 && stationPanel) stationPanel.Open(station.Kind, this);
         }
 
@@ -100,7 +102,14 @@ namespace ReefRescue.TrashBeach
             return best;
         }
 
-        string StationPrompt(TrashStation near) => near && sorting ? sorting.Prompt(near.Kind, Bag.Count == 0) : string.Empty;
+        bool PanelBusy => (stationPanel && (stationPanel.IsOpen || stationPanel.JustClosed)) || (shopPanel && (shopPanel.IsOpen || shopPanel.JustClosed));
+
+        string StationPrompt(TrashStation near)
+        {
+            if (!near) return string.Empty;
+            if (near.Kind == StationKind.Shop) return shopPanel ? shopPanel.Prompt : string.Empty;
+            return sorting ? sorting.Prompt(near.Kind, Bag.Count == 0) : string.Empty;
+        }
 
         TrashStation FindStation()
         {
