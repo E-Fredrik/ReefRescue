@@ -10,6 +10,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private BagSettings settings;
         [SerializeField] private SortingSettings sorting;
         [SerializeField] private Wallet wallet;
+        [SerializeField] private TrashLog log;
         [SerializeField] private StationPanel stationPanel;
         [SerializeField] private ShopPanel shopPanel;
         [SerializeField] private InputActionAsset actions;
@@ -74,6 +75,7 @@ namespace ReefRescue.TrashBeach
                 return;
             }
             item.Collect();
+            if (log) log.Record(item.Type);
             target = null;
             if (arms) arms.PlayGrab();
             Play(pickupSound);

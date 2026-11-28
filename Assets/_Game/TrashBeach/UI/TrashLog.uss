@@ -1,0 +1,304 @@
+.log-screen {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    justify-content: center;
+    padding-left: 78px;
+}
+
+.log-shade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(11, 60, 93, 0.35);
+    opacity: 0;
+    transition: opacity 0.3s ease-out;
+}
+
+.log-panel {
+    width: 1270px;
+    padding: 44px 40px 36px 40px;
+    border-radius: 16px;
+    border-width: 2px;
+    border-color: rgba(79, 195, 201, 0.8);
+    background-color: rgba(11, 60, 93, 0.94);
+    opacity: 0;
+    translate: -80px 0;
+    transition: opacity 0.3s ease-out, translate 0.4s ease-out-cubic;
+}
+
+.log-screen.open .log-shade,
+.log-screen.open .log-panel {
+    opacity: 1;
+}
+
+.log-screen.open .log-panel {
+    translate: 0 0;
+}
+
+.log-found {
+    font-size: 34px;
+    color: rgb(255, 201, 60);
+}
+
+.log-body {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.log-grid {
+    width: 740px;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.log-divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 0 22px 0 8px;
+    background-color: rgba(79, 195, 201, 0.4);
+}
+
+.log-cell {
+    width: 136px;
+    height: 190px;
+    margin: 0 8px 10px 0;
+    padding: 12px 6px 10px 6px;
+    align-items: center;
+    border-radius: 4px;
+    border-width: 1px;
+    border-left-width: 1px;
+    border-color: rgba(79, 195, 201, 0.35);
+    background-color: rgba(18, 50, 63, 0.75);
+    opacity: 0;
+    scale: 0.85 0.85;
+    transition: opacity 0.25s ease-out, scale 0.3s ease-out-back, border-color 0.15s, background-color 0.15s;
+}
+
+.log-screen.open .log-cell {
+    opacity: 1;
+    scale: 1 1;
+}
+
+.log-cell:hover {
+    background-color: rgba(31, 122, 153, 0.5);
+}
+
+.log-cell.found {
+    border-color: rgba(255, 255, 255, 0.55);
+}
+
+.log-cell.found.rarity-uncommon {
+    border-color: rgb(90, 209, 122);
+}
+
+.log-cell.found.rarity-rare {
+    border-color: rgb(74, 168, 255);
+}
+
+.log-cell.found.rarity-legendary {
+    border-color: rgb(255, 184, 48);
+}
+
+.log-screen.open .log-cell.selected {
+    border-color: rgb(79, 195, 201);
+    border-left-width: 4px;
+    border-left-color: rgb(255, 138, 61);
+    background-color: rgba(31, 122, 153, 0.35);
+    scale: 1.04 1.04;
+}
+
+.log-cell-image {
+    width: 96px;
+    height: 100px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.log-cell.locked .log-cell-image {
+    -unity-background-image-tint-color: rgb(140, 165, 180);
+}
+
+.log-cell-name {
+    font-size: 19px;
+    margin: 8px 0 2px 0;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.log-cell.locked .log-cell-name {
+    color: rgb(184, 196, 204);
+}
+
+.log-rarity {
+    font-size: 18px;
+    color: rgb(184, 196, 204);
+    margin: 0;
+}
+
+.log-rarity.rarity-uncommon {
+    color: rgb(90, 209, 122);
+}
+
+.log-rarity.rarity-rare {
+    color: rgb(74, 168, 255);
+}
+
+.log-rarity.rarity-legendary {
+    color: rgb(255, 184, 48);
+}
+
+.log-detail {
+    flex-grow: 1;
+    transition: opacity 0.12s ease-out, translate 0.18s ease-out-cubic;
+}
+
+.log-detail.swap {
+    opacity: 0;
+    translate: 0 12px;
+}
+
+.log-stage {
+    height: 320px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: rgba(79, 195, 201, 0.6);
+    background-color: rgba(18, 50, 63, 0.6);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.log-ring {
+    position: absolute;
+    width: 240px;
+    height: 240px;
+}
+
+.log-detail-image {
+    width: 220px;
+    height: 220px;
+    -unity-background-scale-mode: scale-to-fit;
+    transition: translate 1.6s ease-in-out-sine;
+}
+
+.log-detail-image.float {
+    translate: 0 -8px;
+}
+
+.log-detail-image.locked {
+    -unity-background-image-tint-color: rgb(140, 165, 180);
+    opacity: 0.8;
+}
+
+.log-detail-name {
+    font-size: 48px;
+    margin: 22px 0 2px 0;
+}
+
+.log-detail-rarity {
+    font-size: 24px;
+    margin: 0 0 6px 0;
+}
+
+.log-rule {
+    height: 1px;
+    background-color: rgba(79, 195, 201, 0.4);
+    margin: 12px 0 16px 0;
+}
+
+.log-source-name {
+    font-size: 34px;
+    margin: 0 0 4px 0;
+}
+
+.log-source-note {
+    color: rgb(191, 241, 238);
+}
+
+.log-toast {
+    position: absolute;
+    left: 78px;
+    bottom: 82px;
+    width: 525px;
+    padding: 22px 30px 22px 30px;
+    border-radius: 12px;
+    border-width: 2px;
+    border-color: rgba(79, 195, 201, 0.8);
+    background-color: rgba(11, 60, 93, 0.94);
+    overflow: hidden;
+    opacity: 0;
+    translate: -120px 0;
+    transition: opacity 0.25s ease-out, translate 0.45s ease-out-back;
+}
+
+.log-toast.show {
+    opacity: 1;
+    translate: 0 0;
+}
+
+.log-toast-body {
+    flex-direction: row;
+    align-items: center;
+    margin: 6px 0 8px 0;
+}
+
+.log-toast-icon {
+    width: 104px;
+    height: 104px;
+    margin: 0 28px 0 4px;
+    -unity-background-scale-mode: scale-to-fit;
+    scale: 0.4 0.4;
+    rotate: -20deg;
+    transition: scale 0.5s ease-out-back, rotate 0.5s ease-out-back;
+    transition-delay: 0.15s;
+}
+
+.log-toast.show .log-toast-icon {
+    scale: 1 1;
+    rotate: 0deg;
+}
+
+.log-toast-name {
+    font-size: 40px;
+    margin: 0;
+}
+
+.log-toast-coins {
+    font-size: 28px;
+    color: rgb(255, 201, 60);
+    margin: 8px 0 0 0;
+    opacity: 0;
+    scale: 0.5 0.5;
+    transition: opacity 0.2s, scale 0.4s ease-out-back;
+    transition-delay: 0.35s;
+}
+
+.log-toast.show .log-toast-coins {
+    opacity: 1;
+    scale: 1 1;
+}
+
+.log-toast-footer {
+    font-size: 20px;
+    color: rgb(191, 241, 238);
+}
+
+.log-toast-shine {
+    position: absolute;
+    top: -40px;
+    bottom: -40px;
+    left: -160px;
+    width: 90px;
+    rotate: 20deg;
+    background-color: rgba(255, 255, 255, 0.12);
+    translate: 0 0;
+}
+
+.log-toast-shine.sweep {
+    translate: 900px 0;
+    transition: translate 0.9s ease-in-out;
+}

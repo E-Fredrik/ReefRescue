@@ -322,5 +322,74 @@ namespace ReefRescue.Tests
             Object.DestroyImmediate(settings);
             Object.DestroyImmediate(bag);
         }
+
+        [TestCase(Rarity.Common, 5)]
+        [TestCase(Rarity.Uncommon, 15)]
+        [TestCase(Rarity.Rare, 40)]
+        [TestCase(Rarity.Legendary, 100)]
+        public void DiscoveryBonusGrowsWithRarity(Rarity rarity, int expected)
+        {
+            var settings = ScriptableObject.CreateInstance<TrashLogSettings>();
+            Assert.AreEqual(expected, settings.Bonus(rarity));
+            Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void FirstDiscoveryPaysOnceAndIsRemembered()
+        {
+            var settings = ScriptableObject.CreateInstance<TrashLogSettings>();
+            var go = new GameObject("Log");
+            var wallet = go.AddComponent<Wallet>();
+            var log = go.AddComponent<TrashLog>();
+            log.Init(settings, wallet);
+            var events = 0;
+            log.Discovered += (type, bonus) => events++;
+
+            Assert.IsFalse(log.IsFound(bottle));
+            Assert.AreEqual(5, log.Record(bottle));
+            Assert.AreEqual(0, log.Record(bottle));
+            Assert.AreEqual(0, log.Record(null));
+            Assert.IsTrue(log.IsFound(bottle));
+            Assert.AreEqual(1, log.FoundCount);
+            Assert.AreEqual(5, wallet.Balance);
+            Assert.AreEqual(1, events);
+
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void FoundSourcesListEachSourceOnceAndOnlyForFoundTrash()
+        {
+            var go = new GameObject("Log");
+            var log = go.AddComponent<TrashLog>();
+            var cup = ScriptableObject.CreateInstance<TrashType>();
+            var net = ScriptableObject.CreateInstance<TrashType>();
+            var so = new SerializedObject(net);
+            so.FindProperty("source").enumValueIndex = (int)TrashSource.FishingBoats;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            CollectionAssert.IsEmpty(log.GetFoundSources());
+            log.Record(cup);
+            log.Record(bottle);
+            CollectionAssert.AreEquivalent(new[] { TrashSource.SarisShack }, log.GetFoundSources());
+            log.Record(net);
+            CollectionAssert.AreEquivalent(new[] { TrashSource.SarisShack, TrashSource.FishingBoats }, log.GetFoundSources());
+
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(cup);
+            Object.DestroyImmediate(net);
+        }
+
+        [Test]
+        public void SourceAndRarityNamesAreReadable()
+        {
+            var settings = ScriptableObject.CreateInstance<TrashLogSettings>();
+            Assert.AreEqual("Sari's Shack", settings.SourceName(TrashSource.SarisShack));
+            Assert.AreEqual("The storm drain", settings.SourceName(TrashSource.StormDrain));
+            Assert.AreEqual("Uncommon", settings.RarityName(Rarity.Uncommon));
+            Assert.AreEqual("7 / 15 found", settings.FoundCount(7, 15));
+            Object.DestroyImmediate(settings);
+        }
     }
 }
