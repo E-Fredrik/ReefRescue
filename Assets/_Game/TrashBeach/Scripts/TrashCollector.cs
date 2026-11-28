@@ -13,6 +13,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private TrashLog log;
         [SerializeField] private StationPanel stationPanel;
         [SerializeField] private ShopPanel shopPanel;
+        [SerializeField] private Clinic clinic;
         [SerializeField] private SpillToast card;
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private DiverArms arms;
@@ -41,6 +42,7 @@ namespace ReefRescue.TrashBeach
         void Start()
         {
             if (Camera.main) eye = Camera.main.transform;
+            if (!clinic) clinic = FindAnyObjectByType<Clinic>();
             RaiseBagChanged();
         }
 
@@ -65,7 +67,8 @@ namespace ReefRescue.TrashBeach
             if (ReefRescue.Story.DialogueBox.WasJustClosed || !interact.WasPressedThisFrame()) return;
             if (target) TryCollect(target);
             else if (station && station.Kind == StationKind.Shop && shopPanel) shopPanel.Open();
-            else if (station && Bag.Count > 0 && stationPanel) stationPanel.Open(station.Kind, this);
+            else if (station && station.Kind == StationKind.Clinic && clinic) clinic.TryHeal();
+            else if (station && station.Kind != StationKind.Shop && station.Kind != StationKind.Clinic && Bag.Count > 0 && stationPanel) stationPanel.Open(station.Kind, this);
             else if (chair) chair.TrySit(swim, eye);
         }
 
@@ -155,6 +158,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!near) return string.Empty;
             if (near.Kind == StationKind.Shop) return shopPanel ? shopPanel.Prompt : string.Empty;
+            if (near.Kind == StationKind.Clinic) return clinic ? clinic.Prompt() : string.Empty;
             return sorting ? sorting.Prompt(near.Kind, Bag.Count == 0) : string.Empty;
         }
 

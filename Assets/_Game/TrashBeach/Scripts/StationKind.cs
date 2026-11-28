@@ -4,6 +4,7 @@ namespace ReefRescue.TrashBeach
     {
         Recycling,
         Barge,
-        Shop
+        Shop,
+        Clinic
     }
 }

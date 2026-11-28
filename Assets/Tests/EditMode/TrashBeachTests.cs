@@ -1,5 +1,7 @@
 using NUnit.Framework;
 using ReefRescue.Core;
+using ReefRescue.Player;
+using ReefRescue.Reef;
 using ReefRescue.TrashBeach;
 using UnityEditor;
 using UnityEngine;
@@ -885,6 +887,115 @@ namespace ReefRescue.Tests
             StringAssert.Contains("filter-unlocked", logUxml);
             StringAssert.Contains("filter-locked", logUxml);
             StringAssert.Contains("found-progress-fill", logUxml);
+        }
+
+        [Test]
+        public void ClinicHealCostScalesProportionallyWithMissingHealth()
+        {
+            Assert.AreEqual(0, Clinic.CalculateHealCost(100f, 100f, 60, 5));
+            Assert.AreEqual(5, Clinic.CalculateHealCost(98f, 100f, 60, 5));
+            var slight = Clinic.CalculateHealCost(85f, 100f, 60, 5);
+            var half = Clinic.CalculateHealCost(50f, 100f, 60, 5);
+            var critical = Clinic.CalculateHealCost(10f, 100f, 60, 5);
+            Assert.Greater(half, slight);
+            Assert.Greater(critical, half);
+            Assert.AreEqual(30, half);
+            Assert.AreEqual(54, critical);
+        }
+
+        [Test]
+        public void ClinicTryHealChargesProportionalFeeAndHandlesInsufficientFunds()
+        {
+            var stats = AssetDatabase.LoadAssetAtPath<PlayerStats>("Assets/_Game/Player/Data/SO_PlayerStats.asset");
+            Assert.IsNotNull(stats);
+            var go = new GameObject("ClinicHealTest");
+            try
+            {
+                var health = go.AddComponent<PlayerHealth>();
+                health.Init(stats);
+                var wallet = go.AddComponent<Wallet>();
+                var clinic = go.AddComponent<Clinic>();
+                clinic.Init(health, wallet, fullCost: 60, minCost: 5);
+
+                Assert.IsFalse(clinic.TryHeal(), "Full health should not charge or heal");
+
+                health.TakeDamage(50f);
+                Assert.AreEqual(30, clinic.CurrentCost);
+
+                wallet.SetBalance(10);
+                Assert.IsFalse(clinic.TryHeal(), "Insufficient coins must block clinic heal");
+                Assert.AreEqual(10, wallet.Balance);
+                Assert.Less(health.Current, health.Max);
+
+                wallet.SetBalance(50);
+                Assert.IsTrue(clinic.TryHeal(), "Affordable heal should restore full HP");
+                Assert.AreEqual(health.Max, health.Current, 0.01f);
+                Assert.AreEqual(20, wallet.Balance);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void MainSceneHasClinicTreesBoatsCloudsCityAndMountains()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var clinicGo = GameObject.Find("P_Clinic");
+                Assert.IsNotNull(clinicGo, "P_Clinic missing in Main.unity");
+                var clinicComp = clinicGo.GetComponent<Clinic>();
+                Assert.IsNotNull(clinicComp);
+                var station = clinicGo.GetComponent<TrashStation>();
+                Assert.IsNotNull(station);
+                Assert.AreEqual(StationKind.Clinic, station.Kind);
+                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/Floor"));
+                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/Ramp"));
+                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/WallBack"));
+                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/DoorHeader"));
+
+                var collector = Object.FindFirstObjectByType<TrashCollector>(FindObjectsInactive.Include);
+                Assert.IsNotNull(collector);
+                var soCollector = new SerializedObject(collector);
+                Assert.AreSame(clinicComp, soCollector.FindProperty("clinic").objectReferenceValue, "TrashCollector.clinic must be wired");
+
+                var cloudsRoot = GameObject.Find("WorldBackdrop/SkyClouds");
+                Assert.IsNotNull(cloudsRoot, "SkyClouds missing");
+                Assert.GreaterOrEqual(cloudsRoot.GetComponentsInChildren<CloudDrift>(true).Length, 15);
+
+                var boatsRoot = GameObject.Find("WorldBackdrop/Boats");
+                Assert.IsNotNull(boatsRoot, "WorldBackdrop/Boats missing");
+                Assert.GreaterOrEqual(boatsRoot.transform.childCount, 12);
+                var boatMeshes = new System.Collections.Generic.HashSet<string>();
+                foreach (var mf in boatsRoot.GetComponentsInChildren<MeshFilter>(true))
+                    if (mf.sharedMesh) boatMeshes.Add(mf.sharedMesh.name);
+                Assert.IsTrue(boatMeshes.Count >= 6, $"Expected multiple boat/jetski meshes, got {boatMeshes.Count}");
+
+                var townRoot = GameObject.Find("WorldBackdrop/CoastalTownAndHills");
+                Assert.IsNotNull(townRoot, "CoastalTownAndHills missing");
+                var cityCount = 0;
+                foreach (Transform child in townRoot.transform)
+                    if (child.name.StartsWith("CityRow")) cityCount++;
+                Assert.GreaterOrEqual(cityCount, 30, "Expected dense multi-row city behind shops");
+
+                var mountainsRoot = GameObject.Find("WorldBackdrop/MountainBackdrop");
+                Assert.IsNotNull(mountainsRoot, "MountainBackdrop missing");
+                var mountainCount = 0;
+                foreach (Transform child in mountainsRoot.transform)
+                    if (child.name.Contains("Mountain") || child.name.Contains("HorizonIsland")) mountainCount++;
+                Assert.GreaterOrEqual(mountainCount, 15, "Expected mountains behind city, headlands, and horizon");
+
+                var beachPalms = GameObject.Find("BeachDockHut/BeachPalms");
+                Assert.IsNotNull(beachPalms, "BeachPalms missing");
+                Assert.GreaterOrEqual(beachPalms.transform.childCount, 12, "Expected expanded beach trees");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
         }
     }
 }
