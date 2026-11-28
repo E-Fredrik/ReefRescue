@@ -14,6 +14,8 @@ namespace ReefRescue.Reef
         [SerializeField] private float waveMaxRadius = 16f;
         [SerializeField, Range(0f, 1f)] private float wave;
         [SerializeField, Range(0f, 1f)] private float healedLook;
+        [SerializeField] private LightShafts shafts;
+        [SerializeField, Range(0f, 2f)] private float shaftBrightness = 0.35f;
 
         PlayableDirector director;
         CoralHealth[] corals;
@@ -60,6 +62,7 @@ namespace ReefRescue.Reef
         {
             wave = 1f;
             healedLook = 1f;
+            shaftBrightness = 1f;
             Apply();
             if (swim) swim.SetLocked(this, false);
         }
@@ -75,6 +78,7 @@ namespace ReefRescue.Reef
         {
             foreach (var coral in corals) coral.SetWave(waveOrigin.position, WaveRadius);
             if (atmosphere) atmosphere.SetHealed(healedLook);
+            if (shafts) shafts.SetBrightness(shaftBrightness);
         }
     }
 }

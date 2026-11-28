@@ -148,6 +148,30 @@ namespace ReefRescue.Tests
             Object.DestroyImmediate(instance);
         }
 
+        [TestCase(0f, 0, 1, 0f)]
+        [TestCase(2.25f, 2, 3, 0.25f)]
+        [TestCase(15.5f, 15, 0, 0.5f)]
+        [TestCase(17f, 1, 2, 0f)]
+        public void CausticsLoopThroughEveryFrame(float position, int current, int next, float blend)
+        {
+            var frame = CausticsFlipbook.Frame(position, 16);
+            Assert.AreEqual(current, frame.current);
+            Assert.AreEqual(next, frame.next);
+            Assert.AreEqual(blend, frame.blend, 0.0001f);
+        }
+
+        [Test]
+        public void LagoonReefHasSwayingKelpAndLightShaftsThatBrightenWhenHealed()
+        {
+            var reef = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab");
+            Assert.Greater(reef.GetComponentsInChildren<SwayOffset>(true).Length, 0);
+            var shafts = reef.GetComponentInChildren<LightShafts>(true);
+            Assert.IsNotNull(shafts);
+            var sequence = new SerializedObject(reef.GetComponentInChildren<ZoneHealedSequence>(true));
+            Assert.AreEqual(shafts, sequence.FindProperty("shafts").objectReferenceValue);
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Seabed_Lagoon.prefab").GetComponent<CausticsFlipbook>());
+        }
+
         [TestCase(0f, 0f, 2f, true)]
         [TestCase(0f, 0f, 5f, false)]
         [TestCase(0f, 0f, -2f, false)]
