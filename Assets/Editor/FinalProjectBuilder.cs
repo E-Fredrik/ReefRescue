@@ -1,0 +1,1570 @@
+using System;
+using System.Collections.Generic;
+using ReefRescue.Core;
+using ReefRescue.Creatures;
+using ReefRescue.Player;
+using ReefRescue.Reef;
+using ReefRescue.Story;
+using ReefRescue.Townsfolk;
+using ReefRescue.TrashBeach;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
+
+namespace ReefRescue.Editor
+{
+    public static class FinalProjectBuilder
+    {
+        const string MainScenePath = "Assets/Scenes/Main.unity";
+        const string DockPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_Dock.prefab";
+        const string PlayerPrefabPath = "Assets/_Game/Player/Player.prefab";
+        const string ShopAssetPath = "Assets/_Game/TrashBeach/Data/SO_Shop.asset";
+        const string StoryTuningPath = "Assets/_Game/Story/Data/SO_StoryTuning.asset";
+        const string CreatureStatsPath = "Assets/_Game/Creatures/Data/SO_CreatureStats.asset";
+        const string ZoneSettingsPath = "Assets/_Game/Reef/Data/SO_ZoneSettings.asset";
+        const string InputActionsGuid = "052faaac586de48259a63d0c4782560b";
+        const string CausticsMatPath = "Assets/_Game/Reef/Materials/M_Caustics.mat";
+        const string SlopeMatPath = "Assets/_Game/Reef/Materials/M_LagoonSlope.mat";
+        const string RockDropOffMatPath = "Assets/_Game/Reef/Materials/World/M_World_CliffRock.mat";
+
+        const string Zone1ReefPath = "Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab";
+        const string Zone2GardenPath = "Assets/_Game/Reef/Prefabs/P_Zone2_Garden.prefab";
+        const string Zone3DropOffPath = "Assets/_Game/Reef/Prefabs/P_Zone3_DropOff.prefab";
+        const string Zone1AtmoPath = "Assets/_Game/Reef/Prefabs/P_Zone1_Atmosphere.prefab";
+        const string Zone2AtmoPath = "Assets/_Game/Reef/Prefabs/P_Zone2_Atmosphere.prefab";
+        const string Zone3AtmoPath = "Assets/_Game/Reef/Prefabs/P_Zone3_Atmosphere.prefab";
+
+        const string TurtlePrefabPath = "Assets/_Game/Creatures/Prefabs/P_TurtleGhostNet.prefab";
+        const string TurtleCtrlPath = "Assets/_Game/Creatures/Animations/AC_SeaTurtle.controller";
+        const string IvanCtrlPath = "Assets/_Game/Player/Animations/AC_Ivan.controller";
+
+        const string SarisShackPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_SarisShack.prefab";
+        const string PalmTreePrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_PalmTree.prefab";
+        const string DrainTrapPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_DrainTrashTrap.prefab";
+        const string CupStandPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_CupDepositStand.prefab";
+        const string NetBinPrefabPath = "Assets/_Game/TrashBeach/Prefabs/P_NetDropOffBin.prefab";
+        const string RecyclingStationPath = "Assets/_Game/TrashBeach/Prefabs/P_RecyclingStation.prefab";
+
+        const string BeachTouristPrefabPath = "Assets/_Game/Townsfolk/Prefabs/P_BeachTourist.prefab";
+        const string SnorkelTouristPrefabPath = "Assets/_Game/Townsfolk/Prefabs/P_SnorkelTourist.prefab";
+
+        const string StoryOverlaysUiPrefabPath = "Assets/_Game/Story/UI/P_StoryOverlaysUI.prefab";
+
+        [MenuItem("Reef Rescue/Build Complete Project")]
+        public static void BuildAll()
+        {
+            // 1. Expand ocean surface, islands beyond Zone 3, headlands & buoys first
+            BoatAndWorldBuilder.BuildAll();
+            LagoonSlopeBuilder.BuildAndApply();
+            PlayerRigPolishBuilder.ApplyAll();
+
+            // 2. Build all missing data assets, volumes, controllers, and prefabs
+            var tuning = EnsureStoryTuningAsset();
+            UpgradeShopDataAsset();
+            UpgradePlayerPrefab();
+            UpgradeRecyclingStationPrefab();
+            BuildZone3ProfilesAndPrefabs();
+            FixZone1AndZone2Prefabs();
+            BuildTurtleAndGhostNetPrefab();
+            EnsureIvanAnimatorHasTangledState();
+            BuildBeachAndPelangiPrefabs();
+            BuildTouristPrefabs();
+            BuildStoryOverlaysUiPrefab();
+
+            // 3. Re-run kelp / coral / NPC polish cleanly
+            WorldPolishBuilder.ApplyAll();
+
+            // 4. Open Main.unity, lay down terrain bridges, dock foundation, zones, creatures, trash & full story wiring
+            var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            try
+            {
+                BuildDockFoundationToSand();
+                BuildTerrainBridges();
+                PlaceBeachPropsTownsfolkAndTourists();
+                PlaceZone2Zone3AndStormDrain();
+                PopulateCreaturesAcrossAllZones();
+                PopulateAllFifteenTrashTypes();
+                WireFullStoryEndingAndSaveSystem(tuning);
+
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException($"Failed saving {MainScenePath}");
+
+                Debug.Log("[FinalProjectBuilder] Complete Reef Rescue world, story, 3 zones, dock foundation, 15 trash types, and endings wired cleanly.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[FinalProjectBuilder] Failed: {ex}");
+                throw;
+            }
+        }
+
+        [MenuItem("Reef Rescue/Build Windows Standalone")]
+        public static void BuildWindowsPlayer()
+        {
+            var outDir = "Builds/ReefRescue";
+            System.IO.Directory.CreateDirectory(outDir);
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { MainScenePath },
+                locationPathName = $"{outDir}/ReefRescue.exe",
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+            var report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException($"Windows Standalone build failed: {report.summary.result} (errors={report.summary.totalErrors})");
+            Debug.Log($"[FinalProjectBuilder] Windows Standalone build succeeded: {options.locationPathName} ({report.summary.totalSize} bytes)");
+        }
+
+        static StoryTuning EnsureStoryTuningAsset()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/_Game/Story/Data"))
+                AssetDatabase.CreateFolder("Assets/_Game/Story", "Data");
+            var asset = AssetDatabase.LoadAssetAtPath<StoryTuning>(StoryTuningPath);
+            if (!asset)
+            {
+                asset = ScriptableObject.CreateInstance<StoryTuning>();
+                AssetDatabase.CreateAsset(asset, StoryTuningPath);
+                AssetDatabase.SaveAssets();
+            }
+            return asset;
+        }
+
+        static void UpgradeShopDataAsset()
+        {
+            var shop = AssetDatabase.LoadAssetAtPath<ShopSettings>(ShopAssetPath);
+            if (!shop) throw new InvalidOperationException($"Missing {ShopAssetPath}");
+
+            Texture2D Icon(string file) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Game/Player/Textures/Icons/{file}.png");
+
+            var so = new SerializedObject(shop);
+            var upgradesProp = so.FindProperty("upgrades");
+            upgradesProp.arraySize = 7;
+
+            void SetEntry(
+                int idx,
+                UpgradeKind kind,
+                string title,
+                string tagline,
+                string desc,
+                string statLabel,
+                string statFormat,
+                string buyLabel,
+                string boughtTitle,
+                string boughtDetail,
+                Texture2D icon,
+                float[] vals,
+                int[] costs,
+                string ownedText = "Equipped",
+                string unownedText = "Not owned")
+            {
+                var el = upgradesProp.GetArrayElementAtIndex(idx);
+                el.FindPropertyRelative("kind").enumValueIndex = (int)kind;
+                el.FindPropertyRelative("title").stringValue = title;
+                el.FindPropertyRelative("tagline").stringValue = tagline;
+                el.FindPropertyRelative("description").stringValue = desc;
+                el.FindPropertyRelative("statLabel").stringValue = statLabel;
+                el.FindPropertyRelative("statFormat").stringValue = statFormat;
+                el.FindPropertyRelative("buyLabel").stringValue = buyLabel;
+                el.FindPropertyRelative("boughtTitle").stringValue = boughtTitle;
+                el.FindPropertyRelative("boughtDetail").stringValue = boughtDetail;
+                el.FindPropertyRelative("ownedStatText").stringValue = ownedText;
+                el.FindPropertyRelative("unownedStatText").stringValue = unownedText;
+                el.FindPropertyRelative("icon").objectReferenceValue = icon;
+
+                var vProp = el.FindPropertyRelative("values");
+                vProp.arraySize = vals.Length;
+                for (var i = 0; i < vals.Length; i++) vProp.GetArrayElementAtIndex(i).floatValue = vals[i];
+
+                var cProp = el.FindPropertyRelative("costs");
+                cProp.arraySize = costs.Length;
+                for (var i = 0; i < costs.Length; i++) cProp.GetArrayElementAtIndex(i).intValue = costs[i];
+            }
+
+            SetEntry(0, UpgradeKind.Tank, "Oxygen tank", "Stay underwater longer",
+                "Stay underwater longer on deeper dives to reach Coral Garden and the Drop-Off.",
+                "OXYGEN CAPACITY", "{0:0} s", "UPGRADE TANK", "TANK UPGRADED", "New capacity equipped",
+                Icon("T_IconDiveTank"), new[] { 60f, 75f, 90f, 120f }, new[] { 80, 140, 220 });
+
+            SetEntry(1, UpgradeKind.Bag, "Dive bag", "Carry more trash",
+                "Carry more trash per dive before swimming back to the sorting bins.",
+                "BAG SPACE", "{0:0} items", "UPGRADE BAG", "BAG UPGRADED", "More room for trash",
+                Icon("T_IconDiveBag"), new[] { 6f, 8f, 10f, 12f }, new[] { 60, 120, 200 });
+
+            SetEntry(2, UpgradeKind.Fins, "Fins", "Swim faster",
+                "Push faster through currents across the lagoon, coral garden, and drop-off.",
+                "SWIM SPEED", "x{0:0.0}", "UPGRADE FINS", "FINS UPGRADED", "Faster strokes equipped",
+                Icon("T_IconFins"), new[] { 1f, 1.2f, 1.4f }, new[] { 70, 150 });
+
+            SetEntry(3, UpgradeKind.Torch, "Dive torch", "Light deep waters",
+                "Press [F] underwater to illuminate dark caves and spot hidden marine debris.",
+                "STATUS", "{0}", "BUY TORCH", "TORCH EQUIPPED", "Press [F] underwater",
+                Icon("T_IconTorch"), new[] { 0f, 1f }, new[] { 90 });
+
+            SetEntry(4, UpgradeKind.NetCutter, "Net cutter", "Cut ghost nets",
+                "Hold [E] near ghost nets to slice tangled ropes free — essential for Chapter 3.",
+                "STATUS", "{0}", "BUY NET CUTTER", "NET CUTTER READY", "Hold [E] on ghost nets",
+                Icon("T_IconNetCutter"), new[] { 0f, 1f }, new[] { 110 });
+
+            SetEntry(5, UpgradeKind.Armor, "Dive armor", "Block creature stings",
+                "Absorbs jellyfish stings and pufferfish spikes until durability runs out; repairable here.",
+                "DURABILITY", "{0:0} HP", "BUY DIVE ARMOR", "ARMOR EQUIPPED", "Stings & spikes blocked",
+                Icon("T_IconDiveArmor"), new[] { 0f, 60f }, new[] { 100 });
+
+            SetEntry(6, UpgradeKind.DangerGoggles, "Danger goggles", "Spot sea hazards",
+                "Highlights dangerous jellyfish and pufferfish with a glowing warning outline through fog.",
+                "STATUS", "{0}", "BUY DANGER GOGGLES", "GOGGLES EQUIPPED", "Hazards highlighted in fog",
+                Icon("T_IconDangerGoggles"), new[] { 0f, 1f }, new[] { 130 });
+
+            so.FindProperty("armorRepairCost").intValue = 40;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(shop);
+            AssetDatabase.SaveAssets();
+        }
+
+        static void UpgradePlayerPrefab()
+        {
+            var stats = AssetDatabase.LoadAssetAtPath<CreatureStats>(CreatureStatsPath);
+            var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+            try
+            {
+                var armor = root.GetComponent<Armor>();
+                if (!armor) armor = root.AddComponent<Armor>();
+                var soArmor = new SerializedObject(armor);
+                soArmor.FindProperty("stats").objectReferenceValue = stats;
+                soArmor.FindProperty("equipOnStart").boolValue = false;
+                soArmor.ApplyModifiedPropertiesWithoutUndo();
+
+                var goggles = root.GetComponent<DangerGoggles>();
+                if (!goggles) goggles = root.AddComponent<DangerGoggles>();
+                var soGoggles = new SerializedObject(goggles);
+                soGoggles.FindProperty("equipOnStart").boolValue = false;
+                soGoggles.ApplyModifiedPropertiesWithoutUndo();
+
+                var wb = root.GetComponent<WorldBoundary>();
+                if (!wb) wb = root.AddComponent<WorldBoundary>();
+                var soWb = new SerializedObject(wb);
+                soWb.FindProperty("boundsCenter").vector3Value = new Vector3(0f, -8f, 114f);
+                soWb.FindProperty("boundsSize").vector3Value = new Vector3(92f, 80f, 308f);
+                soWb.ApplyModifiedPropertiesWithoutUndo();
+
+                PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        static void UpgradeRecyclingStationPrefab()
+        {
+            var root = PrefabUtility.LoadPrefabContents(RecyclingStationPath);
+            try
+            {
+                if (!root.GetComponent<BinLidAnimator>())
+                    root.AddComponent<BinLidAnimator>();
+                PrefabUtility.SaveAsPrefabAsset(root, RecyclingStationPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        static void BuildZone3ProfilesAndPrefabs()
+        {
+            var z1Bleached = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/_Game/Reef/Data/SO_Zone1_Bleached.asset");
+            var z1Healed = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/_Game/Reef/Data/SO_Zone1_Healed.asset");
+
+            VolumeProfile EnsureProfile(string path, VolumeProfile template, float exposure, Color filter, float saturation, float temp, float bloom)
+            {
+                var existing = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+                if (!existing)
+                {
+                    AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(template), path);
+                    AssetDatabase.ImportAsset(path);
+                    existing = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+                }
+                if (existing.TryGet<ColorAdjustments>(out var ca))
+                {
+                    ca.postExposure.overrideState = true;
+                    ca.postExposure.value = exposure;
+                    ca.colorFilter.overrideState = true;
+                    ca.colorFilter.value = filter;
+                    ca.saturation.overrideState = true;
+                    ca.saturation.value = saturation;
+                }
+                if (existing.TryGet<WhiteBalance>(out var wb))
+                {
+                    wb.temperature.overrideState = true;
+                    wb.temperature.value = temp;
+                }
+                if (existing.TryGet<Bloom>(out var bl))
+                {
+                    bl.intensity.overrideState = true;
+                    bl.intensity.value = bloom;
+                }
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            var z3Bleached = EnsureProfile(
+                "Assets/_Game/Reef/Data/SO_Zone3_Bleached.asset",
+                z1Bleached,
+                -0.45f,
+                new Color(0.55f, 0.72f, 0.92f, 1f),
+                -48f,
+                -22f,
+                0.18f);
+
+            var z3Healed = EnsureProfile(
+                "Assets/_Game/Reef/Data/SO_Zone3_Healed.asset",
+                z1Healed,
+                0.08f,
+                new Color(0.84f, 0.95f, 1f, 1f),
+                14f,
+                2f,
+                0.55f);
+
+            if (!AssetDatabase.LoadAssetAtPath<GameObject>(Zone3AtmoPath))
+                AssetDatabase.CopyAsset(Zone2AtmoPath, Zone3AtmoPath);
+            AssetDatabase.ImportAsset(Zone3AtmoPath);
+
+            var atmoRoot = PrefabUtility.LoadPrefabContents(Zone3AtmoPath);
+            try
+            {
+                atmoRoot.name = "P_Zone3_Atmosphere";
+                var vols = atmoRoot.GetComponents<Volume>();
+                if (vols.Length >= 1) vols[0].sharedProfile = z3Bleached;
+                if (vols.Length >= 2) vols[1].sharedProfile = z3Healed;
+                var za = atmoRoot.GetComponent<ZoneAtmosphere>();
+                var soZa = new SerializedObject(za);
+                soZa.FindProperty("zone").enumValueIndex = (int)ZoneId.DropOff;
+                if (vols.Length >= 2) soZa.FindProperty("healedVolume").objectReferenceValue = vols[1];
+                soZa.ApplyModifiedPropertiesWithoutUndo();
+                var box = atmoRoot.GetComponent<BoxCollider>();
+                if (box)
+                {
+                    box.size = new Vector3(90f, 18f, 92f);
+                    box.center = new Vector3(0f, -6f, 45f);
+                }
+                PrefabUtility.SaveAsPrefabAsset(atmoRoot, Zone3AtmoPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(atmoRoot);
+            }
+
+            if (!AssetDatabase.LoadAssetAtPath<GameObject>(Zone3DropOffPath))
+                AssetDatabase.CopyAsset(Zone1ReefPath, Zone3DropOffPath);
+            AssetDatabase.ImportAsset(Zone3DropOffPath);
+
+            var zoneSettings = AssetDatabase.LoadAssetAtPath<ZoneSettings>(ZoneSettingsPath);
+            var actions = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(AssetDatabase.GUIDToAssetPath(InputActionsGuid));
+            var root = PrefabUtility.LoadPrefabContents(Zone3DropOffPath);
+            try
+            {
+                root.name = "P_Zone3_DropOff";
+                var zh = root.GetComponent<ZoneHealth>();
+                var soZh = new SerializedObject(zh);
+                soZh.FindProperty("zone").enumValueIndex = (int)ZoneId.DropOff;
+                soZh.FindProperty("settings").objectReferenceValue = zoneSettings;
+                soZh.ApplyModifiedPropertiesWithoutUndo();
+
+                var cp = root.GetComponent<CoralPlanter>();
+                if (!cp) cp = root.AddComponent<CoralPlanter>();
+                var soCp = new SerializedObject(cp);
+                soCp.FindProperty("actions").objectReferenceValue = actions;
+                soCp.ApplyModifiedPropertiesWithoutUndo();
+
+                foreach (var cz in root.GetComponentsInChildren<CreatureZone>(true))
+                {
+                    var soCz = new SerializedObject(cz);
+                    soCz.FindProperty("zone").enumValueIndex = (int)ZoneId.DropOff;
+                    soCz.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                // Scale kelp stalks up slightly less near deep dropoff ceiling
+                var kelp = root.transform.Find("KelpForests");
+                if (kelp)
+                {
+                    for (var i = kelp.childCount - 1; i >= 30; i--)
+                        UnityEngine.Object.DestroyImmediate(kelp.GetChild(i).gameObject);
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, Zone3DropOffPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        static void FixZone1AndZone2Prefabs()
+        {
+            var actions = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(AssetDatabase.GUIDToAssetPath(InputActionsGuid));
+            var zoneSettings = AssetDatabase.LoadAssetAtPath<ZoneSettings>(ZoneSettingsPath);
+
+            void PatchZone(string path, ZoneId expectedZone)
+            {
+                var root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    var zh = root.GetComponent<ZoneHealth>();
+                    var soZh = new SerializedObject(zh);
+                    soZh.FindProperty("zone").enumValueIndex = (int)expectedZone;
+                    if (zoneSettings) soZh.FindProperty("settings").objectReferenceValue = zoneSettings;
+                    soZh.ApplyModifiedPropertiesWithoutUndo();
+
+                    var cp = root.GetComponent<CoralPlanter>();
+                    if (!cp) cp = root.AddComponent<CoralPlanter>();
+                    var soCp = new SerializedObject(cp);
+                    soCp.FindProperty("actions").objectReferenceValue = actions;
+                    soCp.ApplyModifiedPropertiesWithoutUndo();
+
+                    foreach (var cz in root.GetComponentsInChildren<CreatureZone>(true))
+                    {
+                        var soCz = new SerializedObject(cz);
+                        soCz.FindProperty("zone").enumValueIndex = (int)expectedZone;
+                        soCz.ApplyModifiedPropertiesWithoutUndo();
+                    }
+
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+
+            PatchZone(Zone1ReefPath, ZoneId.Lagoon);
+            PatchZone(Zone2GardenPath, ZoneId.CoralGarden);
+        }
+
+        static AnimatorController BuildSimpleTwoStateController(string ctrlPath, string fbxPath, string boolParam, string stateDefaultKey, string stateAltKey)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
+            if (existing) return existing;
+
+            var clips = new List<AnimationClip>();
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            {
+                if (obj is AnimationClip clip && !clip.name.StartsWith("__preview__", StringComparison.Ordinal))
+                    clips.Add(clip);
+            }
+            if (clips.Count == 0) return null;
+
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
+            ctrl.AddParameter(boolParam, AnimatorControllerParameterType.Bool);
+            var sm = ctrl.layers[0].stateMachine;
+
+            var clipA = clips[0];
+            var clipB = clips[0];
+            foreach (var c in clips)
+            {
+                var lower = c.name.ToLowerInvariant();
+                if (lower.Contains(stateDefaultKey)) clipA = c;
+                if (lower.Contains(stateAltKey)) clipB = c;
+            }
+
+            var stA = sm.AddState("Default");
+            stA.motion = clipA;
+            sm.defaultState = stA;
+
+            if (clipB != clipA)
+            {
+                var stB = sm.AddState("Alternate");
+                stB.motion = clipB;
+                var toB = stA.AddTransition(stB);
+                toB.AddCondition(AnimatorConditionMode.If, 0f, boolParam);
+                toB.hasExitTime = false;
+                toB.duration = 0.2f;
+
+                var toA = stB.AddTransition(stA);
+                toA.AddCondition(AnimatorConditionMode.IfNot, 0f, boolParam);
+                toA.hasExitTime = false;
+                toA.duration = 0.2f;
+            }
+            AssetDatabase.SaveAssets();
+            return ctrl;
+        }
+
+        static void BuildTurtleAndGhostNetPrefab()
+        {
+            var turtleFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Creatures/Models/SK_SeaTurtle.fbx");
+            var netFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Models/SK_GhostNet.fbx");
+            if (!turtleFbx || !netFbx) throw new InvalidOperationException("Missing SK_SeaTurtle.fbx or SK_GhostNet.fbx");
+
+            var ctrl = BuildSimpleTwoStateController(TurtleCtrlPath, "Assets/_Game/Creatures/Models/SK_SeaTurtle.fbx", "Freed", "struggle", "swim");
+
+            var root = new GameObject("P_TurtleGhostNet");
+            var turtleGo = (GameObject)PrefabUtility.InstantiatePrefab(turtleFbx, root.transform);
+            turtleGo.name = "SK_SeaTurtle";
+            turtleGo.transform.localPosition = Vector3.zero;
+            turtleGo.transform.localScale = Vector3.one * 1.45f;
+            var anim = turtleGo.GetComponent<Animator>();
+            if (!anim) anim = turtleGo.AddComponent<Animator>();
+            if (ctrl) anim.runtimeAnimatorController = ctrl;
+
+            var netGo = (GameObject)PrefabUtility.InstantiatePrefab(netFbx, root.transform);
+            netGo.name = "GhostNetWrapper";
+            netGo.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            netGo.transform.localScale = Vector3.one * 1.65f;
+            var ghostNet = netGo.AddComponent<GhostNet>();
+
+            var ringGo = CreateBeaconRing(root.transform, new Color(0.28f, 0.92f, 0.88f, 0.55f), 2.1f);
+            var trapped = root.AddComponent<TrappedSeaTurtle>();
+            var so = new SerializedObject(trapped);
+            so.FindProperty("ghostNet").objectReferenceValue = ghostNet;
+            so.FindProperty("animator").objectReferenceValue = anim;
+            so.FindProperty("beaconRing").objectReferenceValue = ringGo;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            PrefabUtility.SaveAsPrefabAsset(root, TurtlePrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+
+        static GameObject CreateBeaconRing(Transform parent, Color color, float diameter)
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ring.name = "RescueBeaconRing";
+            ring.transform.SetParent(parent, false);
+            ring.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            ring.transform.localScale = new Vector3(diameter, 0.03f, diameter);
+            UnityEngine.Object.DestroyImmediate(ring.GetComponent<Collider>());
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            var mr = ring.GetComponent<MeshRenderer>();
+            if (mr && shader)
+            {
+                var mat = new Material(shader);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+                mr.sharedMaterial = mat;
+            }
+            return ring;
+        }
+
+        static void EnsureIvanAnimatorHasTangledState()
+        {
+            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(IvanCtrlPath);
+            if (!ctrl) return;
+            var hasParam = false;
+            foreach (var p in ctrl.parameters)
+                if (p.name == "Tangled") hasParam = true;
+            if (!hasParam) ctrl.AddParameter("Tangled", AnimatorControllerParameterType.Bool);
+
+            var sm = ctrl.layers[0].stateMachine;
+            AnimatorState tangledState = null;
+            AnimatorState defaultState = sm.defaultState;
+            foreach (var st in sm.states)
+                if (st.state.name == "Tangled") tangledState = st.state;
+
+            if (tangledState == null)
+            {
+                AnimationClip tangledClip = null;
+                foreach (var obj in AssetDatabase.LoadAllAssetsAtPath("Assets/_Game/Player/Models/SK_Ivan.fbx"))
+                {
+                    if (obj is AnimationClip c && !c.name.StartsWith("__preview__", StringComparison.Ordinal) &&
+                        c.name.ToLowerInvariant().Contains("tangl"))
+                    {
+                        tangledClip = c;
+                        break;
+                    }
+                }
+                if (tangledClip && defaultState)
+                {
+                    tangledState = sm.AddState("Tangled");
+                    tangledState.motion = tangledClip;
+                    var toTangled = defaultState.AddTransition(tangledState);
+                    toTangled.AddCondition(AnimatorConditionMode.If, 0f, "Tangled");
+                    toTangled.hasExitTime = false;
+                    toTangled.duration = 0.2f;
+
+                    var toDefault = tangledState.AddTransition(defaultState);
+                    toDefault.AddCondition(AnimatorConditionMode.IfNot, 0f, "Tangled");
+                    toDefault.hasExitTime = false;
+                    toDefault.duration = 0.2f;
+                }
+            }
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+        }
+
+        static void BuildBeachAndPelangiPrefabs()
+        {
+            GameObject MakeModelPrefab(string fbxPath, string prefabPath, string goName, bool addMeshCollider = true, bool addCapsuleTrunk = false, bool addSway = false)
+            {
+                var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+                if (!fbx) throw new InvalidOperationException($"Missing {fbxPath}");
+                var root = new GameObject(goName);
+                var child = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
+                child.name = System.IO.Path.GetFileNameWithoutExtension(fbxPath);
+                if (addMeshCollider)
+                {
+                    foreach (var mf in child.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (!mf.sharedMesh) continue;
+                        var mc = mf.gameObject.AddComponent<MeshCollider>();
+                        mc.sharedMesh = mf.sharedMesh;
+                    }
+                }
+                if (addCapsuleTrunk)
+                {
+                    var cap = root.AddComponent<CapsuleCollider>();
+                    cap.center = new Vector3(0f, 2.2f, 0f);
+                    cap.radius = 0.28f;
+                    cap.height = 4.4f;
+                }
+                if (addSway) root.AddComponent<PalmSway>();
+
+                var saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                UnityEngine.Object.DestroyImmediate(root);
+                return saved;
+            }
+
+            MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_SarisShack.fbx", SarisShackPrefabPath, "P_SarisShack", addMeshCollider: true);
+            MakeModelPrefab("Assets/_Game/TrashBeach/Models/SK_PalmTree.fbx", PalmTreePrefabPath, "P_PalmTree", addMeshCollider: false, addCapsuleTrunk: true, addSway: true);
+            MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_DrainTrashTrap.fbx", DrainTrapPrefabPath, "P_DrainTrashTrap", addMeshCollider: true);
+            MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_CupDepositStand.fbx", CupStandPrefabPath, "P_CupDepositStand", addMeshCollider: true);
+            MakeModelPrefab("Assets/_Game/TrashBeach/Models/SM_NetDropOffBin.fbx", NetBinPrefabPath, "P_NetDropOffBin", addMeshCollider: true);
+        }
+
+        static void BuildTouristPrefabs()
+        {
+            void MakeTourist(string fbxPath, string ctrlPath, string prefabPath, string name)
+            {
+                var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+                if (!fbx) return;
+                var ctrl = BuildSimpleTwoStateController(ctrlPath, fbxPath, "Talking", "idle", "talk");
+
+                var root = new GameObject(name);
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
+                model.name = System.IO.Path.GetFileNameWithoutExtension(fbxPath);
+                var renderers = model.GetComponentsInChildren<Renderer>(true);
+                if (renderers.Length > 0)
+                {
+                    var b = renderers[0].bounds;
+                    for (var i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                    if (b.size.y > 0.1f)
+                    {
+                        var sy = 1.68f / b.size.y;
+                        var widthRatio = Mathf.Max(b.size.x, b.size.z) / b.size.y;
+                        var sxz = widthRatio < 0.28f ? sy * (0.31f / Mathf.Max(0.12f, widthRatio)) : sy;
+                        model.transform.localScale = new Vector3(sxz, sy, sxz);
+                    }
+                }
+                var anim = model.GetComponentInChildren<Animator>(true);
+                if (anim && ctrl) anim.runtimeAnimatorController = ctrl;
+
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+
+            MakeTourist(
+                "Assets/_Game/Townsfolk/Models/SK_BeachTourist.fbx",
+                "Assets/_Game/Townsfolk/Animations/AC_BeachTourist.controller",
+                BeachTouristPrefabPath,
+                "P_BeachTourist");
+
+            MakeTourist(
+                "Assets/_Game/Townsfolk/Models/SK_SnorkelTourist.fbx",
+                "Assets/_Game/Townsfolk/Animations/AC_SnorkelTourist.controller",
+                SnorkelTouristPrefabPath,
+                "P_SnorkelTourist");
+        }
+
+        static void BuildStoryOverlaysUiPrefab()
+        {
+            var uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/_Game/Story/UI/StoryOverlays.uxml");
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/_Game/Player/UI/PS_Game.asset");
+            if (!uxml || !panelSettings) throw new InvalidOperationException("Missing StoryOverlays.uxml or PS_Game.asset");
+
+            var root = new GameObject("P_StoryOverlaysUI");
+            var doc = root.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.visualTreeAsset = uxml;
+            doc.sortingOrder = 35;
+            root.AddComponent<StoryOverlaysUi>();
+
+            PrefabUtility.SaveAsPrefabAsset(root, StoryOverlaysUiPrefabPath);
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+
+        static void BuildDockFoundationToSand()
+        {
+            var sceneDock = GameObject.Find("P_Dock");
+            var beach = GameObject.Find("P_Beach");
+            var slope = GameObject.Find("GreyBox/Zone1_Lagoon/Slope");
+            var seabed = GameObject.Find("P_Seabed_Lagoon");
+
+            var terrainCols = new List<Collider>();
+            if (beach) terrainCols.AddRange(beach.GetComponentsInChildren<Collider>(true));
+            if (slope) terrainCols.AddRange(slope.GetComponentsInChildren<Collider>(true));
+            if (seabed) terrainCols.AddRange(seabed.GetComponentsInChildren<Collider>(true));
+
+            var dockPos = sceneDock ? sceneDock.transform.position : new Vector3(12f, 1.05f, 10f);
+            var dockRot = sceneDock ? sceneDock.transform.rotation : Quaternion.identity;
+
+            Physics.SyncTransforms();
+
+            float SampleWorldGroundY(Vector3 worldXZ)
+            {
+                var ray = new Ray(new Vector3(worldXZ.x, 10f, worldXZ.z), Vector3.down);
+                var bestY = -7.85f;
+                var found = false;
+                foreach (var c in terrainCols)
+                {
+                    if (!c || !c.enabled) continue;
+                    if (c.Raycast(ray, out var hit, 35f))
+                    {
+                        if (!found || hit.point.y > bestY)
+                        {
+                            bestY = hit.point.y;
+                            found = true;
+                        }
+                    }
+                }
+                return found ? bestY : (worldXZ.z <= 0f ? 0.45f : -4.5f);
+            }
+
+            var timberMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/TrashBeach/Materials/M_DockStringer.mat");
+            var braceMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/TrashBeach/Materials/M_DockPlankLight.mat") ?? timberMat;
+
+            var dockRoot = PrefabUtility.LoadPrefabContents(DockPrefabPath);
+            try
+            {
+                var smDock = dockRoot.transform.Find("SM_Dock");
+                var mrDock = smDock ? smDock.GetComponentInChildren<MeshRenderer>(true) : null;
+                var deckMinZ = -9.8f;
+                var deckMaxZ = 9.8f;
+                var deckWidthX = 1.75f;
+                var deckUndersideLocalY = -0.18f;
+
+                if (mrDock)
+                {
+                    var localCenter = dockRoot.transform.InverseTransformPoint(mrDock.bounds.center);
+                    var ext = mrDock.bounds.extents;
+                    deckMinZ = localCenter.z - ext.z + 0.45f;
+                    deckMaxZ = localCenter.z + ext.z - 0.45f;
+                    deckWidthX = Mathf.Max(1.4f, ext.x - 0.25f);
+                    deckUndersideLocalY = localCenter.y + ext.y - 0.35f;
+                }
+
+                var oldFoundation = dockRoot.transform.Find("DockFoundation");
+                if (oldFoundation) UnityEngine.Object.DestroyImmediate(oldFoundation.gameObject);
+
+                var foundation = new GameObject("DockFoundation");
+                foundation.transform.SetParent(dockRoot.transform, false);
+
+                var stationsZ = new List<float> { -10.8f };
+                const int bayCount = 6;
+                for (var s = 0; s < bayCount; s++)
+                    stationsZ.Add(Mathf.Lerp(deckMinZ, deckMaxZ, s / (float)(bayCount - 1)));
+
+                float[] sideXs = { -deckWidthX, deckWidthX };
+
+                for (var i = 0; i < stationsZ.Count; i++)
+                {
+                    var lz = stationsZ[i];
+                    var topY = i == 0 ? -0.35f : Mathf.Min(-0.08f, deckUndersideLocalY + 0.12f);
+                    var deepestGroundLocalY = float.MaxValue;
+
+                    for (var sx = 0; sx < sideXs.Length; sx++)
+                    {
+                        var lx = sideXs[sx];
+                        var worldXZ = dockPos + dockRot * new Vector3(lx, 0f, lz);
+                        var groundWorldY = SampleWorldGroundY(worldXZ);
+                        var groundLocalY = groundWorldY - dockPos.y;
+                        var bottomLocalY = groundLocalY - 1.35f;
+                        if (bottomLocalY < deepestGroundLocalY) deepestGroundLocalY = bottomLocalY;
+
+                        var spanHeight = Mathf.Max(1.0f, topY - bottomLocalY);
+                        var piling = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        piling.name = $"Piling_{(sx == 0 ? "L" : "R")}_{i:00}";
+                        piling.transform.SetParent(foundation.transform, false);
+                        piling.transform.localPosition = new Vector3(lx, bottomLocalY + spanHeight * 0.5f, lz);
+                        piling.transform.localScale = new Vector3(0.32f, spanHeight * 0.5f, 0.32f);
+                        var col = piling.GetComponent<CapsuleCollider>();
+                        if (col) col.isTrigger = false;
+                        var mr = piling.GetComponent<MeshRenderer>();
+                        if (mr && timberMat) mr.sharedMaterial = timberMat;
+                    }
+
+                    // Upper timber transom beam tying left & right pilings directly under dock deck
+                    var upperBeam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    upperBeam.name = $"TransomBeam_{i:00}";
+                    upperBeam.transform.SetParent(foundation.transform, false);
+                    upperBeam.transform.localPosition = new Vector3(0f, topY - 0.14f, lz);
+                    upperBeam.transform.localScale = new Vector3(deckWidthX * 2f + 0.25f, 0.22f, 0.24f);
+                    UnityEngine.Object.DestroyImmediate(upperBeam.GetComponent<Collider>());
+                    var ubMr = upperBeam.GetComponent<MeshRenderer>();
+                    if (ubMr && braceMat) ubMr.sharedMaterial = braceMat;
+
+                    // Submerged cross-brace for deep seaward piling pairs
+                    if (topY - deepestGroundLocalY > 3.2f)
+                    {
+                        var lowerBeam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        lowerBeam.name = $"LowerBrace_{i:00}";
+                        lowerBeam.transform.SetParent(foundation.transform, false);
+                        lowerBeam.transform.localPosition = new Vector3(0f, (topY + deepestGroundLocalY) * 0.5f + 0.4f, lz);
+                        lowerBeam.transform.localScale = new Vector3(deckWidthX * 2f + 0.15f, 0.18f, 0.18f);
+                        UnityEngine.Object.DestroyImmediate(lowerBeam.GetComponent<Collider>());
+                        var lbMr = lowerBeam.GetComponent<MeshRenderer>();
+                        if (lbMr && timberMat) lbMr.sharedMaterial = timberMat;
+                    }
+                }
+
+                // Extend ramp bottom posts solidly into the beach sand
+                var dockSteps = dockRoot.transform.Find("DockSteps");
+                if (dockSteps)
+                {
+                    foreach (var postName in new[] { "PostLeft", "PostRight" })
+                    {
+                        var post = dockSteps.Find(postName);
+                        if (!post) continue;
+                        post.localPosition = new Vector3(post.localPosition.x, -0.92f, post.localPosition.z);
+                        post.localScale = new Vector3(post.localScale.x, 0.85f, post.localScale.z);
+                    }
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(dockRoot, DockPrefabPath);
+                Debug.Log("[FinalProjectBuilder] Built solid DockFoundation pilings grounded 1.35m below sand/seabed surface.");
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(dockRoot);
+            }
+        }
+
+        static void BuildTerrainBridges()
+        {
+            var slopeMat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
+            var rockMat = AssetDatabase.LoadAssetAtPath<Material>(RockDropOffMatPath);
+            var caustics = AssetDatabase.LoadAssetAtPath<Material>(CausticsMatPath);
+
+            var bridgesRoot = GameObject.Find("GreyBox/ZoneBridges");
+            if (bridgesRoot) UnityEngine.Object.DestroyImmediate(bridgesRoot);
+            var greyBox = GameObject.Find("GreyBox");
+            bridgesRoot = new GameObject("ZoneBridges");
+            if (greyBox) bridgesRoot.transform.SetParent(greyBox.transform, false);
+
+            CreateTransitionSlopeMesh(
+                "Assets/_Game/Reef/Meshes/SM_Zone1To2Slope.asset",
+                "Zone1To2Slope",
+                bridgesRoot.transform,
+                81f, 119f,
+                -8.0f, -14.0f,
+                96f,
+                slopeMat,
+                caustics);
+
+            CreateTransitionSlopeMesh(
+                "Assets/_Game/Reef/Meshes/SM_Zone2To3DropOff.asset",
+                "Zone2To3DropOff",
+                bridgesRoot.transform,
+                171f, 206f,
+                -14.0f, -22.5f,
+                96f,
+                rockMat ? rockMat : slopeMat,
+                caustics);
+        }
+
+        static void CreateTransitionSlopeMesh(
+            string assetPath,
+            string goName,
+            Transform parent,
+            float zStart,
+            float zEnd,
+            float yStart,
+            float yEnd,
+            float widthX,
+            Material mainMat,
+            Material causticsMat)
+        {
+            const int nx = 24;
+            const int nz = 28;
+            var verts = new Vector3[nx * nz];
+            var norms = new Vector3[nx * nz];
+            var uvs = new Vector2[nx * nz];
+
+            for (var ix = 0; ix < nx; ix++)
+            {
+                var ux = ix / (float)(nx - 1);
+                var x = Mathf.Lerp(-widthX * 0.5f, widthX * 0.5f, ux);
+                for (var iz = 0; iz < nz; iz++)
+                {
+                    var uz = iz / (float)(nz - 1);
+                    var z = Mathf.Lerp(zStart, zEnd, uz);
+                    var s = uz * uz * (3f - 2f * uz);
+                    var y = Mathf.Lerp(yStart, yEnd, s)
+                          + Mathf.Sin(x * 0.12f + z * 0.1f) * Mathf.Sin(Mathf.PI * uz) * 0.25f;
+                    var idx = ix * nz + iz;
+                    verts[idx] = new Vector3(x, y, z);
+                    norms[idx] = Vector3.up;
+                    uvs[idx] = new Vector2(x * 0.08f, z * 0.08f);
+                }
+            }
+
+            var tris = new int[(nx - 1) * (nz - 1) * 6];
+            var t = 0;
+            for (var ix = 0; ix < nx - 1; ix++)
+            {
+                for (var iz = 0; iz < nz - 1; iz++)
+                {
+                    var a = ix * nz + iz;
+                    var b = (ix + 1) * nz + iz;
+                    var c = ix * nz + (iz + 1);
+                    var d = (ix + 1) * nz + (iz + 1);
+                    tris[t++] = a; tris[t++] = c; tris[t++] = d;
+                    tris[t++] = a; tris[t++] = d; tris[t++] = b;
+                }
+            }
+
+            var mesh = new Mesh { name = goName };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.subMeshCount = causticsMat ? 2 : 1;
+            mesh.SetTriangles(tris, 0);
+            if (causticsMat) mesh.SetTriangles(tris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            Mesh saved;
+            if (existing)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                EditorUtility.SetDirty(existing);
+                UnityEngine.Object.DestroyImmediate(mesh);
+                saved = existing;
+            }
+            else
+            {
+                AssetDatabase.CreateAsset(mesh, assetPath);
+                saved = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            }
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject(goName);
+            go.transform.SetParent(parent, false);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = saved;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = causticsMat ? new[] { mainMat, causticsMat } : new[] { mainMat };
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = saved;
+        }
+
+        static float GroundYAt(float x, float z, float fallbackY = 0.5f)
+        {
+            Physics.SyncTransforms();
+            var hits = Physics.RaycastAll(new Vector3(x, 12f, z), Vector3.down, 45f, ~0, QueryTriggerInteraction.Ignore);
+            var bestY = float.MinValue;
+            var found = false;
+            foreach (var h in hits)
+            {
+                var n = h.collider.name.ToLowerInvariant();
+                if (n.Contains("water") || n.Contains("boundary") || n.Contains("trash")) continue;
+                if (!found || h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    found = true;
+                }
+            }
+            return found ? bestY : fallbackY;
+        }
+
+        static void PlaceBeachPropsTownsfolkAndTourists()
+        {
+            var oldShack = GameObject.Find("P_SarisShack");
+            if (oldShack) UnityEngine.Object.DestroyImmediate(oldShack);
+            var shackPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SarisShackPrefabPath);
+            var beachRoot = GameObject.Find("BeachDockHut");
+            var shackPos = new Vector3(15f, GroundYAt(15f, -18f), -18f);
+            if (shackPrefab)
+            {
+                var shack = (GameObject)PrefabUtility.InstantiatePrefab(shackPrefab, beachRoot ? beachRoot.transform : null);
+                shack.transform.position = shackPos;
+                shack.transform.rotation = Quaternion.Euler(0f, -32f, 0f);
+                EditorUtility.SetDirty(shack);
+            }
+
+            // Palm trees lining the beach flanks
+            var palmsRoot = GameObject.Find("BeachPalms");
+            if (palmsRoot) UnityEngine.Object.DestroyImmediate(palmsRoot);
+            palmsRoot = new GameObject("BeachPalms");
+            if (beachRoot) palmsRoot.transform.SetParent(beachRoot.transform, false);
+            var palmPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PalmTreePrefabPath);
+            if (palmPrefab)
+            {
+                Vector2[] palmCoords =
+                {
+                    new Vector2(-24f, -29f), new Vector2(-26f, -18f), new Vector2(-23f, -8f),
+                    new Vector2(-19f, -31f), new Vector2(-14f, -33f),
+                    new Vector2(21f, -29f), new Vector2(24f, -19f), new Vector2(22f, -9f),
+                    new Vector2(16f, -31f), new Vector2(26f, -26f)
+                };
+                for (var i = 0; i < palmCoords.Length; i++)
+                {
+                    var p = palmCoords[i];
+                    var palm = (GameObject)PrefabUtility.InstantiatePrefab(palmPrefab, palmsRoot.transform);
+                    palm.name = $"BeachPalm_{i:00}";
+                    palm.transform.position = new Vector3(p.x, GroundYAt(p.x, p.y) - 0.05f, p.y);
+                    palm.transform.rotation = Quaternion.Euler(0f, i * 53f, 0f);
+                    var s = 0.92f + (i % 3) * 0.14f;
+                    palm.transform.localScale = new Vector3(s, s, s);
+                }
+            }
+
+            // Place Townsfolk (Bu Sari, Pak Darto, Pak Hadi) near tower & shack
+            var npcContainer = GameObject.Find("Townsfolk");
+            if (npcContainer) UnityEngine.Object.DestroyImmediate(npcContainer);
+            npcContainer = new GameObject("Townsfolk");
+            if (beachRoot) npcContainer.transform.SetParent(beachRoot.transform, false);
+
+            GameObject SpawnTownsfolk(string prefabPath, string name, Vector3 pos, float yaw)
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                if (!pf) return null;
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, npcContainer.transform);
+                go.name = name;
+                go.transform.position = new Vector3(pos.x, GroundYAt(pos.x, pos.z), pos.z);
+                go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                return go;
+            }
+
+            SpawnTownsfolk("Assets/_Game/Townsfolk/Prefabs/P_BuSari.prefab", "P_BuSari", new Vector3(12.2f, 0.5f, -16.2f), -135f);
+            SpawnTownsfolk("Assets/_Game/Townsfolk/Prefabs/P_PakDarto.prefab", "P_PakDarto", new Vector3(8.5f, 0.5f, -3.5f), -150f);
+            SpawnTownsfolk("Assets/_Game/Townsfolk/Prefabs/P_PakHadi.prefab", "P_PakHadi", new Vector3(-9.5f, 0.5f, -11.5f), 145f);
+
+            // Place Beach Tourists unlocked by Beach Rating
+            var touristsRoot = GameObject.Find("BeachTourists");
+            if (touristsRoot) UnityEngine.Object.DestroyImmediate(touristsRoot);
+            touristsRoot = new GameObject("BeachTourists");
+            var bTourist = AssetDatabase.LoadAssetAtPath<GameObject>(BeachTouristPrefabPath);
+            var sTourist = AssetDatabase.LoadAssetAtPath<GameObject>(SnorkelTouristPrefabPath);
+            var spawnedTourists = new List<GameObject>();
+            Vector3[] touristSpots =
+            {
+                new Vector3(4.2f, 0f, -19.5f),
+                new Vector3(17.5f, 0f, -11.5f),
+                new Vector3(-16.5f, 0f, -15.5f),
+                new Vector3(14.5f, 0f, -22.5f),
+                new Vector3(6.5f, 0f, -2.0f),
+                new Vector3(-3.5f, 0f, -24.5f),
+            };
+            for (var i = 0; i < touristSpots.Length; i++)
+            {
+                var pf = i % 2 == 0 ? bTourist : sTourist;
+                if (!pf) continue;
+                var pos = touristSpots[i];
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(pf, touristsRoot.transform);
+                inst.name = $"Tourist_{i:00}";
+                inst.transform.position = new Vector3(pos.x, GroundYAt(pos.x, pos.z), pos.z);
+                inst.transform.rotation = Quaternion.Euler(0f, i * 40f - 20f, 0f);
+                inst.SetActive(false);
+                spawnedTourists.Add(inst);
+            }
+            var crowd = touristsRoot.AddComponent<BeachTouristCrowd>();
+            crowd.SetTourists(spawnedTourists.ToArray());
+        }
+
+        static void PlaceZone2Zone3AndStormDrain()
+        {
+            void ReplaceScenePrefab(string objName, string prefabPath, Vector3 pos, float rotY = 0f)
+            {
+                var existing = GameObject.Find(objName);
+                if (existing) UnityEngine.Object.DestroyImmediate(existing);
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                if (!pf) throw new InvalidOperationException($"Missing prefab: {prefabPath}");
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf);
+                go.name = objName;
+                go.transform.position = pos;
+                go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+                EditorUtility.SetDirty(go);
+            }
+
+            ReplaceScenePrefab("P_StormDrain", "Assets/_Game/Reef/Prefabs/P_StormDrain.prefab", new Vector3(-14f, -7.9f, 63f), 32f);
+            ReplaceScenePrefab("P_Zone2_Garden", Zone2GardenPath, new Vector3(0f, -6f, 90f));
+            ReplaceScenePrefab("P_Zone2_Atmosphere", Zone2AtmoPath, new Vector3(0f, -6f, 90f));
+            ReplaceScenePrefab("P_Zone3_DropOff", Zone3DropOffPath, new Vector3(0f, -14.5f, 178f));
+            ReplaceScenePrefab("P_Zone3_Atmosphere", Zone3AtmoPath, new Vector3(0f, -14.5f, 178f));
+
+            // Pelangi Plan props placed cleanly in scene, hidden until Ending A
+            var pelangiGo = GameObject.Find("PelangiPlanProps");
+            if (pelangiGo) UnityEngine.Object.DestroyImmediate(pelangiGo);
+            pelangiGo = new GameObject("PelangiPlanProps");
+
+            var trapPf = AssetDatabase.LoadAssetAtPath<GameObject>(DrainTrapPrefabPath);
+            var cupPf = AssetDatabase.LoadAssetAtPath<GameObject>(CupStandPrefabPath);
+            var binPf = AssetDatabase.LoadAssetAtPath<GameObject>(NetBinPrefabPath);
+
+            var propObjs = new List<GameObject>();
+            if (trapPf)
+            {
+                var trap = (GameObject)PrefabUtility.InstantiatePrefab(trapPf, pelangiGo.transform);
+                trap.name = "DrainTrashTrap";
+                trap.transform.position = new Vector3(-12.8f, -7.85f, 64.2f);
+                trap.transform.rotation = Quaternion.Euler(0f, 32f, 0f);
+                trap.SetActive(false);
+                propObjs.Add(trap);
+            }
+            if (cupPf)
+            {
+                var stand = (GameObject)PrefabUtility.InstantiatePrefab(cupPf, pelangiGo.transform);
+                stand.name = "CupDepositStand";
+                stand.transform.position = new Vector3(11.6f, GroundYAt(11.6f, -18.5f), -18.5f);
+                stand.transform.rotation = Quaternion.Euler(0f, -35f, 0f);
+                stand.SetActive(false);
+                propObjs.Add(stand);
+            }
+            if (binPf)
+            {
+                var netBin = (GameObject)PrefabUtility.InstantiatePrefab(binPf, pelangiGo.transform);
+                netBin.name = "NetDropOffBin";
+                netBin.transform.position = new Vector3(7.6f, GroundYAt(7.6f, -2.5f), -2.5f);
+                netBin.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                netBin.SetActive(false);
+                propObjs.Add(netBin);
+            }
+
+            var planComp = pelangiGo.AddComponent<PelangiPlanProps>();
+            planComp.SetTargets(propObjs.ToArray(), GameObject.Find("P_StormDrain")?.GetComponent<StormDrain>());
+        }
+
+        static void PopulateCreaturesAcrossAllZones()
+        {
+            var creaturesRoot = GameObject.Find("Creatures");
+            if (!creaturesRoot) creaturesRoot = new GameObject("Creatures");
+
+            var z1Zone = GameObject.Find("Zone1_Creatures")?.GetComponent<CreatureZone>();
+            var jellyPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Creatures/Prefabs/P_Jellyfish.prefab");
+            var pufferPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Creatures/Prefabs/P_Pufferfish.prefab");
+            var zonePf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Creatures/Prefabs/P_CreatureZone.prefab");
+            string[] schools =
+            {
+                "Assets/_Game/Creatures/Prefabs/P_FishSchool_Clownfish.prefab",
+                "Assets/_Game/Creatures/Prefabs/P_FishSchool_BlueTang.prefab",
+                "Assets/_Game/Creatures/Prefabs/P_FishSchool_Butterflyfish.prefab"
+            };
+
+            // Reparent loose Zone 1 jellyfish under Zone1_Creatures so JellyfishThinning receives Lagoon ZoneId
+            if (z1Zone)
+            {
+                foreach (var jt in UnityEngine.Object.FindObjectsByType<JellyfishThinning>(FindObjectsInactive.Include))
+                {
+                    if (jt.transform.position.z < 90f && jt.transform.parent != z1Zone.transform)
+                        jt.transform.SetParent(z1Zone.transform, true);
+                }
+                if (jellyPf && z1Zone.GetComponentsInChildren<JellyfishThinning>(true).Length < 4)
+                {
+                    Vector3[] z1Jellies = { new Vector3(-5f, -4.5f, 44f), new Vector3(7f, -4.2f, 54f) };
+                    foreach (var jp in z1Jellies)
+                    {
+                        var j = (GameObject)PrefabUtility.InstantiatePrefab(jellyPf, z1Zone.transform);
+                        j.transform.position = jp;
+                    }
+                }
+            }
+
+            void BuildZoneCreatures(string zoneName, ZoneId zoneId, Vector3 center, Vector3 boxSize, int jellyCount, int pufferCount, float floorY)
+            {
+                var old = GameObject.Find(zoneName);
+                if (old) UnityEngine.Object.DestroyImmediate(old);
+
+                var czGo = zonePf ? (GameObject)PrefabUtility.InstantiatePrefab(zonePf, creaturesRoot.transform) : new GameObject(zoneName);
+                czGo.name = zoneName;
+                czGo.transform.position = center;
+                var box = czGo.GetComponent<BoxCollider>();
+                if (box) box.size = boxSize;
+                var cz = czGo.GetComponent<CreatureZone>();
+                if (cz)
+                {
+                    var soCz = new SerializedObject(cz);
+                    soCz.FindProperty("zone").enumValueIndex = (int)zoneId;
+                    soCz.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                foreach (var sPath in schools)
+                {
+                    var spf = AssetDatabase.LoadAssetAtPath<GameObject>(sPath);
+                    if (!spf) continue;
+                    var s = (GameObject)PrefabUtility.InstantiatePrefab(spf, czGo.transform);
+                    s.transform.localPosition = Vector3.zero;
+                }
+
+                var rng = new System.Random((int)zoneId * 913 + 77);
+                for (var i = 0; i < jellyCount && jellyPf; i++)
+                {
+                    var j = (GameObject)PrefabUtility.InstantiatePrefab(jellyPf, czGo.transform);
+                    j.transform.position = new Vector3(
+                        center.x + Mathf.Lerp(-boxSize.x * 0.36f, boxSize.x * 0.36f, (float)rng.NextDouble()),
+                        center.y + Mathf.Lerp(-1.2f, 1.8f, (float)rng.NextDouble()),
+                        center.z + Mathf.Lerp(-boxSize.z * 0.34f, boxSize.z * 0.34f, (float)rng.NextDouble()));
+                }
+
+                for (var i = 0; i < pufferCount && pufferPf; i++)
+                {
+                    var p = (GameObject)PrefabUtility.InstantiatePrefab(pufferPf, creaturesRoot.transform);
+                    p.name = $"{zoneName}_Pufferfish_{i:00}";
+                    p.transform.position = new Vector3(
+                        center.x + Mathf.Lerp(-14f, 14f, (float)rng.NextDouble()),
+                        floorY + 1.8f + (float)rng.NextDouble() * 1.4f,
+                        center.z + Mathf.Lerp(-13f, 13f, (float)rng.NextDouble()));
+                }
+            }
+
+            BuildZoneCreatures("Zone2_Creatures", ZoneId.CoralGarden, new Vector3(0f, -10.5f, 143f), new Vector3(34f, 8f, 38f), 5, 4, -13.8f);
+            BuildZoneCreatures("Zone3_Creatures", ZoneId.DropOff, new Vector3(0f, -18.5f, 232f), new Vector3(36f, 9f, 40f), 6, 5, -22.2f);
+
+            // Trapped Sea Turtle in Ghost Net at Zone 3 Deep Drop-Off
+            var oldTurtle = GameObject.Find("P_TurtleGhostNet");
+            if (oldTurtle) UnityEngine.Object.DestroyImmediate(oldTurtle);
+            var turtlePf = AssetDatabase.LoadAssetAtPath<GameObject>(TurtlePrefabPath);
+            if (turtlePf)
+            {
+                var turtle = (GameObject)PrefabUtility.InstantiatePrefab(turtlePf, creaturesRoot.transform);
+                turtle.name = "P_TurtleGhostNet";
+                var tx = 3.6f;
+                var tz = 229f;
+                turtle.transform.position = new Vector3(tx, GroundYAt(tx, tz, -22.2f) + 1.05f, tz);
+                turtle.transform.rotation = Quaternion.Euler(0f, -145f, 0f);
+            }
+        }
+
+        static void PopulateAllFifteenTrashTypes()
+        {
+            GameObject LoadTrash(string shortName) =>
+                AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/TrashBeach/Prefabs/P_Trash_{shortName}.prefab");
+
+            void SpawnZoneTrash(string rootName, ZoneId zoneId, string[] shortNames, float zMin, float zMax, float xHalf, float fallbackY, int seed, bool startActive = true)
+            {
+                var existing = GameObject.Find(rootName);
+                if (existing) UnityEngine.Object.DestroyImmediate(existing);
+                var container = new GameObject(rootName);
+                container.SetActive(startActive);
+
+                var rng = new System.Random(seed);
+                for (var i = 0; i < shortNames.Length; i++)
+                {
+                    var pf = LoadTrash(shortNames[i]);
+                    if (!pf) continue;
+                    var x = Mathf.Lerp(-xHalf, xHalf, (float)rng.NextDouble());
+                    var z = Mathf.Lerp(zMin, zMax, (float)rng.NextDouble());
+                    var y = GroundYAt(x, z, fallbackY);
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, container.transform);
+                    go.transform.position = new Vector3(x, y, z);
+                    TrashNaturalPose.PlaceOnSurface(go.transform, new Vector3(x, y, z), Vector3.up, seed + i, 0.015f);
+
+                    var item = go.GetComponent<TrashItem>();
+                    if (item) item.Setup(item.Type, zoneId, false);
+                    EditorUtility.SetDirty(go);
+                }
+            }
+
+            // Rain setback trash pouring from StormDrain (Zone 1 Lagoon, inactive until Chapter 2 Rain Night)
+            string[] rainDrainItems = { "Cup", "Straw", "PlasticBag", "Wrapper", "PlasticBottle", "RustyPaintCan" };
+            SpawnZoneTrash("DrainSetbackTrash", ZoneId.Lagoon, rainDrainItems, 58f, 69f, 7.5f, -7.85f, 2201, startActive: false);
+            var drainRoot = GameObject.Find("DrainSetbackTrash");
+            if (drainRoot)
+            {
+                foreach (Transform c in drainRoot.transform)
+                    c.position = new Vector3(c.position.x - 10f, GroundYAt(c.position.x - 10f, c.position.z, -7.85f) + 0.02f, c.position.z);
+            }
+
+            // Zone 2 Coral Garden trash (24 items spanning Uncommon, Rare, plus Sari/visitor items)
+            string[] z2Types =
+            {
+                "GlassBottle", "FlipFlop", "FishingLine", "PlasticCrate", "GlassBottle", "FlipFlop",
+                "FishingLine", "PlasticCrate", "Tyre", "RustyPaintCan", "Cup", "Straw",
+                "GlassBottle", "FlipFlop", "FishingLine", "PlasticCrate", "SodaCan", "PlasticBottle",
+                "PlasticBag", "Wrapper", "Tyre", "GlassBottle", "FlipFlop", "FishingLine"
+            };
+            SpawnZoneTrash("Zone2_Trash", ZoneId.CoralGarden, z2Types, 126f, 162f, 15.5f, -13.85f, 3307);
+
+            // Zone 3 Deep Drop-Off trash (24 items featuring Rare & Legendary items including GhostNet, UnderwaterCamera, ShoppingTrolley)
+            string[] z3Types =
+            {
+                "Tyre", "RustyPaintCan", "ShoppingTrolley", "GhostNet", "UnderwaterCamera", "FishingLine",
+                "PlasticCrate", "GlassBottle", "Tyre", "RustyPaintCan", "ShoppingTrolley", "GhostNet",
+                "UnderwaterCamera", "FishingLine", "PlasticCrate", "GlassBottle", "FlipFlop", "Tyre",
+                "RustyPaintCan", "ShoppingTrolley", "UnderwaterCamera", "FishingLine", "GhostNet", "PlasticCrate"
+            };
+            SpawnZoneTrash("Zone3_Trash", ZoneId.DropOff, z3Types, 212f, 250f, 16.5f, -22.2f, 4409);
+
+            // Ending B decorative returning trash near StormDrain & Lagoon (inactive unless Ending B plays)
+            string[] endingBTypes = { "Cup", "Straw", "PlasticBag", "Wrapper", "SodaCan", "PlasticBottle", "RustyPaintCan", "Cup" };
+            SpawnZoneTrash("EndingB_DriftTrash", ZoneId.Lagoon, endingBTypes, 24f, 64f, 14f, -7.85f, 5511, startActive: false);
+        }
+
+        static void WireFullStoryEndingAndSaveSystem(StoryTuning tuning)
+        {
+            var swim = UnityEngine.Object.FindAnyObjectByType<SwimController>(FindObjectsInactive.Include);
+            var wallet = UnityEngine.Object.FindAnyObjectByType<Wallet>(FindObjectsInactive.Include);
+            var trashLog = UnityEngine.Object.FindAnyObjectByType<TrashLog>(FindObjectsInactive.Include);
+            var spill = UnityEngine.Object.FindAnyObjectByType<TrashSpill>(FindObjectsInactive.Include);
+            var collector = UnityEngine.Object.FindAnyObjectByType<TrashCollector>(FindObjectsInactive.Include);
+            var shop = UnityEngine.Object.FindAnyObjectByType<Shop>(FindObjectsInactive.Include);
+            var hud = UnityEngine.Object.FindAnyObjectByType<GameHud>(FindObjectsInactive.Include);
+            var menus = UnityEngine.Object.FindAnyObjectByType<GameMenus>(FindObjectsInactive.Include);
+            var dialogue = UnityEngine.Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var chapterOne = UnityEngine.Object.FindAnyObjectByType<ChapterOneStory>(FindObjectsInactive.Include);
+            var audioMgr = UnityEngine.Object.FindAnyObjectByType<GameAudioManager>(FindObjectsInactive.Include);
+            var stormDrain = UnityEngine.Object.FindAnyObjectByType<StormDrain>(FindObjectsInactive.Include);
+            var pelangiProps = UnityEngine.Object.FindAnyObjectByType<PelangiPlanProps>(FindObjectsInactive.Include);
+            var touristCrowd = UnityEngine.Object.FindAnyObjectByType<BeachTouristCrowd>(FindObjectsInactive.Include);
+            var trappedTurtle = UnityEngine.Object.FindAnyObjectByType<TrappedSeaTurtle>(FindObjectsInactive.Include);
+
+            var rescueShore = GameObject.Find("RescueShore");
+            var ivanBeach = GameObject.Find("Ivan");
+            var buSari = GameObject.Find("P_BuSari");
+            var pakDarto = GameObject.Find("P_PakDarto");
+            var pakHadi = GameObject.Find("P_PakHadi");
+
+            ZoneHealth lagoonZone = null, gardenZone = null, dropOffZone = null;
+            foreach (var zh in UnityEngine.Object.FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+            {
+                if (zh.Zone == ZoneId.Lagoon) lagoonZone = zh;
+                else if (zh.Zone == ZoneId.CoralGarden) gardenZone = zh;
+                else if (zh.Zone == ZoneId.DropOff) dropOffZone = zh;
+            }
+
+            // 1. Place StoryOverlaysUI
+            var oldOverlays = GameObject.Find("P_StoryOverlaysUI");
+            if (oldOverlays) UnityEngine.Object.DestroyImmediate(oldOverlays);
+            var overlaysPf = AssetDatabase.LoadAssetAtPath<GameObject>(StoryOverlaysUiPrefabPath);
+            var overlaysGo = (GameObject)PrefabUtility.InstantiatePrefab(overlaysPf);
+            overlaysGo.name = "P_StoryOverlaysUI";
+            var overlaysUi = overlaysGo.GetComponent<StoryOverlaysUi>();
+            overlaysUi.SetSwim(swim);
+
+            // Include P_StoryOverlaysUI in GameMenus hiddenWhileMenuOpen
+            if (menus)
+            {
+                var soMenus = new SerializedObject(menus);
+                var arr = soMenus.FindProperty("hiddenWhileMenuOpen");
+                var overlayDoc = overlaysGo.GetComponent<UIDocument>();
+                var found = false;
+                for (var i = 0; i < arr.arraySize; i++)
+                    if (arr.GetArrayElementAtIndex(i).objectReferenceValue == overlayDoc) found = true;
+                if (!found && overlayDoc)
+                {
+                    arr.arraySize++;
+                    arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = overlayDoc;
+                    soMenus.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(menus);
+                }
+            }
+
+            // 2. Build TrappedIvan at Zone 3 Drop-Off next to TrappedSeaTurtle
+            var oldIvanTrapped = GameObject.Find("IvanTrapped");
+            if (oldIvanTrapped) UnityEngine.Object.DestroyImmediate(oldIvanTrapped);
+            var ivanTrappedGo = new GameObject("IvanTrapped");
+            ivanTrappedGo.transform.position = new Vector3(-1.4f, GroundYAt(-1.4f, 228.5f, -22.2f) + 0.85f, 228.5f);
+            ivanTrappedGo.transform.rotation = Quaternion.Euler(0f, 155f, 0f);
+
+            var ivanFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Models/SK_Ivan.fbx");
+            var ivanCtrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(IvanCtrlPath);
+            Animator trappedAnim = null;
+            if (ivanFbx)
+            {
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(ivanFbx, ivanTrappedGo.transform);
+                model.name = "SK_Ivan_Trapped";
+                var r = model.GetComponentsInChildren<Renderer>(true);
+                if (r.Length > 0)
+                {
+                    var b = r[0].bounds;
+                    for (var i = 1; i < r.Length; i++) b.Encapsulate(r[i].bounds);
+                    if (b.size.y > 0.1f)
+                    {
+                        var sy = 1.74f / b.size.y;
+                        model.transform.localScale = new Vector3(sy * 1.12f, sy, sy * 1.12f);
+                    }
+                }
+                trappedAnim = model.GetComponentInChildren<Animator>(true);
+                if (!trappedAnim) trappedAnim = model.AddComponent<Animator>();
+                if (ivanCtrl) trappedAnim.runtimeAnimatorController = ivanCtrl;
+            }
+            var netFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Models/SK_GhostNet.fbx");
+            GhostNet ivanNet = null;
+            if (netFbx)
+            {
+                var netGo = (GameObject)PrefabUtility.InstantiatePrefab(netFbx, ivanTrappedGo.transform);
+                netGo.name = "IvanGhostNet";
+                netGo.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+                netGo.transform.localScale = Vector3.one * 1.55f;
+                ivanNet = netGo.AddComponent<GhostNet>();
+                var soNet = new SerializedObject(ivanNet);
+                soNet.FindProperty("cutPrompt").stringValue = "[E] Cut Ivan free";
+                soNet.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var ivanRing = CreateBeaconRing(ivanTrappedGo.transform, new Color(1f, 0.56f, 0.22f, 0.65f), 2.2f);
+            var trappedIvanComp = ivanTrappedGo.AddComponent<TrappedIvan>();
+            trappedIvanComp.Configure(ivanNet, ivanBeach, ivanRing);
+            var soTi = new SerializedObject(trappedIvanComp);
+            soTi.FindProperty("animator").objectReferenceValue = trappedAnim;
+            soTi.ApplyModifiedPropertiesWithoutUndo();
+            ivanTrappedGo.SetActive(false);
+
+            // 3. Build AwardBadge + EndingFlyover
+            var oldFlyover = GameObject.Find("EndingFlyover");
+            if (oldFlyover) UnityEngine.Object.DestroyImmediate(oldFlyover);
+            var flyGo = new GameObject("EndingFlyover");
+            var camObj = new GameObject("FlyoverCamera");
+            camObj.transform.SetParent(flyGo.transform, false);
+            var flyCam = camObj.AddComponent<Camera>();
+            flyCam.fieldOfView = 55f;
+            flyCam.farClipPlane = 900f;
+            flyCam.depth = 12f;
+            flyCam.enabled = false;
+            var urp = camObj.AddComponent<UniversalAdditionalCameraData>();
+            urp.renderPostProcessing = true;
+
+            GameObject badgeObj = null;
+            var badgeFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Player/Models/SM_LifeguardBadge.fbx");
+            if (badgeFbx)
+            {
+                badgeObj = (GameObject)PrefabUtility.InstantiatePrefab(badgeFbx, flyGo.transform);
+                badgeObj.name = "AwardBadge";
+                badgeObj.transform.localScale = Vector3.one * 1.6f;
+                badgeObj.SetActive(false);
+            }
+
+            var flyComp = flyGo.AddComponent<EndingFlyover>();
+            var atmoList = UnityEngine.Object.FindObjectsByType<ZoneAtmosphere>(FindObjectsInactive.Include);
+            var zoneList = new[] { lagoonZone, gardenZone, dropOffZone };
+            flyComp.ConfigureReferences(
+                flyCam,
+                swim,
+                swim ? swim.GetComponent<DiverArms>() : null,
+                pelangiProps,
+                stormDrain,
+                GameObject.Find("EndingB_DriftTrash"),
+                badgeObj,
+                atmoList,
+                zoneList);
+
+            // 4. Wire StoryManager, BeachRating, ReefProgressTracker onto Story GameObject
+            var storyGo = chapterOne ? chapterOne.gameObject : GameObject.Find("Story");
+            if (!storyGo) storyGo = new GameObject("Story");
+
+            var beachRating = storyGo.GetComponent<BeachRating>();
+            if (!beachRating) beachRating = storyGo.AddComponent<BeachRating>();
+            beachRating.Configure(tuning, spill);
+
+            var tracker = storyGo.GetComponent<ReefProgressTracker>();
+            if (!tracker) tracker = storyGo.AddComponent<ReefProgressTracker>();
+            tracker.RegisterZones(lagoonZone, gardenZone, dropOffZone);
+            var soTracker = new SerializedObject(tracker);
+            soTracker.FindProperty("wallet").objectReferenceValue = wallet;
+            soTracker.ApplyModifiedPropertiesWithoutUndo();
+
+            Texture2D Portrait(string file) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/_Game/Player/Textures/Portraits/{file}.png");
+
+            var storyMgr = storyGo.GetComponent<StoryManager>();
+            if (!storyMgr) storyMgr = storyGo.AddComponent<StoryManager>();
+            var soSm = new SerializedObject(storyMgr);
+            soSm.FindProperty("tuning").objectReferenceValue = tuning;
+            soSm.FindProperty("swim").objectReferenceValue = swim;
+            soSm.FindProperty("wallet").objectReferenceValue = wallet;
+            soSm.FindProperty("trashLog").objectReferenceValue = trashLog;
+            soSm.FindProperty("beachRating").objectReferenceValue = beachRating;
+            soSm.FindProperty("reefTracker").objectReferenceValue = tracker;
+            soSm.FindProperty("audioManager").objectReferenceValue = audioMgr;
+            soSm.FindProperty("menus").objectReferenceValue = menus;
+            soSm.FindProperty("hud").objectReferenceValue = hud;
+            soSm.FindProperty("dialogue").objectReferenceValue = dialogue;
+            soSm.FindProperty("overlays").objectReferenceValue = overlaysUi;
+            soSm.FindProperty("chapterOne").objectReferenceValue = chapterOne;
+            soSm.FindProperty("lagoonZone").objectReferenceValue = lagoonZone;
+            soSm.FindProperty("gardenZone").objectReferenceValue = gardenZone;
+            soSm.FindProperty("dropOffZone").objectReferenceValue = dropOffZone;
+            soSm.FindProperty("lagoonHealedSequence").objectReferenceValue = lagoonZone ? lagoonZone.GetComponentInChildren<ZoneHealedSequence>(true) : null;
+            soSm.FindProperty("gardenHealedSequence").objectReferenceValue = gardenZone ? gardenZone.GetComponentInChildren<ZoneHealedSequence>(true) : null;
+            soSm.FindProperty("dropOffHealedSequence").objectReferenceValue = dropOffZone ? dropOffZone.GetComponentInChildren<ZoneHealedSequence>(true) : null;
+            soSm.FindProperty("stormDrain").objectReferenceValue = stormDrain;
+            soSm.FindProperty("drainSetbackTrashRoot").objectReferenceValue = GameObject.Find("DrainSetbackTrash");
+            soSm.FindProperty("trappedIvan").objectReferenceValue = trappedIvanComp;
+            soSm.FindProperty("trappedTurtle").objectReferenceValue = trappedTurtle;
+            soSm.FindProperty("pelangiProps").objectReferenceValue = pelangiProps;
+            soSm.FindProperty("touristCrowd").objectReferenceValue = touristCrowd;
+            soSm.FindProperty("endingFlyover").objectReferenceValue = flyComp;
+            soSm.FindProperty("towerSpawnPoint").objectReferenceValue = rescueShore ? rescueShore.transform : null;
+            soSm.FindProperty("ivanTransform").objectReferenceValue = ivanBeach ? ivanBeach.transform : null;
+            soSm.FindProperty("buSariTransform").objectReferenceValue = buSari ? buSari.transform : null;
+            soSm.FindProperty("pakDartoTransform").objectReferenceValue = pakDarto ? pakDarto.transform : null;
+            soSm.FindProperty("pakHadiTransform").objectReferenceValue = pakHadi ? pakHadi.transform : null;
+            soSm.FindProperty("ivanPortrait").objectReferenceValue = Portrait("T_Ivan_Portrait");
+            soSm.FindProperty("buSariPortrait").objectReferenceValue = Portrait("T_BuSari_Portrait");
+            soSm.FindProperty("pakDartoPortrait").objectReferenceValue = Portrait("T_PakDarto_Portrait");
+            soSm.FindProperty("pakHadiPortrait").objectReferenceValue = Portrait("T_PakHadi_Portrait");
+            soSm.ApplyModifiedPropertiesWithoutUndo();
+
+            // 5. Wire TownsfolkNpc onto Bu Sari, Pak Darto, Pak Hadi, and Ivan
+            void WireNpc(GameObject go, string speaker, Texture2D portrait)
+            {
+                if (!go) return;
+                var npc = go.GetComponent<TownsfolkNpc>();
+                if (!npc) npc = go.AddComponent<TownsfolkNpc>();
+                npc.Configure(speaker, portrait, storyMgr, beachRating, dialogue, swim);
+                EditorUtility.SetDirty(go);
+            }
+            WireNpc(buSari, "Bu Sari", Portrait("T_BuSari_Portrait"));
+            WireNpc(pakDarto, "Pak Darto", Portrait("T_PakDarto_Portrait"));
+            WireNpc(pakHadi, "Pak Hadi", Portrait("T_PakHadi_Portrait"));
+            WireNpc(ivanBeach, "Ivan", Portrait("T_Ivan_Portrait"));
+
+            // 6. Wire Shop player gear references cleanly
+            if (shop && swim)
+            {
+                var soShop = new SerializedObject(shop);
+                soShop.FindProperty("tools").objectReferenceValue = swim.GetComponent<DiverTools>();
+                soShop.FindProperty("armor").objectReferenceValue = swim.GetComponent<Armor>();
+                soShop.FindProperty("goggles").objectReferenceValue = swim.GetComponent<DangerGoggles>();
+                soShop.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(shop);
+            }
+
+            // 7. Wire GameSessionController for all 3 zones & full story save/restore
+            var session = storyGo.GetComponent<GameSessionController>();
+            if (session)
+            {
+                var soSes = new SerializedObject(session);
+                soSes.FindProperty("lagoonZone").objectReferenceValue = lagoonZone;
+                soSes.FindProperty("gardenZone").objectReferenceValue = gardenZone;
+                soSes.FindProperty("dropOffZone").objectReferenceValue = dropOffZone;
+                soSes.FindProperty("beachRating").objectReferenceValue = beachRating;
+                soSes.FindProperty("storyManager").objectReferenceValue = storyMgr;
+                soSes.FindProperty("trappedTurtle").objectReferenceValue = trappedTurtle;
+                soSes.FindProperty("trappedIvan").objectReferenceValue = trappedIvanComp;
+                soSes.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // 8. Wire P_Lifeguard if any scene references need confirming
+            var lifeguard = UnityEngine.Object.FindAnyObjectByType<LifeguardRescue>(FindObjectsInactive.Include);
+            if (lifeguard)
+            {
+                var soLg = new SerializedObject(lifeguard);
+                soLg.FindProperty("swim").objectReferenceValue = swim;
+                soLg.FindProperty("wallet").objectReferenceValue = wallet;
+                soLg.FindProperty("spill").objectReferenceValue = spill;
+                soLg.FindProperty("dialogue").objectReferenceValue = dialogue;
+                soLg.FindProperty("shore").objectReferenceValue = rescueShore ? rescueShore.transform : null;
+                soLg.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(lifeguard);
+            }
+
+            EditorUtility.SetDirty(storyGo);
+        }
+    }
+}

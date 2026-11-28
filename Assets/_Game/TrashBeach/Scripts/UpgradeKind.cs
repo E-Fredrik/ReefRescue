@@ -4,6 +4,10 @@ namespace ReefRescue.TrashBeach
     {
         Tank,
         Bag,
-        Fins
+        Fins,
+        Torch,
+        NetCutter,
+        Armor,
+        DangerGoggles
     }
 }

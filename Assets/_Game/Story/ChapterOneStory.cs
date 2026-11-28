@@ -110,9 +110,9 @@ namespace ReefRescue.Story
             var ivanPortrait = beat != null && beat.lines != null && beat.lines.Length > 0 ? beat.lines[0].portrait : null;
             var lines = new List<DialogueLine>
             {
-                MakeStoryLine("Coral Bay", ivanPortrait,
-                    "Summer tourism keeps Coral Bay alive, yet storms and runaway beach litter have left the lagoon bleached and silent."),
-                MakeStoryLine("Coral Bay", ivanPortrait,
+                MakeStoryLine("Pelangi Bay", ivanPortrait,
+                    "Summer tourism keeps Pelangi Bay alive, yet storms and runaway beach litter have left the lagoon bleached and silent."),
+                MakeStoryLine("Pelangi Bay", ivanPortrait,
                     "As the station's last trainee lifeguard, your job starts today: dive in, recover the trash, and help the reef bloom again.")
             };
             if (beat != null && beat.lines != null) lines.AddRange(beat.lines);

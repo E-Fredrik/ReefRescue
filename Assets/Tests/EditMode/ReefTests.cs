@@ -400,6 +400,85 @@ namespace ReefRescue.Tests
             Assert.Greater(maxKelpHeightScale, 3.5f, "Tall kelp clusters should stretch upward near surface");
         }
 
+        [Test]
+        public void Zone3DropOffAndTerrainBridgesAndEndingFlyoverExistInScene()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var zones = Object.FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include);
+                Assert.IsTrue(System.Array.Exists(zones, z => z.Zone == ZoneId.Lagoon));
+                Assert.IsTrue(System.Array.Exists(zones, z => z.Zone == ZoneId.CoralGarden));
+                Assert.IsTrue(System.Array.Exists(zones, z => z.Zone == ZoneId.DropOff));
+
+                Assert.IsNotNull(GameObject.Find("GreyBox/ZoneBridges/Zone1To2Slope"), "Zone1To2Slope missing");
+                Assert.IsNotNull(GameObject.Find("GreyBox/ZoneBridges/Zone2To3DropOff"), "Zone2To3DropOff missing");
+                Assert.IsNotNull(GameObject.Find("P_Zone3_DropOff"), "P_Zone3_DropOff missing");
+                Assert.IsNotNull(Object.FindFirstObjectByType<EndingFlyover>(FindObjectsInactive.Include), "EndingFlyover missing");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
+        public void ReefProgressTrackerRaisesAllZonesHealedOnceAllThreeZonesHeal()
+        {
+            GameEvents.ClearListeners();
+            var zoneSettings = AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset");
+            var go = new GameObject("ReefProgressTest");
+            var z1Go = new GameObject("Z1");
+            var z2Go = new GameObject("Z2");
+            var z3Go = new GameObject("Z3");
+            try
+            {
+                var z1 = z1Go.AddComponent<ZoneHealth>();
+                var z2 = z2Go.AddComponent<ZoneHealth>();
+                var z3 = z3Go.AddComponent<ZoneHealth>();
+                var tracker = go.AddComponent<ReefProgressTracker>();
+                typeof(ReefProgressTracker).GetMethod("OnEnable",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(tracker, null);
+
+                void SetZone(ZoneHealth zh, ZoneId id, float val)
+                {
+                    var so = new SerializedObject(zh);
+                    so.FindProperty("zone").enumValueIndex = (int)id;
+                    so.FindProperty("settings").objectReferenceValue = zoneSettings;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    zh.Init(zoneSettings);
+                    zh.RestoreState(val, null);
+                }
+
+                SetZone(z1, ZoneId.Lagoon, 1f);
+                SetZone(z2, ZoneId.CoralGarden, 1f);
+                SetZone(z3, ZoneId.DropOff, 0.5f);
+                tracker.RegisterZones(z1, z2, z3);
+
+                var allHealedCount = 0;
+                GameEvents.AllZonesHealed += () => allHealedCount++;
+
+                Assert.IsFalse(tracker.AreAllZonesHealed);
+                z3.Add(0.5f);
+                GameEvents.RaiseZoneHealed(ZoneId.DropOff);
+
+                Assert.IsTrue(tracker.AreAllZonesHealed);
+                Assert.GreaterOrEqual(allHealedCount, 1);
+            }
+            finally
+            {
+                if (go && go.TryGetComponent<ReefProgressTracker>(out var tr))
+                    typeof(ReefProgressTracker).GetMethod("OnDisable",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(tr, null);
+                Object.DestroyImmediate(z1Go);
+                Object.DestroyImmediate(z2Go);
+                Object.DestroyImmediate(z3Go);
+                Object.DestroyImmediate(go);
+                GameEvents.ClearListeners();
+            }
+        }
+
         static float AppliedHealth(Renderer renderer)
         {
             var block = new MaterialPropertyBlock();

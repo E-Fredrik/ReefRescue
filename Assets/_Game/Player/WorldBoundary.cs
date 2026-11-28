@@ -5,8 +5,8 @@ namespace ReefRescue.Player
 {
     public class WorldBoundary : MonoBehaviour
     {
-        [SerializeField] Vector3 boundsCenter = new Vector3(0f, 0f, 22f);
-        [SerializeField] Vector3 boundsSize = new Vector3(76f, 60f, 120f);
+        [SerializeField] Vector3 boundsCenter = new Vector3(0f, -8f, 114f);
+        [SerializeField] Vector3 boundsSize = new Vector3(92f, 80f, 308f);
         [SerializeField] float softMargin = 4.5f;
         [SerializeField] float pushStrength = 6.5f;
 

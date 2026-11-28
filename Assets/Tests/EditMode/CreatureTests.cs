@@ -1218,5 +1218,54 @@ namespace ReefRescue.Tests
                 DangerVision.Reset();
             }
         }
+
+        [Test]
+        public void TrappedSeaTurtleRaisesTurtleFreedWhenGhostNetCut()
+        {
+            GameEvents.ClearListeners();
+            var netGo = new GameObject("TestNet");
+            var turtleGo = new GameObject("TestTurtle");
+            try
+            {
+                var net = netGo.AddComponent<GhostNet>();
+                var turtle = turtleGo.AddComponent<TrappedSeaTurtle>();
+                turtle.Init(net);
+
+                var freedEvents = 0;
+                GameEvents.TurtleFreed += () => freedEvents++;
+
+                net.Cut();
+                Assert.IsTrue(turtle.IsFreed);
+                Assert.AreEqual(1, freedEvents);
+            }
+            finally
+            {
+                Object.DestroyImmediate(turtleGo);
+                Object.DestroyImmediate(netGo);
+                GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void ArmorSoundsAndDropOffTurtleAndTownsfolkExistInScene()
+        {
+            Assert.Greater(CreatureSounds.ArmorBlock.samples, 0);
+            Assert.Greater(CreatureSounds.ArmorBreak.samples, 0);
+            Assert.Greater(CreatureSounds.FishSwimBy.samples, 0);
+            Assert.Greater(CreatureSounds.RadioBeep.samples, 0);
+
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/Main.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                Assert.IsNotNull(Object.FindFirstObjectByType<TrappedSeaTurtle>(FindObjectsInactive.Include), "TrappedSeaTurtle missing from Main scene");
+                var npcs = Object.FindObjectsByType<ReefRescue.Story.TownsfolkNpc>(FindObjectsInactive.Include);
+                Assert.GreaterOrEqual(npcs.Length, 4, "All 4 TownsfolkNpc interactables should exist in Main scene");
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
+            }
+        }
     }
 }

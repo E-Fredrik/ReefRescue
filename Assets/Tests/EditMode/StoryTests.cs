@@ -120,5 +120,61 @@ namespace ReefRescue.Tests
             Assert.AreEqual(TutorialStage.PlantCoral, TutorialGuide.EvaluateStageAdvance(TutorialStage.CheckShop, false, 0, true, true, false));
             Assert.AreEqual(TutorialStage.Completed, TutorialGuide.EvaluateStageAdvance(TutorialStage.PlantCoral, true, 0, true, true, true));
         }
+
+        [Test]
+        public void BeachRatingRisesOnSortHealTurtleAndDropsOnDumpAndRain()
+        {
+            ReefRescue.Core.GameEvents.ClearListeners();
+            var go = new GameObject("RatingTest");
+            try
+            {
+                var rating = go.AddComponent<BeachRating>();
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                typeof(BeachRating).GetMethod("Awake", flags)?.Invoke(rating, null);
+                typeof(BeachRating).GetMethod("OnEnable", flags)?.Invoke(rating, null);
+
+                ReefRescue.Core.GameEvents.RaiseTrashSorted(ReefRescue.Core.BinType.Plastic, true);
+                ReefRescue.Core.GameEvents.RaiseZoneHealed(ReefRescue.Core.ZoneId.Lagoon);
+                ReefRescue.Core.GameEvents.RaiseTurtleFreed();
+                Assert.AreEqual(33f, rating.Value, 0.01f);
+
+                ReefRescue.Core.GameEvents.RaiseTrashDumped(2);
+                rating.ApplyRainSetback();
+                Assert.AreEqual(17f, rating.Value, 0.01f);
+
+                typeof(BeachRating).GetMethod("OnDisable", flags)?.Invoke(rating, null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                ReefRescue.Core.GameEvents.ClearListeners();
+            }
+        }
+
+        [Test]
+        public void PelangiPlanRequiresSixtyRatingAndIvanAirTicksUnderwater()
+        {
+            var meter = new BeachRatingMeter(59f);
+            Assert.IsFalse(meter.CanFundPelangiPlan(60f));
+            meter.Add(1f);
+            Assert.IsTrue(meter.CanFundPelangiPlan(60f));
+
+            var ivanGo = new GameObject("TestTrappedIvan");
+            try
+            {
+                var ivan = ivanGo.AddComponent<TrappedIvan>();
+                var depleted = false;
+                ivan.AirDepleted += () => depleted = true;
+                ivan.Activate(30f);
+                ivan.TickAir(10f, false);
+                Assert.AreEqual(30f, ivan.AirRemaining, 0.01f);
+                ivan.TickAir(30f, true);
+                Assert.IsTrue(depleted);
+            }
+            finally
+            {
+                Object.DestroyImmediate(ivanGo);
+            }
+        }
     }
 }

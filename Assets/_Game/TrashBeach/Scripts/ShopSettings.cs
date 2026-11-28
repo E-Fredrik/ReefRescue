@@ -10,8 +10,21 @@ namespace ReefRescue.TrashBeach
         {
             new ShopUpgrade(UpgradeKind.Tank, "Oxygen tank", new[] { 60f, 75f, 90f, 120f }, new[] { 80, 140, 220 }),
             new ShopUpgrade(UpgradeKind.Bag, "Dive bag", new[] { 6f, 8f, 10f, 12f }, new[] { 60, 120, 200 }),
-            new ShopUpgrade(UpgradeKind.Fins, "Fins", new[] { 1f, 1.2f, 1.4f }, new[] { 70, 150 })
+            new ShopUpgrade(UpgradeKind.Fins, "Fins", new[] { 1f, 1.2f, 1.4f }, new[] { 70, 150 }),
+            new ShopUpgrade(UpgradeKind.Torch, "Dive torch", new[] { 0f, 1f }, new[] { 90 }),
+            new ShopUpgrade(UpgradeKind.NetCutter, "Net cutter", new[] { 0f, 1f }, new[] { 110 }),
+            new ShopUpgrade(UpgradeKind.Armor, "Dive armor", new[] { 0f, 60f }, new[] { 100 }),
+            new ShopUpgrade(UpgradeKind.DangerGoggles, "Danger goggles", new[] { 0f, 1f }, new[] { 130 })
         };
+
+        [Header("Armor Repair")]
+        [SerializeField] private int armorRepairCost = 40;
+        [SerializeField] private string armorRepairLabel = "REPAIR ARMOR";
+        [SerializeField] private string armorRepairedTitle = "ARMOR REPAIRED";
+        [SerializeField] private string armorRepairedDetail = "Full protection restored";
+        [SerializeField] private string ownedLevel = "OWNED";
+        [SerializeField] private string repairNeededLevel = "DAMAGED";
+        [SerializeField] private string brokenLevel = "BROKEN";
 
         [Header("Text")]
         [SerializeField] private string prompt = "[E] Open the gear shop";
@@ -28,6 +41,13 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private string tooPoorSub = "Sort more trash to earn coins.";
 
         public IReadOnlyList<ShopUpgrade> Upgrades => upgrades;
+        public int ArmorRepairCost => armorRepairCost;
+        public string ArmorRepairLabel => armorRepairLabel;
+        public string ArmorRepairedTitle => armorRepairedTitle;
+        public string ArmorRepairedDetail => armorRepairedDetail;
+        public string OwnedLevel => ownedLevel;
+        public string RepairNeededLevel => repairNeededLevel;
+        public string BrokenLevel => brokenLevel;
         public string Prompt => prompt;
         public string Eyebrow => eyebrow;
         public string Title => title;
@@ -37,7 +57,7 @@ namespace ReefRescue.TrashBeach
         public string TooPoorSub => tooPoorSub;
 
         public string Coins(int amount) => string.Format(coins, amount.ToString("N0"));
-        public string Level(ShopUpgrade upgrade, int current) => upgrade.IsMaxed(current) ? maxLevel : string.Format(level, current + 1);
+        public string Level(ShopUpgrade upgrade, int current) => upgrade.IsMaxed(current) ? (upgrade.IsOneShot || upgrade.Kind == UpgradeKind.Armor ? ownedLevel : maxLevel) : string.Format(level, current + 1);
         public string BuySub(int cost) => string.Format(buySub, cost);
         public string TooPoorTitle(int shortfall) => string.Format(tooPoorTitle, shortfall);
 

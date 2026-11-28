@@ -32,6 +32,8 @@ namespace ReefRescue.Player
         VisualElement gear;
         VisualElement armorFill;
         VisualElement tutorialCard;
+        VisualElement ivanAir;
+        VisualElement ivanAirFill;
         Label oxygenValue;
         Label healthValue;
         Label staminaValue;
@@ -40,6 +42,7 @@ namespace ReefRescue.Player
         Label ratingValue;
         Label objectiveText;
         Label armorStatus;
+        Label ivanAirValue;
         Label promptKey;
         Label promptText;
         Label warningTitle;
@@ -86,6 +89,8 @@ namespace ReefRescue.Player
             gear = root.Q("gear");
             armorFill = root.Q("armor-fill");
             tutorialCard = root.Q("tutorial-card");
+            ivanAir = root.Q("ivan-air");
+            ivanAirFill = root.Q("ivan-air-fill");
             oxygenValue = root.Q<Label>("oxygen-value");
             healthValue = root.Q<Label>("health-value");
             staminaValue = root.Q<Label>("stamina-value");
@@ -94,6 +99,7 @@ namespace ReefRescue.Player
             ratingValue = root.Q<Label>("rating-value");
             objectiveText = root.Q<Label>("objective-text");
             armorStatus = root.Q<Label>("armor-status");
+            ivanAirValue = root.Q<Label>("ivan-air-value");
             promptKey = root.Q<Label>("prompt-key");
             promptText = root.Q<Label>("prompt-text");
             warningTitle = root.Q<Label>("warning-title");
@@ -181,6 +187,15 @@ namespace ReefRescue.Player
         public void HideTutorial()
         {
             if (tutorialCard != null) tutorialCard.AddToClassList("hidden");
+        }
+
+        public void SetIvanAir(bool visible, float normalized)
+        {
+            if (ivanAir == null) return;
+            ivanAir.EnableInClassList("hidden", !visible);
+            if (!visible) return;
+            if (ivanAirFill != null) SetFill(ivanAirFill, normalized);
+            if (ivanAirValue != null) ivanAirValue.text = $"{Mathf.RoundToInt(FillPercent(normalized))}%";
         }
 
         void Update()

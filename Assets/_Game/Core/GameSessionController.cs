@@ -24,6 +24,12 @@ namespace ReefRescue.Core
         [SerializeField] private ChapterOneStory story;
         [SerializeField] private TutorialGuide tutorial;
         [SerializeField] private ZoneHealth lagoonZone;
+        [SerializeField] private ZoneHealth gardenZone;
+        [SerializeField] private ZoneHealth dropOffZone;
+        [SerializeField] private BeachRating beachRating;
+        [SerializeField] private StoryManager storyManager;
+        [SerializeField] private ReefRescue.Creatures.TrappedSeaTurtle trappedTurtle;
+        [SerializeField] private TrappedIvan trappedIvan;
         [SerializeField] private GameMenus menus;
         [SerializeField] private MainMenuHeroCamera heroCamera;
 
@@ -139,6 +145,10 @@ namespace ReefRescue.Core
             if (string.IsNullOrEmpty(activeSlotId))
                 activeSlotId = GameSaveSystem.CreateSlot(GameSaveSystem.NextDefaultSlotName()).slotId;
 
+            var tools = swim ? swim.GetComponent<DiverTools>() : null;
+            var armor = swim ? swim.GetComponent<ReefRescue.Creatures.Armor>() : null;
+            var goggles = swim ? swim.GetComponent<ReefRescue.Creatures.DangerGoggles>() : null;
+
             var data = new SaveSlotData
             {
                 slotId = activeSlotId,
@@ -147,8 +157,21 @@ namespace ReefRescue.Core
                 tankLevel = shop ? shop.Level(UpgradeKind.Tank) : 0,
                 bagLevel = shop ? shop.Level(UpgradeKind.Bag) : 0,
                 finsLevel = shop ? shop.Level(UpgradeKind.Fins) : 0,
+                hasTorch = tools && tools.Has(ToolKind.Torch),
+                hasNetCutter = tools && tools.Has(ToolKind.NetCutter),
+                hasArmor = armor && armor.IsOwned,
+                armorDurability = armor ? armor.Durability : 0f,
+                hasDangerGoggles = goggles && goggles.IsEquipped,
                 zone1Health = lagoonZone ? lagoonZone.Value : 0f,
+                zone2Health = gardenZone ? gardenZone.Value : 0f,
+                zone3Health = dropOffZone ? dropOffZone.Value : 0f,
+                beachRating = beachRating ? beachRating.Value : 0f,
                 storyStep = story ? story.CurrentStepIndex : 0,
+                storyChapter = storyManager ? (int)storyManager.CurrentChapter : 0,
+                rainNightDone = storyManager && storyManager.RainNightDone,
+                turtleFreed = trappedTurtle && trappedTurtle.IsFreed,
+                ivanFreed = trappedIvan && trappedIvan.IsFreed,
+                endingChoice = storyManager ? storyManager.EndingChoice : 0,
                 tutorialStep = tutorial ? (int)tutorial.Stage : 0,
                 tutorialDone = tutorial && tutorial.Stage == TutorialStage.Completed,
                 playerPos = swim ? swim.transform.position : new Vector3(0f, 1.5f, -20f),
@@ -173,15 +196,20 @@ namespace ReefRescue.Core
                     data.collectedTrashIds.Add(StableTrashId(tr));
             }
 
-            if (lagoonZone && lagoonZone.Spots != null)
-            {
-                for (var i = 0; i < lagoonZone.Spots.Count; i++)
-                    if (lagoonZone.Spots[i].IsPlanted)
-                        data.plantedSpotIndices.Add(i);
-            }
+            CollectPlantedIndices(lagoonZone, data.plantedSpotIndices);
+            CollectPlantedIndices(gardenZone, data.zone2PlantedIndices);
+            CollectPlantedIndices(dropOffZone, data.zone3PlantedIndices);
 
             GameSaveSystem.Save(data);
             return true;
+        }
+
+        static void CollectPlantedIndices(ZoneHealth zh, List<int> list)
+        {
+            if (!zh || zh.Spots == null) return;
+            for (var i = 0; i < zh.Spots.Count; i++)
+                if (zh.Spots[i].IsPlanted)
+                    list.Add(i);
         }
 
         public void DeleteSlot(string slotId)
@@ -199,6 +227,10 @@ namespace ReefRescue.Core
                 shop.RestoreLevel(UpgradeKind.Tank, slot.tankLevel);
                 shop.RestoreLevel(UpgradeKind.Bag, slot.bagLevel);
                 shop.RestoreLevel(UpgradeKind.Fins, slot.finsLevel);
+                shop.RestoreLevel(UpgradeKind.Torch, slot.hasTorch ? 1 : 0);
+                shop.RestoreLevel(UpgradeKind.NetCutter, slot.hasNetCutter ? 1 : 0);
+                shop.RestoreLevel(UpgradeKind.DangerGoggles, slot.hasDangerGoggles ? 1 : 0);
+                shop.RestoreArmorDurability(slot.hasArmor, slot.armorDurability);
             }
 
             var typeLookup = new Dictionary<string, TrashType>();
@@ -233,7 +265,11 @@ namespace ReefRescue.Core
             }
 
             if (lagoonZone) lagoonZone.RestoreState(slot.zone1Health, slot.plantedSpotIndices);
+            if (gardenZone) gardenZone.RestoreState(slot.zone2Health, slot.zone2PlantedIndices);
+            if (dropOffZone) dropOffZone.RestoreState(slot.zone3Health, slot.zone3PlantedIndices);
+            if (beachRating) beachRating.Restore(slot.beachRating);
             if (story) story.RestoreStep(slot.storyStep);
+            if (storyManager) storyManager.RestoreStoryState(slot.storyChapter, slot.rainNightDone, slot.turtleFreed, slot.ivanFreed, slot.endingChoice);
             if (tutorial) tutorial.RestoreStage(slot.tutorialStep, slot.tutorialDone);
             if (swim) swim.Teleport(slot.playerPos, Quaternion.Euler(0f, slot.playerYaw, 0f));
         }

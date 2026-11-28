@@ -69,6 +69,8 @@ namespace ReefRescue.Creatures
             {
                 return false;
             }
+            if (Application.isPlaying)
+                AudioSource.PlayClipAtPoint(broke ? CreatureSounds.ArmorBreak : CreatureSounds.ArmorBlock, transform.position, 0.8f);
             Blocked?.Invoke(damage);
             if (broke)
             {

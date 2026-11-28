@@ -225,7 +225,16 @@ namespace ReefRescue.TrashBeach
             detailTitle.text = upgrade.Title;
             detailText.text = upgrade.Description;
             statLabel.text = upgrade.StatLabel;
-            statValue.text = upgrade.Stat(level);
+            if (upgrade.Kind == UpgradeKind.Armor && shop.Armor && shop.Armor.IsOwned)
+            {
+                var cur = Mathf.RoundToInt(shop.Armor.Durability);
+                var max = Mathf.RoundToInt(shop.Armor.MaxDurability);
+                statValue.text = $"{cur} / {max} HP";
+            }
+            else
+            {
+                statValue.text = upgrade.Stat(level);
+            }
             detailIcon.style.backgroundImage = upgrade.Icon ? new StyleBackground(upgrade.Icon) : StyleKeyword.Null;
             if (!showingBought) ShowBuyState();
         }
@@ -235,6 +244,8 @@ namespace ReefRescue.TrashBeach
             var upgrade = Current;
             var level = shop.Level(upgrade.Kind);
             var state = shop.Check(upgrade.Kind);
+            var repairing = upgrade.Kind == UpgradeKind.Armor && shop.NeedsArmorRepair;
+            var cost = shop.CurrentCost(upgrade.Kind);
             buy.RemoveFromClassList("bought");
             buy.EnableInClassList("locked", state != PurchaseState.Ready);
             switch (state)
@@ -244,12 +255,15 @@ namespace ReefRescue.TrashBeach
                     buySub.text = shop.Settings.MaxedSub;
                     break;
                 case PurchaseState.TooPoor:
-                    buyTitle.text = shop.Settings.TooPoorTitle(ShopSettings.Shortfall(upgrade, level, shop.Wallet.Balance));
+                    var shortfall = repairing
+                        ? Mathf.Max(0, cost - shop.Wallet.Balance)
+                        : ShopSettings.Shortfall(upgrade, level, shop.Wallet.Balance);
+                    buyTitle.text = shop.Settings.TooPoorTitle(shortfall);
                     buySub.text = shop.Settings.TooPoorSub;
                     break;
                 default:
-                    buyTitle.text = upgrade.BuyLabel;
-                    buySub.text = shop.Settings.BuySub(upgrade.Cost(level));
+                    buyTitle.text = repairing ? shop.Settings.ArmorRepairLabel : upgrade.BuyLabel;
+                    buySub.text = shop.Settings.BuySub(cost);
                     break;
             }
         }
@@ -257,6 +271,16 @@ namespace ReefRescue.TrashBeach
         void RefreshRow(int index)
         {
             var upgrade = shop.Settings.Upgrades[index];
+            if (upgrade.Kind == UpgradeKind.Armor && shop.Armor && shop.Armor.IsOwned)
+            {
+                if (shop.Armor.IsBroken)
+                    rowLevels[index].text = shop.Settings.BrokenLevel;
+                else if (shop.NeedsArmorRepair)
+                    rowLevels[index].text = shop.Settings.RepairNeededLevel;
+                else
+                    rowLevels[index].text = shop.Settings.OwnedLevel;
+                return;
+            }
             rowLevels[index].text = shop.Settings.Level(upgrade, shop.Level(upgrade.Kind));
         }
 
@@ -264,6 +288,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsOpen) return;
             var upgrade = Current;
+            var wasRepairing = upgrade.Kind == UpgradeKind.Armor && shop.NeedsArmorRepair;
             var state = shop.TryBuy(upgrade.Kind);
             if (state != PurchaseState.Ready)
             {
@@ -279,8 +304,8 @@ namespace ReefRescue.TrashBeach
             CountCoins(shop.Wallet.Balance);
             Burst();
             showingBought = true;
-            buyTitle.text = upgrade.BoughtTitle;
-            buySub.text = upgrade.BoughtDetail;
+            buyTitle.text = wasRepairing ? shop.Settings.ArmorRepairedTitle : upgrade.BoughtTitle;
+            buySub.text = wasRepairing ? shop.Settings.ArmorRepairedDetail : upgrade.BoughtDetail;
             buy.RemoveFromClassList("locked");
             buy.AddToClassList("bought");
             ShowDetail();
