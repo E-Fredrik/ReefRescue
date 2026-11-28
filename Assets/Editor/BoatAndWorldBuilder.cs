@@ -218,12 +218,15 @@ namespace ReefRescue.Editor
         {
             public Material pelangiCoast;
             public Material pelangiCoastDoubleSided;
+            public Material mountain;
             public Material cloud;
             public Material whiteCabin;
             public Material windowGlass;
             public Material grassHill;
             public Material pastelCream;
             public Material redBuoy;
+            public Material slopeSand;
+            public Material rockDropOff;
         }
 
         static WorldMaterials EnsureWorldMaterials()
@@ -238,12 +241,15 @@ namespace ReefRescue.Editor
             {
                 pelangiCoast = MakeAtlasMat("M_PelangiCoast", atlas, 0.12f, doubleSided: false),
                 pelangiCoastDoubleSided = MakeAtlasMat("M_PelangiCoast_DoubleSided", atlas, 0.10f, doubleSided: true),
+                mountain = MakeMountainMat(),
                 cloud = MakeCloudMat(),
                 whiteCabin = MakeLitMat("M_World_WhiteCabin", new Color(0.95f, 0.96f, 0.94f, 1f), 0.2f),
                 windowGlass = MakeLitMat("M_World_Glass", new Color(0.24f, 0.62f, 0.72f, 1f), 0.75f),
                 grassHill = MakeLitMat("M_World_GrassHill", new Color(0.32f, 0.62f, 0.36f, 1f), 0.05f),
                 pastelCream = MakeLitMat("M_World_TownCream", new Color(0.94f, 0.89f, 0.78f, 1f), 0.08f),
-                redBuoy = MakeLitMat("M_World_RedBuoy", new Color(0.92f, 0.22f, 0.20f, 1f), 0.3f)
+                redBuoy = MakeLitMat("M_World_RedBuoy", new Color(0.92f, 0.22f, 0.20f, 1f), 0.3f),
+                slopeSand = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_LagoonSlope.mat"),
+                rockDropOff = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/World/M_World_CliffRock.mat")
             };
         }
 
@@ -274,10 +280,39 @@ namespace ReefRescue.Editor
             return mat;
         }
 
+        static Material MakeMountainMat()
+        {
+            var path = $"{MaterialsFolder}/M_PelangiMountain.mat";
+            var shader = Shader.Find("Reef Rescue/Coastal Mountain")
+                ?? Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Standard");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat)
+            {
+                mat = new Material(shader) { name = "M_PelangiMountain" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            if (mat.HasProperty("_SandColor")) mat.SetColor("_SandColor", new Color(0.90f, 0.83f, 0.64f, 1f));
+            if (mat.HasProperty("_RockLight")) mat.SetColor("_RockLight", new Color(0.45f, 0.51f, 0.54f, 1f));
+            if (mat.HasProperty("_RockDark")) mat.SetColor("_RockDark", new Color(0.30f, 0.37f, 0.41f, 1f));
+            if (mat.HasProperty("_GrassColor")) mat.SetColor("_GrassColor", new Color(0.24f, 0.56f, 0.36f, 1f));
+            if (mat.HasProperty("_GrassLight")) mat.SetColor("_GrassLight", new Color(0.34f, 0.67f, 0.42f, 1f));
+            if (mat.HasProperty("_NoiseScale")) mat.SetFloat("_NoiseScale", 0.08f);
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<Material>(path);
+        }
+
         static Material MakeCloudMat()
         {
             var path = $"{MaterialsFolder}/M_World_Cloud.mat";
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var shader = Shader.Find("Reef Rescue/Stylized Cloud")
+                ?? Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Standard");
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (!mat)
             {
@@ -288,17 +323,14 @@ namespace ReefRescue.Editor
             {
                 mat.shader = shader;
             }
+            if (mat.HasProperty("_TopColor")) mat.SetColor("_TopColor", new Color(1.0f, 0.995f, 0.98f, 1f));
+            if (mat.HasProperty("_BottomColor")) mat.SetColor("_BottomColor", new Color(0.82f, 0.89f, 0.95f, 1f));
+            if (mat.HasProperty("_RimStrength")) mat.SetFloat("_RimStrength", 0.14f);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.98f, 0.99f, 1.0f, 1f));
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", new Color(0.98f, 0.99f, 1.0f, 1f));
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0f);
-            if (mat.HasProperty("_EmissionColor"))
-            {
-                mat.SetColor("_EmissionColor", new Color(0.32f, 0.36f, 0.40f, 1f));
-                mat.EnableKeyword("_EMISSION");
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-            }
             EditorUtility.SetDirty(mat);
-            return mat;
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<Material>(path);
         }
 
         static Material MakeLitMat(string name, Color color, float smoothness)
@@ -426,7 +458,8 @@ namespace ReefRescue.Editor
             Vector3 localScale,
             Material mat,
             Quaternion? localRot = null,
-            bool shadows = true)
+            bool shadows = true,
+            bool keepCollider = false)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -435,7 +468,8 @@ namespace ReefRescue.Editor
             go.transform.localScale = localScale;
             go.transform.localRotation = localRot ?? Quaternion.identity;
             var col = go.GetComponent<Collider>();
-            if (col) UnityEngine.Object.DestroyImmediate(col);
+            if (col && !keepCollider) UnityEngine.Object.DestroyImmediate(col);
+            else if (col) col.isTrigger = false;
             var mr = go.GetComponent<MeshRenderer>();
             if (mr)
             {
@@ -447,6 +481,406 @@ namespace ReefRescue.Editor
                 }
             }
             return go;
+        }
+
+        static Mesh SaveOrUpdateMeshAsset(Mesh sourceMesh, string assetPath)
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/_Game/Reef/Meshes"))
+                AssetDatabase.CreateFolder("Assets/_Game/Reef", "Meshes");
+
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (existing)
+            {
+                EditorUtility.CopySerialized(sourceMesh, existing);
+                EditorUtility.SetDirty(existing);
+                UnityEngine.Object.DestroyImmediate(sourceMesh);
+                AssetDatabase.SaveAssets();
+                return existing;
+            }
+            AssetDatabase.CreateAsset(sourceMesh, assetPath);
+            AssetDatabase.SaveAssets();
+            return AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+        }
+
+        static Mesh BuildCleanIslandMesh(string fbxPath, string outputMeshPath)
+        {
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (!fbx) throw new InvalidOperationException($"Missing FBX: {fbxPath}");
+            var mf = fbx.GetComponentInChildren<MeshFilter>(true);
+            if (!mf || !mf.sharedMesh) throw new InvalidOperationException($"Missing mesh on {fbxPath}");
+
+            var src = mf.sharedMesh;
+            var verts = src.vertices;
+            var norms = src.normals;
+            var uvs = src.uv;
+            var tris = src.triangles;
+            var nVerts = verts.Length;
+
+            // Weld UV-seam vertices by quantized position so the entire mountain shell merges into one component
+            var posKeyToRoot = new Dictionary<Vector3Int, int>(nVerts);
+            var parent = new int[nVerts];
+            for (var i = 0; i < nVerts; i++)
+            {
+                var p = verts[i];
+                var key = new Vector3Int(Mathf.RoundToInt(p.x * 50f), Mathf.RoundToInt(p.y * 50f), Mathf.RoundToInt(p.z * 50f));
+                if (posKeyToRoot.TryGetValue(key, out var first))
+                {
+                    parent[i] = first;
+                }
+                else
+                {
+                    posKeyToRoot[key] = i;
+                    parent[i] = i;
+                }
+            }
+
+            int FindRoot(int x)
+            {
+                while (parent[x] != x)
+                {
+                    parent[x] = parent[parent[x]];
+                    x = parent[x];
+                }
+                return x;
+            }
+
+            for (var i = 0; i < tris.Length; i += 3)
+            {
+                var r0 = FindRoot(tris[i]);
+                var r1 = FindRoot(tris[i + 1]);
+                var r2 = FindRoot(tris[i + 2]);
+                if (r1 != r0) parent[r1] = r0;
+                if (r2 != r0) parent[r2] = r0;
+            }
+
+            var compTriCounts = new Dictionary<int, int>();
+            for (var i = 0; i < tris.Length; i += 3)
+            {
+                var r = FindRoot(tris[i]);
+                compTriCounts.TryGetValue(r, out var c);
+                compTriCounts[r] = c + 1;
+            }
+
+            var mainRoot = -1;
+            var maxTris = -1;
+            foreach (var kv in compTriCounts)
+            {
+                if (kv.Value > maxTris)
+                {
+                    maxTris = kv.Value;
+                    mainRoot = kv.Key;
+                }
+            }
+
+            var mountainTris = new List<int>(maxTris * 3);
+            var foliageTris = new List<int>(Mathf.Max(0, tris.Length - maxTris * 3));
+            for (var i = 0; i < tris.Length; i += 3)
+            {
+                var a = tris[i];
+                var b = tris[i + 1];
+                var c = tris[i + 2];
+                if (FindRoot(a) == mainRoot)
+                {
+                    mountainTris.Add(a); mountainTris.Add(b); mountainTris.Add(c);
+                }
+                else
+                {
+                    foliageTris.Add(a); foliageTris.Add(b); foliageTris.Add(c);
+                }
+            }
+
+            if (foliageTris.Count == 0)
+                throw new InvalidOperationException($"Expected separate foliage components on {fbxPath}, got 0 foliage tris (components={compTriCounts.Count}).");
+
+            var clean = new Mesh
+            {
+                name = System.IO.Path.GetFileNameWithoutExtension(outputMeshPath),
+                indexFormat = nVerts > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16
+            };
+            clean.vertices = verts;
+            if (norms != null && norms.Length == nVerts) clean.normals = norms;
+            if (uvs != null && uvs.Length == nVerts) clean.uv = uvs;
+            clean.subMeshCount = 2;
+            clean.SetTriangles(mountainTris, 0);
+            clean.SetTriangles(foliageTris, 1);
+            clean.RecalculateBounds();
+            return SaveOrUpdateMeshAsset(clean, outputMeshPath);
+        }
+
+        static GameObject SpawnCleanIsland(Mesh cleanMesh, string name, Transform parent, Vector3 pos, float yaw, Vector3 scale, Material mountainMat, Material foliageMat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = scale;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = cleanMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { mountainMat, foliageMat };
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.receiveShadows = true;
+            return go;
+        }
+
+        static Mesh BuildCumulusCloudMesh(string meshName, string assetPath, (Vector3 center, float radius)[] lobes, float flatBottomY)
+        {
+            float SmoothMin(float a, float b, float k)
+            {
+                var h = Mathf.Clamp01(0.5f + 0.5f * (b - a) / k);
+                return Mathf.Lerp(b, a, h) - k * h * (1f - h);
+            }
+
+            float SmoothMax(float a, float b, float k) => -SmoothMin(-a, -b, k);
+
+            float EvalSdf(Vector3 p)
+            {
+                var d = float.MaxValue;
+                for (var i = 0; i < lobes.Length; i++)
+                {
+                    var sd = Vector3.Distance(p, lobes[i].center) - lobes[i].radius;
+                    d = i == 0 ? sd : SmoothMin(d, sd, 0.55f);
+                }
+                var bottomPlane = flatBottomY - p.y;
+                return SmoothMax(d, bottomPlane, 0.28f);
+            }
+
+            // Build subdivided icosahedron (level 3 -> 642 vertices, 1280 tris)
+            var t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            var vList = new List<Vector3>
+            {
+                new Vector3(-1,  t,  0).normalized, new Vector3( 1,  t,  0).normalized,
+                new Vector3(-1, -t,  0).normalized, new Vector3( 1, -t,  0).normalized,
+                new Vector3( 0, -1,  t).normalized, new Vector3( 0,  1,  t).normalized,
+                new Vector3( 0, -1, -t).normalized, new Vector3( 0,  1, -t).normalized,
+                new Vector3( t,  0, -1).normalized, new Vector3( t,  0,  1).normalized,
+                new Vector3(-t,  0, -1).normalized, new Vector3(-t,  0,  1).normalized
+            };
+            var triList = new List<int>
+            {
+                0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
+                1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+                3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9,
+                4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1
+            };
+            var midpointCache = new Dictionary<long, int>();
+            int GetMid(int i1, int i2)
+            {
+                long k = i1 < i2 ? (((long)i1 << 32) | (uint)i2) : (((long)i2 << 32) | (uint)i1);
+                if (midpointCache.TryGetValue(k, out var cached)) return cached;
+                var mid = ((vList[i1] + vList[i2]) * 0.5f).normalized;
+                var idx = vList.Count;
+                vList.Add(mid);
+                midpointCache[k] = idx;
+                return idx;
+            }
+            for (var sub = 0; sub < 3; sub++)
+            {
+                var nextTris = new List<int>(triList.Count * 4);
+                for (var i = 0; i < triList.Count; i += 3)
+                {
+                    var a = triList[i]; var b = triList[i + 1]; var c = triList[i + 2];
+                    var ab = GetMid(a, b); var bc = GetMid(b, c); var ca = GetMid(c, a);
+                    nextTris.Add(a); nextTris.Add(ab); nextTris.Add(ca);
+                    nextTris.Add(b); nextTris.Add(bc); nextTris.Add(ab);
+                    nextTris.Add(c); nextTris.Add(ca); nextTris.Add(bc);
+                    nextTris.Add(ab); nextTris.Add(bc); nextTris.Add(ca);
+                }
+                triList = nextTris;
+            }
+
+            var origin = new Vector3(0f, flatBottomY + 0.65f, 0f);
+            var verts = new Vector3[vList.Count];
+            var norms = new Vector3[vList.Count];
+            const float eps = 0.02f;
+            for (var i = 0; i < vList.Count; i++)
+            {
+                var dir = vList[i];
+                var lo = 0.05f;
+                var hi = 6.5f;
+                for (var step = 0; step < 16; step++)
+                {
+                    var mid = 0.5f * (lo + hi);
+                    if (EvalSdf(origin + dir * mid) < 0f) lo = mid;
+                    else hi = mid;
+                }
+                var p = origin + dir * (0.5f * (lo + hi));
+                verts[i] = p;
+                norms[i] = new Vector3(
+                    EvalSdf(p + new Vector3(eps, 0f, 0f)) - EvalSdf(p - new Vector3(eps, 0f, 0f)),
+                    EvalSdf(p + new Vector3(0f, eps, 0f)) - EvalSdf(p - new Vector3(0f, eps, 0f)),
+                    EvalSdf(p + new Vector3(0f, 0f, eps)) - EvalSdf(p - new Vector3(0f, 0f, eps))
+                ).normalized;
+            }
+
+            var mesh = new Mesh { name = meshName };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.triangles = triList.ToArray();
+            mesh.RecalculateBounds();
+            return SaveOrUpdateMeshAsset(mesh, assetPath);
+        }
+
+        static Mesh BuildBeachWingMesh(string meshName, string assetPath, float xInner, float xOuter, bool sampleWestEdge, Dictionary<float, float> shoreProfileY)
+        {
+            // Sample closest beach sand Z->Y along outer edge of SM_BeachSand (X ≈ ±40)
+            float SampleShoreY(float z)
+            {
+                if (shoreProfileY == null || shoreProfileY.Count == 0) return 0.45f;
+                var bestD = float.MaxValue;
+                var bestY = 0.45f;
+                foreach (var kv in shoreProfileY)
+                {
+                    var d = Mathf.Abs(kv.Key - z);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        bestY = kv.Value;
+                    }
+                }
+                return bestY;
+            }
+
+            var zList = new List<float>();
+            for (var z = -44f; z < 0f; z += 4f) zList.Add(z);
+            zList.Add(0f);
+            for (var z = 1.5f; z <= 27f; z += 1.5f) zList.Add(z);
+            zList.Add(28.5f);
+
+            const int nx = 10;
+            var nz = zList.Count;
+            var verts = new Vector3[nx * nz];
+            var uvs = new Vector2[nx * nz];
+            var minX = Mathf.Min(xInner, xOuter);
+            var maxX = Mathf.Max(xInner, xOuter);
+
+            var edgeShoreY = SampleShoreY(0f);
+
+            for (var ix = 0; ix < nx; ix++)
+            {
+                var ux = ix / (float)(nx - 1);
+                var x = Mathf.Lerp(minX, maxX, ux);
+                var seamDist = sampleWestEdge ? Mathf.Abs(x - xInner) : Mathf.Abs(x - xInner);
+                var inlandBlend = Mathf.Clamp01(seamDist / 20f);
+
+                for (var iz = 0; iz < nz; iz++)
+                {
+                    var z = zList[iz];
+                    float y;
+                    if (z <= 0f)
+                    {
+                        var shoreEdgeY = SampleShoreY(Mathf.Clamp(z, -40f, 0f));
+                        var outerRise = Mathf.Lerp(shoreEdgeY, 0.65f, inlandBlend * 0.45f);
+                        y = outerRise;
+                    }
+                    else if (z <= 27f)
+                    {
+                        var t = Mathf.Clamp01(z / 27f);
+                        var s = t * t * (3f - 2f * t);
+                        y = Mathf.Lerp(edgeShoreY, -7.86f, s);
+                    }
+                    else
+                    {
+                        y = -7.95f;
+                    }
+                    var idx = ix * nz + iz;
+                    verts[idx] = new Vector3(x, y, z);
+                    uvs[idx] = new Vector2(0.06f + 0.88f * Mathf.PingPong(x * 0.035f + z * 0.025f, 1f), 0.225f);
+                }
+            }
+
+            var tris = new int[(nx - 1) * (nz - 1) * 6];
+            var ti = 0;
+            for (var ix = 0; ix < nx - 1; ix++)
+            {
+                for (var iz = 0; iz < nz - 1; iz++)
+                {
+                    var a = ix * nz + iz;
+                    var b = (ix + 1) * nz + iz;
+                    var c = ix * nz + (iz + 1);
+                    var d = (ix + 1) * nz + (iz + 1);
+                    tris[ti++] = a; tris[ti++] = c; tris[ti++] = d;
+                    tris[ti++] = a; tris[ti++] = d; tris[ti++] = b;
+                }
+            }
+
+            var mesh = new Mesh { name = meshName };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return SaveOrUpdateMeshAsset(mesh, assetPath);
+        }
+
+        static Dictionary<float, float> SampleBeachSandEdgeProfile(bool westEdge)
+        {
+            var result = new Dictionary<float, float>();
+            var sandGo = GameObject.Find("SM_BeachSand");
+            var mf = sandGo ? sandGo.GetComponentInChildren<MeshFilter>(true) : null;
+            if (!mf || !mf.sharedMesh) return result;
+            var verts = mf.sharedMesh.vertices;
+            foreach (var v in verts)
+            {
+                var w = mf.transform.TransformPoint(v);
+                if (westEdge ? w.x <= -39.2f : w.x >= 39.2f)
+                {
+                    var zKey = Mathf.Round(w.z * 2f) * 0.5f;
+                    if (!result.ContainsKey(zKey) || w.y > result[zKey])
+                        result[zKey] = w.y;
+                }
+            }
+            return result;
+        }
+
+        static Mesh BuildSeabedFlankMesh(string meshName, string assetPath, float xMin, float xMax)
+        {
+            float SeabedDepthAtZ(float z)
+            {
+                if (z <= 81f) return -8.0f;
+                if (z <= 119f) return Mathf.Lerp(-8.0f, -14.0f, Mathf.SmoothStep(81f, 119f, z));
+                if (z <= 171f) return -14.0f;
+                if (z <= 206f) return Mathf.Lerp(-14.0f, -22.5f, Mathf.SmoothStep(171f, 206f, z));
+                return -22.5f;
+            }
+
+            const int nx = 6;
+            const int nz = 32;
+            var verts = new Vector3[nx * nz];
+            var uvs = new Vector2[nx * nz];
+            for (var ix = 0; ix < nx; ix++)
+            {
+                var x = Mathf.Lerp(xMin, xMax, ix / (float)(nx - 1));
+                for (var iz = 0; iz < nz; iz++)
+                {
+                    var z = Mathf.Lerp(24f, 272f, iz / (float)(nz - 1));
+                    var y = SeabedDepthAtZ(z);
+                    var idx = ix * nz + iz;
+                    verts[idx] = new Vector3(x, y, z);
+                    uvs[idx] = new Vector2(0.06f + 0.88f * Mathf.PingPong(x * 0.035f + z * 0.025f, 1f), 0.225f);
+                }
+            }
+            var tris = new int[(nx - 1) * (nz - 1) * 6];
+            var ti = 0;
+            for (var ix = 0; ix < nx - 1; ix++)
+            {
+                for (var iz = 0; iz < nz - 1; iz++)
+                {
+                    var a = ix * nz + iz;
+                    var b = (ix + 1) * nz + iz;
+                    var c = ix * nz + (iz + 1);
+                    var d = (ix + 1) * nz + (iz + 1);
+                    tris[ti++] = a; tris[ti++] = c; tris[ti++] = d;
+                    tris[ti++] = a; tris[ti++] = d; tris[ti++] = b;
+                }
+            }
+            var mesh = new Mesh { name = meshName };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return SaveOrUpdateMeshAsset(mesh, assetPath);
         }
 
         static GameObject SpawnStaticModel(string fbxPath, string name, Transform parent, Vector3 pos, float yaw, Vector3 scale, Material mat)
@@ -514,8 +948,35 @@ namespace ReefRescue.Editor
             var townRoot = new GameObject("CoastalTownAndHills");
             townRoot.transform.SetParent(root.transform, false);
 
-            AddPart("TownGround", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, -0.5f, -112f), new Vector3(360f, 2f, 152f), mats.grassHill);
-            AddPart("BoardwalkRoad", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, 0.55f, -43.5f), new Vector3(220f, 0.22f, 7.5f), mats.pastelCream);
+            AddPart("TownGround", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, -0.5f, -112f), new Vector3(360f, 2f, 152f), mats.grassHill, keepCollider: true);
+            AddPart("BoardwalkRoad", PrimitiveType.Cube, townRoot.transform, new Vector3(0f, 0.55f, -43.5f), new Vector3(220f, 0.22f, 7.5f), mats.pastelCream, keepCollider: true);
+
+            // Solid coastal beach sand wings extending past X = ±40 to headlands so player/camera never sees or falls into perimeter void
+            var westWingMesh = BuildBeachWingMesh("SM_BeachWing_West", "Assets/_Game/Reef/Meshes/SM_BeachWing_West.asset", -39.5f, -130f, sampleWestEdge: true, SampleBeachSandEdgeProfile(true));
+            var eastWingMesh = BuildBeachWingMesh("SM_BeachWing_East", "Assets/_Game/Reef/Meshes/SM_BeachWing_East.asset", 39.5f, 130f, sampleWestEdge: false, SampleBeachSandEdgeProfile(false));
+            var sandWingMat = mats.slopeSand ? mats.slopeSand : mats.pastelCream;
+            void AddSolidMeshChild(string childName, Mesh m, Material mat, Transform parent)
+            {
+                var go = new GameObject(childName);
+                go.transform.SetParent(parent, false);
+                var mf = go.AddComponent<MeshFilter>();
+                mf.sharedMesh = m;
+                var mr = go.AddComponent<MeshRenderer>();
+                if (mat) mr.sharedMaterial = mat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                var mc = go.AddComponent<MeshCollider>();
+                mc.sharedMesh = m;
+                mc.convex = false;
+                mc.isTrigger = false;
+            }
+            AddSolidMeshChild("BeachSandWing_West", westWingMesh, sandWingMat, townRoot.transform);
+            AddSolidMeshChild("BeachSandWing_East", eastWingMesh, sandWingMat, townRoot.transform);
+
+            // Continuous underwater flank seabed outside X = ±39 along Zones 1-3 so buoys/sides never end in void
+            var flankWestMesh = BuildSeabedFlankMesh("SM_SeabedFlank_West", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_West.asset", -64f, -39f);
+            var flankEastMesh = BuildSeabedFlankMesh("SM_SeabedFlank_East", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_East.asset", 39f, 64f);
+            AddSolidMeshChild("SeabedFlank_West", flankWestMesh, sandWingMat, townRoot.transform);
+            AddSolidMeshChild("SeabedFlank_East", flankEastMesh, sandWingMat, townRoot.transform);
 
             const float groundTopY = 0.5f;
 
@@ -578,7 +1039,13 @@ namespace ReefRescue.Editor
                 tree.transform.localScale = new Vector3(s, s, s);
             }
 
-            // 3. Mountain Backdrop: behind city + bay headlands + horizon islands
+            // 3. Mountain Backdrop: clean organic rock/sand/grass mountain shader + crisp atlas foliage
+            var cleanBroadMesh = BuildCleanIslandMesh(IslandBroadFbx, "Assets/_Game/Reef/Meshes/SM_PelangiIslandBroad_Clean.asset");
+            var cleanPeakMesh = BuildCleanIslandMesh(IslandPeakFbx, "Assets/_Game/Reef/Meshes/SM_PelangiIslandPeak_Clean.asset");
+            var cleanRidgeMesh = BuildCleanIslandMesh(IslandRidgeFbx, "Assets/_Game/Reef/Meshes/SM_PelangiIslandRidge_Clean.asset");
+            Mesh CleanMeshFor(string fbxPath) =>
+                fbxPath == IslandPeakFbx ? cleanPeakMesh : (fbxPath == IslandRidgeFbx ? cleanRidgeMesh : cleanBroadMesh);
+
             var mountainsRoot = new GameObject("MountainBackdrop");
             mountainsRoot.transform.SetParent(root.transform, false);
 
@@ -598,10 +1065,10 @@ namespace ReefRescue.Editor
             for (var i = 0; i < backMountains.Length; i++)
             {
                 var m = backMountains[i];
-                SpawnStaticModel(m.fbx, $"BackdropMountain_{i:00}", mountainsRoot.transform, m.pos, m.yaw, new Vector3(m.sx, m.sy, m.sz), mats.pelangiCoast);
+                SpawnCleanIsland(CleanMeshFor(m.fbx), $"BackdropMountain_{i:00}", mountainsRoot.transform, m.pos, m.yaw, new Vector3(m.sx, m.sy, m.sz), mats.mountain, mats.pelangiCoast);
             }
 
-            // West & East Bay Headlands framing all 3 zones (kept safely outside playable X = +-46)
+            // West & East Bay Headlands framing all 3 zones (kept safely outside playable X = +-42)
             (string fbx, Vector3 pos, float yaw, float scale)[] headlands =
             {
                 (IslandBroadFbx, new Vector3(-92f,  -0.8f, -10f),  78f, 1.15f),
@@ -618,13 +1085,13 @@ namespace ReefRescue.Editor
             for (var i = 0; i < headlands.Length; i++)
             {
                 var h = headlands[i];
-                SpawnStaticModel(h.fbx, $"HeadlandMountain_{i:00}", mountainsRoot.transform, h.pos, h.yaw, new Vector3(h.scale, h.scale, h.scale), mats.pelangiCoast);
+                SpawnCleanIsland(CleanMeshFor(h.fbx), $"HeadlandMountain_{i:00}", mountainsRoot.transform, h.pos, h.yaw, new Vector3(h.scale, h.scale, h.scale), mats.mountain, mats.pelangiCoast);
             }
 
             // Distant Horizon Islands beyond Zone 3 (z = 305 .. 365)
-            SpawnStaticModel(IslandBroadFbx, "HorizonIsland_West", mountainsRoot.transform, new Vector3(-86f, -0.6f, 312f), 22f, new Vector3(1.25f, 1.25f, 1.25f), mats.pelangiCoast);
-            SpawnStaticModel(IslandPeakFbx, "HorizonIsland_Center", mountainsRoot.transform, new Vector3(12f, -0.6f, 355f), -16f, new Vector3(1.45f, 1.45f, 1.45f), mats.pelangiCoast);
-            SpawnStaticModel(IslandRidgeFbx, "HorizonIsland_East", mountainsRoot.transform, new Vector3(104f, -0.6f, 322f), -28f, new Vector3(1.30f, 1.30f, 1.30f), mats.pelangiCoast);
+            SpawnCleanIsland(cleanBroadMesh, "HorizonIsland_West", mountainsRoot.transform, new Vector3(-86f, -0.6f, 312f), 22f, new Vector3(1.25f, 1.25f, 1.25f), mats.mountain, mats.pelangiCoast);
+            SpawnCleanIsland(cleanPeakMesh, "HorizonIsland_Center", mountainsRoot.transform, new Vector3(12f, -0.6f, 355f), -16f, new Vector3(1.45f, 1.45f, 1.45f), mats.mountain, mats.pelangiCoast);
+            SpawnCleanIsland(cleanRidgeMesh, "HorizonIsland_East", mountainsRoot.transform, new Vector3(104f, -0.6f, 322f), -28f, new Vector3(1.30f, 1.30f, 1.30f), mats.mountain, mats.pelangiCoast);
 
             // Stylized Red & White Lighthouse perched on West Horizon Island shoulder
             var lh = new GameObject("CoastalLighthouse");
@@ -636,33 +1103,65 @@ namespace ReefRescue.Editor
             AddPart("LanternGlass", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 10.6f, 0f), new Vector3(2.0f, 0.9f, 2.0f), mats.windowGlass);
             AddPart("LanternCap", PrimitiveType.Sphere, lh.transform, new Vector3(0f, 11.7f, 0f), new Vector3(2.4f, 1.4f, 2.4f), mats.redBuoy);
 
-            // 4. Stylized Drifting Sky Clouds
+            // 4. Smooth SDF-sculpted fair-weather cumulus clouds arranged in non-colliding Z lanes
+            var cloudMeshA = BuildCumulusCloudMesh("SM_Cloud_A", "Assets/_Game/Reef/Meshes/SM_Cloud_A.asset", new[]
+            {
+                (new Vector3(0f, 0.65f, 0f), 1.45f),
+                (new Vector3(-1.35f, 0.25f, 0.1f), 1.05f),
+                (new Vector3(1.30f, 0.30f, -0.1f), 1.10f),
+                (new Vector3(0.15f, 0.15f, 0.95f), 0.95f),
+                (new Vector3(-0.20f, 0.15f, -0.90f), 0.90f),
+            }, -0.35f);
+            var cloudMeshB = BuildCumulusCloudMesh("SM_Cloud_B", "Assets/_Game/Reef/Meshes/SM_Cloud_B.asset", new[]
+            {
+                (new Vector3(-0.75f, 0.55f, 0f), 1.25f),
+                (new Vector3(0.85f, 0.68f, 0.05f), 1.35f),
+                (new Vector3(-1.85f, 0.15f, 0f), 0.85f),
+                (new Vector3(1.90f, 0.20f, -0.1f), 0.92f),
+                (new Vector3(0.10f, 0.15f, 0.85f), 0.90f),
+            }, -0.35f);
+            var cloudMeshC = BuildCumulusCloudMesh("SM_Cloud_C", "Assets/_Game/Reef/Meshes/SM_Cloud_C.asset", new[]
+            {
+                (new Vector3(0f, 0.55f, 0f), 1.30f),
+                (new Vector3(-1.05f, 0.22f, -0.15f), 0.95f),
+                (new Vector3(1.00f, 0.18f, 0.20f), 0.92f),
+                (new Vector3(0f, 0.18f, 0.78f), 0.82f),
+            }, -0.30f);
+            Mesh[] cloudMeshes = { cloudMeshA, cloudMeshB, cloudMeshC };
+
             var cloudsRoot = new GameObject("SkyClouds");
             cloudsRoot.transform.SetParent(root.transform, false);
+            float[] laneZs = { -195f, -105f, -15f, 75f, 165f, 265f };
             var cloudRng = new System.Random(2026);
-            for (var i = 0; i < 26; i++)
+            var cloudIndex = 0;
+            for (var lane = 0; lane < laneZs.Length; lane++)
             {
-                var cx = -290f + (i / 25f) * 580f + ((float)cloudRng.NextDouble() - 0.5f) * 28f;
-                var cy = 62f + (float)cloudRng.NextDouble() * 52f;
-                var cz = -200f + (i % 7) * 88f + ((float)cloudRng.NextDouble() - 0.5f) * 36f;
-                var cluster = new GameObject($"Cloud_{i:00}");
-                cluster.transform.SetParent(cloudsRoot.transform, false);
-                cluster.transform.position = new Vector3(cx, cy, cz);
-                cluster.transform.rotation = Quaternion.Euler(0f, (float)cloudRng.NextDouble() * 50f - 25f, 0f);
-                var drift = cluster.AddComponent<CloudDrift>();
-                drift.Configure(0.65f + (float)cloudRng.NextDouble() * 1.05f, 340f);
-
-                var puffs = 4 + (i % 3);
-                var baseScale = 1.0f + (float)cloudRng.NextDouble() * 0.85f;
-                for (var p = 0; p < puffs; p++)
+                var laneSpeed = 0.85f + (lane % 3) * 0.18f;
+                var laneOffsetX = (lane % 2) * 105f - 290f;
+                for (var slot = 0; slot < 3; slot++)
                 {
-                    var ox = (p - (puffs - 1) * 0.5f) * 8.2f * baseScale;
-                    var oy = (p == puffs / 2 ? 2.4f : (float)cloudRng.NextDouble() * 1.8f) * baseScale;
-                    var oz = ((float)cloudRng.NextDouble() - 0.5f) * 5.0f * baseScale;
-                    var sx = (11.5f + (float)cloudRng.NextDouble() * 5.5f) * baseScale;
-                    var sy = (5.4f + (p == puffs / 2 ? 2.8f : 1.0f)) * baseScale;
-                    var sz = (9.5f + (float)cloudRng.NextDouble() * 4.5f) * baseScale;
-                    AddPart($"Puff_{p}", PrimitiveType.Sphere, cluster.transform, new Vector3(ox, oy, oz), new Vector3(sx, sy, sz), mats.cloud, null, shadows: false);
+                    var cx = laneOffsetX + slot * 210f;
+                    if (cx > 310f) cx -= 640f;
+                    var cy = 74f + ((lane * 7 + slot * 13) % 5) * 9.5f;
+                    var cz = laneZs[lane] + ((float)cloudRng.NextDouble() - 0.5f) * 14f;
+
+                    var cluster = new GameObject($"Cloud_{cloudIndex:00}");
+                    cluster.transform.SetParent(cloudsRoot.transform, false);
+                    cluster.transform.position = new Vector3(cx, cy, cz);
+                    cluster.transform.rotation = Quaternion.Euler(0f, ((lane * 17 + slot * 29) % 30) - 15f, 0f);
+                    var s = 6.2f + ((lane + slot) % 3) * 1.4f;
+                    cluster.transform.localScale = new Vector3(s, s * 0.82f, s);
+
+                    var mf = cluster.AddComponent<MeshFilter>();
+                    mf.sharedMesh = cloudMeshes[(lane + slot) % cloudMeshes.Length];
+                    var mr = cluster.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = mats.cloud;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+
+                    var drift = cluster.AddComponent<CloudDrift>();
+                    drift.Configure(laneSpeed, 340f);
+                    cloudIndex++;
                 }
             }
 
@@ -716,7 +1215,7 @@ namespace ReefRescue.Editor
 
             var so = new SerializedObject(keep);
             so.FindProperty("boundsCenter").vector3Value = new Vector3(0f, -8f, 114f);
-            so.FindProperty("boundsSize").vector3Value = new Vector3(92f, 80f, 308f);
+            so.FindProperty("boundsSize").vector3Value = new Vector3(84f, 80f, 304f);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(swim.gameObject);
         }

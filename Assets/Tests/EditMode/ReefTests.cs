@@ -632,6 +632,54 @@ namespace ReefRescue.Tests
                 Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_FarSide"));
                 Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_StairSide_Front"));
                 Assert.IsNotNull(GameObject.Find("LifeguardTower/TowerColliders/Fence_StairSide_Back"));
+
+                var platformCol = GameObject.Find("LifeguardTower/TowerColliders/PlatformDeck").GetComponent<BoxCollider>();
+                var roofCol = GameObject.Find("LifeguardTower/TowerColliders/RoofBase").GetComponent<BoxCollider>();
+                Physics.SyncTransforms();
+                Assert.GreaterOrEqual(roofCol.bounds.min.y - platformCol.bounds.max.y, 2.0f,
+                    "LifeguardTower must provide >= 2.0m clear standing headroom above PlatformDeck");
+
+                var broadClean = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_PelangiIslandBroad_Clean.asset");
+                var peakClean = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_PelangiIslandPeak_Clean.asset");
+                var ridgeClean = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Reef/Meshes/SM_PelangiIslandRidge_Clean.asset");
+                Assert.AreEqual(2, broadClean.subMeshCount);
+                Assert.AreEqual(2, peakClean.subMeshCount);
+                Assert.AreEqual(2, ridgeClean.subMeshCount);
+
+                var mountainMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/World/M_PelangiMountain.mat");
+                Assert.IsNotNull(mountainMat);
+                Assert.AreEqual("Reef Rescue/Coastal Mountain", mountainMat.shader.name);
+
+                var cloudMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/World/M_World_Cloud.mat");
+                Assert.IsNotNull(cloudMat);
+                Assert.AreEqual("Reef Rescue/Stylized Cloud", cloudMat.shader.name);
+
+                var cloudsRoot = GameObject.Find("WorldBackdrop/SkyClouds");
+                Assert.IsNotNull(cloudsRoot);
+                var clouds = cloudsRoot.GetComponentsInChildren<CloudDrift>(true);
+                for (var i = 0; i < clouds.Length; i++)
+                {
+                    for (var j = i + 1; j < clouds.Length; j++)
+                    {
+                        var dist = Vector3.Distance(clouds[i].transform.position, clouds[j].transform.position);
+                        Assert.GreaterOrEqual(dist, 25f, $"Clouds {clouds[i].name} and {clouds[j].name} overlap ({dist:F1}m)");
+                    }
+                }
+
+                var wingWest = GameObject.Find("WorldBackdrop/CoastalTownAndHills/BeachSandWing_West")?.GetComponent<MeshCollider>();
+                var wingEast = GameObject.Find("WorldBackdrop/CoastalTownAndHills/BeachSandWing_East")?.GetComponent<MeshCollider>();
+                var townGround = GameObject.Find("WorldBackdrop/CoastalTownAndHills/TownGround")?.GetComponent<BoxCollider>();
+                Assert.IsNotNull(wingWest);
+                Assert.IsTrue(wingWest.enabled && !wingWest.isTrigger);
+                Assert.LessOrEqual(wingWest.bounds.min.x, -45f);
+                Assert.IsNotNull(wingEast);
+                Assert.IsTrue(wingEast.enabled && !wingEast.isTrigger);
+                Assert.GreaterOrEqual(wingEast.bounds.max.x, 45f);
+                Assert.IsNotNull(townGround);
+                Assert.IsTrue(townGround.enabled && !townGround.isTrigger);
+
+                Assert.LessOrEqual(boundaries[0].PlayableBounds.max.x, 43f, "PlayableBounds X must keep player inside beach geometry");
+                Assert.GreaterOrEqual(boundaries[0].PlayableBounds.min.x, -43f);
             }
             finally
             {

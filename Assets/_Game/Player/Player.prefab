@@ -731,7 +731,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.WorldBoundary
   boundsCenter: {x: 0, y: -8, z: 114}
-  boundsSize: {x: 92, y: 80, z: 308}
+  boundsSize: {x: 84, y: 80, z: 304}
   softMargin: 4.5
   pushStrength: 6.5
 --- !u!1001 &970320935727710808

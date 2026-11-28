@@ -209,7 +209,7 @@ namespace ReefRescue.TrashBeach
         {
             stairsDirSign = meshBounds.max.x >= -meshBounds.min.x ? 1f : -1f;
             seatLocalPos = new Vector3(-stairsDirSign * 0.94f, 3.07f, -0.74f);
-            standLocalPos = new Vector3(-stairsDirSign * 0.94f, 2.61f, 0.25f);
+            standLocalPos = new Vector3(-stairsDirSign * 0.35f, 2.64f, 0.35f);
             forwardLocalDir = Vector3.forward;
         }
 
@@ -418,6 +418,7 @@ namespace ReefRescue.TrashBeach
             if (occupantArms) occupantArms.SetSeated(false, false);
             if (occupant)
             {
+                Physics.SyncTransforms();
                 occupant.Teleport(StandWorldPosition, Quaternion.Euler(0f, exitYaw, 0f));
                 occupant.SetLocked(this, false);
             }
@@ -455,7 +456,7 @@ namespace ReefRescue.TrashBeach
             if (useCustomSeat) { rampCreated = true; return; }
             if (rampCreated || transform.Find("TowerStairRamp")) { rampCreated = true; return; }
             var bottom = new Vector3(stairsSign * 5.20f, 0.0f, -0.20f);
-            var top = new Vector3(stairsSign * 1.75f, 2.58f, -0.20f);
+            var top = new Vector3(stairsSign * 1.65f, 2.62f, -0.20f);
             var delta = top - bottom;
             var len = delta.magnitude;
             var dir = delta.normalized;

@@ -38,7 +38,7 @@ namespace ReefRescue.TrashBeach
         void RebuildLookup()
         {
             lookup.Clear();
-            if (slots == null)
+            if (slots == null || slots.Length == 0)
             {
                 AutoDiscoverSlots();
                 return;

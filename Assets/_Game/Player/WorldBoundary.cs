@@ -6,9 +6,9 @@ namespace ReefRescue.Player
     public class WorldBoundary : MonoBehaviour
     {
         [SerializeField] Vector3 boundsCenter = new Vector3(0f, -8f, 114f);
-        [SerializeField] Vector3 boundsSize = new Vector3(92f, 80f, 308f);
+        [SerializeField] Vector3 boundsSize = new Vector3(84f, 80f, 304f);
         [SerializeField] float softMargin = 4.5f;
-        [SerializeField] float pushStrength = 6.5f;
+        [SerializeField] float pushStrength = 10f;
 
         CharacterController body;
         SwimController swim;
@@ -34,6 +34,14 @@ namespace ReefRescue.Player
             if (push.sqrMagnitude > 0.0001f)
             {
                 body.Move(push * (pushStrength * Time.deltaTime));
+                var clampedPos = transform.position;
+                var clampDelta = new Vector3(
+                    Mathf.Clamp(clampedPos.x, bounds.min.x, bounds.max.x) - clampedPos.x,
+                    0f,
+                    Mathf.Clamp(clampedPos.z, bounds.min.z, bounds.max.z) - clampedPos.z);
+                if (clampDelta.sqrMagnitude > 0.00001f)
+                    body.Move(clampDelta);
+
                 var inWater = (swim && (swim.IsSwimming || swim.IsUnderwater)) || transform.position.z > 2.5f;
                 if (!warningActive || inWater != lastInWater)
                 {
