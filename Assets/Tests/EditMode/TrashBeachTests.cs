@@ -435,23 +435,36 @@ namespace ReefRescue.Tests
         {
             var dock = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_Dock.prefab");
             Assert.IsNotNull(dock);
-            var ramp = dock.transform.Find("DockSteps/DockRampCollider");
+            var steps = dock.transform.Find("DockSteps");
+            Assert.IsNotNull(steps);
+            var ramp = steps.Find("RampDeck/DockRampCollider");
             Assert.IsNotNull(ramp);
             var box = ramp.GetComponent<BoxCollider>();
             Assert.IsNotNull(box);
             Assert.IsFalse(box.isTrigger);
+            Assert.GreaterOrEqual(box.size.x, 3.9f);
 
             var slope = Vector3.Angle(ramp.up, Vector3.up);
             Assert.Greater(slope, 5f);
-            Assert.LessOrEqual(slope, 45f);
+            Assert.LessOrEqual(slope, 25f);
 
             var invRoot = dock.transform.worldToLocalMatrix;
             var lowEnd = invRoot.MultiplyPoint3x4(ramp.TransformPoint(box.center + new Vector3(0f, box.size.y * 0.5f, -box.size.z * 0.5f)));
             var highEnd = invRoot.MultiplyPoint3x4(ramp.TransformPoint(box.center + new Vector3(0f, box.size.y * 0.5f, box.size.z * 0.5f)));
-            Assert.Less(lowEnd.z, -11f);
-            Assert.LessOrEqual(lowEnd.y, -0.60f);
+            Assert.Less(lowEnd.z, -12f);
+            Assert.LessOrEqual(lowEnd.y, -0.65f);
             Assert.GreaterOrEqual(highEnd.z, -10.1f);
             Assert.GreaterOrEqual(highEnd.y, -0.05f);
+
+            var dockTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/TrashBeach/Textures/T_TrashBeachSurface_BaseColor.png");
+            Assert.IsNotNull(dockTexture);
+            var renderers = steps.GetComponentsInChildren<MeshRenderer>(true);
+            Assert.IsNotEmpty(renderers);
+            foreach (var r in renderers)
+            {
+                Assert.IsNotNull(r.sharedMaterial, r.name);
+                Assert.AreSame(dockTexture, r.sharedMaterial.mainTexture, r.name);
+            }
         }
 
         [Test]
@@ -460,14 +473,18 @@ namespace ReefRescue.Tests
             for (var i = 0; i < 8; i++)
             {
                 var intensity = TrashHighlight.ComputeIntensity(i * 0.45f, i * 1.1f, false);
-                Assert.GreaterOrEqual(intensity, 0.22f - 0.0001f);
-                Assert.LessOrEqual(intensity, 0.55f + 0.0001f);
+                Assert.GreaterOrEqual(intensity, 0.45f - 0.0001f);
+                Assert.LessOrEqual(intensity, 1.05f + 0.0001f);
             }
-            Assert.AreEqual(1.15f, TrashHighlight.ComputeIntensity(0f, 0f, true), 0.0001f);
+            Assert.AreEqual(1.9f, TrashHighlight.ComputeIntensity(0f, 0f, true), 0.0001f);
 
             var colors = new System.Collections.Generic.HashSet<Color>();
             foreach (Rarity r in System.Enum.GetValues(typeof(Rarity)))
                 Assert.IsTrue(colors.Add(TrashHighlight.ColorFor(r)), r.ToString());
+
+            var outlineMat = Resources.Load<Material>("M_TrashOutline");
+            Assert.IsNotNull(outlineMat);
+            Assert.AreEqual("Reef Rescue/Trash Outline", outlineMat.shader.name);
 
             var go = new GameObject("TrashHighlightTest");
             var item = go.AddComponent<TrashItem>();
@@ -477,6 +494,77 @@ namespace ReefRescue.Tests
             item.SetFocused(false);
             Assert.IsFalse(highlight.IsFocused);
             Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void AllFifteenTrashPrefabsAreScaledUpForVisibility()
+        {
+            var guids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/TrashBeach/Prefabs" });
+            var trashCount = 0;
+            foreach (var guid in guids)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!System.IO.Path.GetFileName(path).StartsWith("P_Trash_")) continue;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNotNull(prefab, path);
+                Assert.Greater(prefab.transform.localScale.x, 1.0f, prefab.name);
+                trashCount++;
+            }
+            Assert.AreEqual(15, trashCount);
+        }
+
+        [Test]
+        public void LifeguardChairResolvesSeatOnTowerAndSitsAndStandsCleanly()
+        {
+            var towerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Models/SM_LifeguardTower.fbx");
+            Assert.IsNotNull(towerPrefab);
+            var mf = towerPrefab.GetComponentInChildren<MeshFilter>(true);
+            Assert.IsNotNull(mf);
+            Assert.IsNotNull(mf.sharedMesh);
+
+            LifeguardChair.ResolveLayout(mf.sharedMesh.bounds, out var seatLocal, out var standLocal, out var forwardLocal, out var stairsSign);
+            Assert.Greater(seatLocal.y, 2.8f);
+            Assert.Less(seatLocal.y, 3.3f);
+            Assert.Less(seatLocal.x * stairsSign, 0f);
+            Assert.AreEqual(Vector3.forward, forwardLocal);
+            Assert.Greater(standLocal.z, seatLocal.z);
+
+            var towerGo = Object.Instantiate(towerPrefab);
+            var chair = towerGo.AddComponent<LifeguardChair>();
+
+            var actionsPath = AssetDatabase.GUIDToAssetPath("052faaac586de48259a63d0c4782560b");
+            var actionsAsset = AssetDatabase.LoadMainAssetAtPath(actionsPath);
+            Assert.IsNotNull(actionsAsset);
+
+            var playerGo = new GameObject("PlayerChairTest");
+            playerGo.SetActive(false);
+            var pivot = new GameObject("CameraPivot").transform;
+            pivot.SetParent(playerGo.transform, false);
+            pivot.localPosition = new Vector3(0f, 1.6f, 0f);
+            playerGo.AddComponent<CharacterController>();
+            var swim = playerGo.AddComponent<ReefRescue.Player.SwimController>();
+            var so = new SerializedObject(swim);
+            so.FindProperty("actions").objectReferenceValue = actionsAsset;
+            so.FindProperty("cameraPivot").objectReferenceValue = pivot;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            playerGo.SetActive(true);
+            typeof(ReefRescue.Player.SwimController)
+                .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(swim, null);
+
+            Assert.IsTrue(chair.TrySit(swim, pivot));
+            Assert.IsTrue(chair.IsOccupied);
+            Assert.IsTrue(swim.IsLocked);
+            Assert.AreEqual(chair.SeatWorldPosition.y + 0.78f, pivot.position.y, 0.02f);
+
+            chair.StandUp();
+            Assert.IsFalse(chair.IsOccupied);
+            Assert.IsFalse(swim.IsLocked);
+            Assert.AreEqual(chair.StandWorldPosition.x, playerGo.transform.position.x, 0.02f);
+            Assert.AreEqual(chair.StandWorldPosition.z, playerGo.transform.position.z, 0.02f);
+
+            Object.DestroyImmediate(playerGo);
+            Object.DestroyImmediate(towerGo);
         }
 
         [Test]
