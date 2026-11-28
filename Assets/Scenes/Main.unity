@@ -39272,7 +39272,7 @@ MonoBehaviour:
   menus: {fileID: 705675327}
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   sfx: {fileID: 328945258}
-  rideSeconds: 4.2
+  settings: {fileID: 11400000, guid: 32a2e87e8e9b42978ac1696f6b793f1d, type: 2}
 --- !u!4 &1958120877
 Transform:
   m_ObjectHideFlags: 0
