@@ -266,7 +266,35 @@ namespace ReefRescue.Tests
         [Test]
         public void HudBagShowsCountOverCapacity()
         {
-            Assert.AreEqual("Bag 7/10", GameHud.BagText(7, 10));
+            Assert.AreEqual("7/10", GameHud.BagText(7, 10));
+        }
+
+        [TestCase(10, 10, true)]
+        [TestCase(11, 10, true)]
+        [TestCase(9, 10, false)]
+        [TestCase(0, 0, false)]
+        public void HudBagIsFullOnlyAtCapacity(int count, int capacity, bool expected)
+        {
+            Assert.AreEqual(expected, GameHud.IsBagFull(count, capacity));
+        }
+
+        [TestCase(38, "38/100")]
+        [TestCase(-5, "0/100")]
+        [TestCase(140, "100/100")]
+        public void HudRatingShowsOutOfHundred(int rating, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.RatingText(rating));
+        }
+
+        [Test]
+        public void HudCountUpReachesTargetWithoutOvershoot()
+        {
+            var shown = 0f;
+            for (var i = 0; i < 200; i++) shown = GameHud.CountTowards(shown, 320, 1f / 60f, 0.5f);
+            Assert.AreEqual(320f, shown, 1e-3f);
+            Assert.Greater(GameHud.CountTowards(0f, 320, 1f / 60f, 0.5f), 0f);
+            Assert.Less(GameHud.CountTowards(0f, 320, 1f / 60f, 0.5f), 320f);
+            Assert.AreEqual(270f, GameHud.CountTowards(320f, 270, 1f / 60f, 0f));
         }
 
         [TestCase("[E] Pick up", "E", "Pick up")]
@@ -289,6 +317,66 @@ namespace ReefRescue.Tests
             Assert.AreEqual(2205, samples.Length);
             foreach (var sample in samples) Assert.LessOrEqual(Mathf.Abs(sample), 0.35f);
             Assert.Less(Mathf.Abs(samples[samples.Length - 1]), 0.02f);
+        }
+
+        [Test]
+        public void RescueFeeIsHigherForHealthThanOxygen()
+        {
+            var settings = ScriptableObject.CreateInstance<RescueSettings>();
+            Assert.AreEqual(50, settings.FeeFor(BlackoutCause.Oxygen));
+            Assert.AreEqual(80, settings.FeeFor(BlackoutCause.Health));
+            Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void FirstRescueIsALessonThenLinesFollowTheCause()
+        {
+            var settings = ScriptableObject.CreateInstance<RescueSettings>();
+            var lesson = ScriptableObject.CreateInstance<ReefRescue.Story.DialogueLine>();
+            var air = ScriptableObject.CreateInstance<ReefRescue.Story.DialogueLine>();
+            var hurt = ScriptableObject.CreateInstance<ReefRescue.Story.DialogueLine>();
+            settings.firstRescueLines = new[] { lesson };
+            settings.oxygenLines = new[] { air };
+            settings.healthLines = new[] { hurt };
+            Assert.AreSame(lesson, settings.LinesFor(BlackoutCause.Health, true)[0]);
+            Assert.AreSame(air, settings.LinesFor(BlackoutCause.Oxygen, false)[0]);
+            Assert.AreSame(hurt, settings.LinesFor(BlackoutCause.Health, false)[0]);
+            settings.firstRescueLines = new ReefRescue.Story.DialogueLine[0];
+            Assert.AreSame(air, settings.LinesFor(BlackoutCause.Oxygen, true)[0]);
+            foreach (var asset in new Object[] { settings, lesson, air, hurt }) Object.DestroyImmediate(asset);
+        }
+
+        [TestCase(50, "\u221250")]
+        [TestCase(0, "Free")]
+        public void RescueCardShowsTheChargedFee(int charged, string expected)
+        {
+            Assert.AreEqual(expected, RescueCard.FeeText(charged));
+        }
+
+        [TestCase(0, "")]
+        [TestCase(1, "You can collect the spilled item on the seabed.")]
+        [TestCase(7, "You can collect the 7 spilled items on the seabed.")]
+        public void RescueCardExplainsTheSpill(int spilled, string expected)
+        {
+            Assert.AreEqual(expected, RescueCard.SpillText(spilled));
+        }
+
+        [Test]
+        public void TowFacesTheShoreOnTheFlat()
+        {
+            var facing = LifeguardRescue.TowFacing(new Vector3(0f, -5f, 20f), new Vector3(0f, 1f, -10f));
+            var forward = facing * Vector3.forward;
+            Assert.AreEqual(0f, forward.y, 1e-4f);
+            Assert.AreEqual(-1f, forward.z, 1e-4f);
+            Assert.AreEqual(Quaternion.identity, LifeguardRescue.TowFacing(Vector3.one, Vector3.one));
+        }
+
+        [Test]
+        public void RescueSoundsJoinPartsInOrder()
+        {
+            var joined = RescueSounds.Join(new[] { 1f, 2f }, new[] { 3f });
+            CollectionAssert.AreEqual(new[] { 1f, 2f, 3f }, joined);
+            Assert.Greater(RescueSounds.Whistle.samples, 0);
         }
 
         [Test]

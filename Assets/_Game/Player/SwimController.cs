@@ -69,6 +69,20 @@ namespace ReefRescue.Player
 
         public void SetSpeedMultiplier(float multiplier) => SpeedMultiplier = Mathf.Max(0f, multiplier);
 
+        public float WaterSurfaceY => waterSurfaceY;
+
+        public void Teleport(Vector3 position, Quaternion facing)
+        {
+            body.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, facing.eulerAngles.y, 0f));
+            body.enabled = true;
+            pitch = 0f;
+            fallSpeed = 0f;
+            cameraPivot.localRotation = Quaternion.identity;
+            IsSwimming = IsBelowSurface(transform.position.y + body.center.y, waterSurfaceY);
+            UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
+        }
+
         void Update()
         {
             Look(look.ReadValue<Vector2>() * lookSensitivity);

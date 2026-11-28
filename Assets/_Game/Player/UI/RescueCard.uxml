@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:rr="ReefRescue.Player">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/Player/UI/RescueCard.uss" />
+    <ui:VisualElement name="rescue" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="rescue-card" class="panel rescue-card hidden" picking-mode="Ignore">
+            <ui:VisualElement class="rescue-head" picking-mode="Ignore">
+                <rr:HudIcon shape="Heart" class="hud-icon health-icon rescue-heart" />
+                <ui:Label text="Back on shore" class="display rescue-title" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rescue-row" picking-mode="Ignore">
+                <ui:VisualElement class="coin rescue-coin" picking-mode="Ignore" />
+                <ui:Label text="Rescue fee" class="rescue-label" picking-mode="Ignore" />
+                <ui:Label name="rescue-fee" text="-0" class="display rescue-fee" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rescue-row" picking-mode="Ignore">
+                <ui:Label text="Bag emptied" class="rescue-label" picking-mode="Ignore" />
+                <ui:Label name="rescue-bag" text="0/0" class="display rescue-value" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="rescue-spill" class="rescue-spill" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="rescue-fade" class="rescue-fade" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>
