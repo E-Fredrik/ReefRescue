@@ -263,6 +263,32 @@ namespace ReefRescue.Tests
             Assert.AreEqual(expected, GameHud.MoneyText(amount));
         }
 
+        [TestCase(0f, ZoneId.Lagoon)]
+        [TestCase(108f, ZoneId.Lagoon)]
+        [TestCase(108.5f, ZoneId.CoralGarden)]
+        [TestCase(191.9f, ZoneId.CoralGarden)]
+        [TestCase(192f, ZoneId.DropOff)]
+        public void CleanSeaBarFollowsTheZoneThePlayerIsIn(float z, ZoneId expected)
+        {
+            Assert.AreEqual(expected, GameHud.ZoneAt(z));
+        }
+
+        [TestCase(ZoneId.Lagoon, "ZONE 1 · LAGOON")]
+        [TestCase(ZoneId.CoralGarden, "ZONE 2 · CORAL GARDEN")]
+        [TestCase(ZoneId.DropOff, "ZONE 3 · DEEP DROP-OFF")]
+        public void CleanSeaBarNamesTheZone(ZoneId zone, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.ZoneTitle(zone));
+        }
+
+        [TestCase(0f, "0% clean")]
+        [TestCase(0.456f, "46% clean")]
+        [TestCase(1.4f, "100% clean")]
+        public void CleanSeaBarShowsAClampedPercent(float normalized, string expected)
+        {
+            Assert.AreEqual(expected, GameHud.CleanlinessText(normalized));
+        }
+
         [Test]
         public void HudBagShowsCountOverCapacity()
         {
