@@ -151,7 +151,10 @@ namespace ReefRescue.TrashBeach
                 log.Changed -= OnLogChanged;
             }
             toggleKey.Disable();
+            spin?.Pause();
+            bob?.Pause();
             if (IsOpen) Close();
+            CutsceneState.Exit(this);
         }
 
         void OnDestroy()
@@ -186,14 +189,17 @@ namespace ReefRescue.TrashBeach
 
         public void Open()
         {
-            if (IsOpen || OtherPanelOpen) return;
+            if (IsOpen || OtherPanelOpen || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal) return;
             IsOpen = true;
+            CutsceneState.Enter(this);
             ModalUiCoordinator.Register(this, Close);
             Refresh();
             Select(selected, false);
             screen.RemoveFromClassList("hidden");
             screen.schedule.Execute(() => screen.EnableInClassList("open", IsOpen)).StartingIn(16);
+            spin?.Pause();
             spin = ring.schedule.Execute(Spin).Every(16);
+            bob?.Pause();
             bob = detailImage.schedule.Execute(() => detailImage.ToggleInClassList("float")).Every(1600);
             SetOthersVisible(false);
             toast.AddToClassList("hidden");
@@ -206,6 +212,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsOpen) return;
             IsOpen = false;
+            CutsceneState.Exit(this);
             ModalUiCoordinator.Unregister(this);
             screen.RemoveFromClassList("open");
             screen.schedule.Execute(() =>
@@ -472,7 +479,7 @@ namespace ReefRescue.TrashBeach
 
         void Play(AudioClip clip)
         {
-            if (sfx && clip) sfx.PlayOneShot(clip);
+            if (sfx && clip) sfx.PlayOneShot(clip, GameAudioSettings.ScaleSfx(1f));
         }
 
         static InputAction Key(string name, params string[] paths)

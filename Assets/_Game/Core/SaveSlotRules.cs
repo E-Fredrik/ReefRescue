@@ -29,10 +29,12 @@ namespace ReefRescue.Core
         };
 
         public static int ReefPercent(SaveSlotData slot) =>
-            Mathf.RoundToInt((slot.zone1Health + slot.zone2Health + slot.zone3Health) / 3f * 100f);
+            slot == null ? 0 : Mathf.Clamp(Mathf.RoundToInt((slot.zone1Health + slot.zone2Health + slot.zone3Health) / 3f * 100f), 0, 100);
 
         public static string Summary(SaveSlotData slot) =>
-            $"{ChapterName(slot.storyChapter)} · {slot.coins} coins · {ReefPercent(slot)}% reef · {Mathf.RoundToInt(slot.beachRating)} rating";
+            slot == null
+                ? "Empty dive"
+                : $"{ChapterName(slot.storyChapter)} · {Mathf.Max(0, slot.coins)} coins · {ReefPercent(slot)}% reef · {Mathf.Clamp(Mathf.RoundToInt(slot.beachRating), 0, 100)} rating";
 
         public static bool ShouldAutosaveOnSurface(float now, float lastAutosaveTime, float cooldownSeconds) =>
             now - lastAutosaveTime >= cooldownSeconds;

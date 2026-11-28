@@ -68,21 +68,25 @@ namespace ReefRescue.Core
         {
             if (data == null || string.IsNullOrWhiteSpace(data.slotId)) return;
             var dir = ResolveDirectory(directory);
+            var path = SlotPath(dir, data.slotId);
+            if (string.IsNullOrEmpty(path)) return;
             Directory.CreateDirectory(dir);
             data.lastPlayedUtc = DateTime.UtcNow.ToString("O");
             var json = JsonUtility.ToJson(data, true);
-            File.WriteAllText(SlotPath(dir, data.slotId), json);
+            File.WriteAllText(path, json);
         }
 
         public static SaveSlotData Load(string slotId, string directory = null)
         {
             if (string.IsNullOrWhiteSpace(slotId)) return null;
             var path = SlotPath(ResolveDirectory(directory), slotId);
-            if (!File.Exists(path)) return null;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
             try
             {
                 var json = File.ReadAllText(path);
-                return JsonUtility.FromJson<SaveSlotData>(json);
+                var slot = JsonUtility.FromJson<SaveSlotData>(json);
+                if (slot == null || string.IsNullOrWhiteSpace(slot.slotId)) return null;
+                return slot;
             }
             catch (Exception ex)
             {
@@ -123,7 +127,7 @@ namespace ReefRescue.Core
         {
             if (string.IsNullOrWhiteSpace(slotId)) return false;
             var path = SlotPath(ResolveDirectory(directory), slotId);
-            if (!File.Exists(path)) return false;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
             File.Delete(path);
             return true;
         }
@@ -137,7 +141,8 @@ namespace ReefRescue.Core
 
         static string SlotPath(string dir, string slotId)
         {
-            var safe = new string(slotId.Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
+            var safe = new string((slotId ?? string.Empty).Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
+            if (string.IsNullOrEmpty(safe)) return null;
             return Path.Combine(dir, safe + ".json");
         }
     }

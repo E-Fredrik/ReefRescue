@@ -29,20 +29,30 @@ namespace ReefRescue.Reef
 
         void Update()
         {
-            var canInteract = eye && interact.enabled && !ReefRescue.Story.DialogueBox.WasJustClosed;
+            if (!eye && Camera.main) eye = Camera.main.transform;
+            var canInteract = Time.timeScale > 0f &&
+                              !CutsceneState.IsActive &&
+                              !ModalUiCoordinator.HasOpenModal &&
+                              eye &&
+                              interact != null &&
+                              interact.enabled &&
+                              !ReefRescue.Story.DialogueBox.WasJustClosed;
             SetTarget(canInteract ? FindSpot() : null);
-            if (!canInteract || !target || !interact.WasPressedThisFrame()) return;
+            if (!canInteract || !target || !interact.WasPressedThisFrame() || !PromptCoordinator.TryConsumeInteract(Time.frameCount)) return;
             zone.Plant(target);
             SetTarget(null);
         }
 
         PlantingSpot FindSpot()
         {
+            var spots = zone.Spots;
+            if (spots == null) return null;
             PlantingSpot best = null;
             var bestDistance = float.MaxValue;
-            foreach (var spot in zone.Spots)
+            for (var i = 0; i < spots.Count; i++)
             {
-                if (spot.IsPlanted) continue;
+                var spot = spots[i];
+                if (!spot || spot.IsPlanted) continue;
                 var position = spot.transform.position;
                 var distance = Vector3.Distance(eye.position, position);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, position, zone.Settings.PlantReach, zone.Settings.PlantAimDegrees)) continue;
@@ -55,9 +65,11 @@ namespace ReefRescue.Reef
         void SetTarget(PlantingSpot spot)
         {
             if (spot == target) return;
-            var hadTarget = target != null;
             target = spot;
-            if (hadTarget != (spot != null)) GameEvents.RaisePromptChanged(spot ? zone.Settings.PlantPrompt : string.Empty);
+            if (target)
+                PromptCoordinator.Set(this, PromptCoordinator.PriorityCoral, zone.Settings.PlantPrompt);
+            else
+                PromptCoordinator.Clear(this);
         }
 
         public static bool CanReach(Vector3 eye, Vector3 forward, Vector3 spot, float reach, float aimDegrees)

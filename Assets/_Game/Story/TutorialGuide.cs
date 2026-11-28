@@ -67,6 +67,7 @@ namespace ReefRescue.Story
         float lastYaw;
         float lastPitch;
         Vector3 lastPosition;
+        bool guidanceRefsResolved;
 
         void Awake()
         {
@@ -75,6 +76,8 @@ namespace ReefRescue.Story
             toggleHintKey.performed += _ => IsHidden = !IsHidden;
             Build3DMarker();
         }
+
+        void Start() => EnsureGuidanceRefs();
 
         void OnEnable()
         {
@@ -262,7 +265,7 @@ namespace ReefRescue.Story
         {
             if (menus) menus.CanSkipTutorial = Stage != TutorialStage.Completed;
 
-            if (menus && (menus.IsMenuOpen || menus.IsTransitioning))
+            if (CutsceneState.IsActive || (menus && (menus.IsMenuOpen || menus.IsTransitioning)))
             {
                 hasWarmupSample = false;
                 if (markerRoot) markerRoot.gameObject.SetActive(false);
@@ -352,15 +355,21 @@ namespace ReefRescue.Story
 
             if (Stage == TutorialStage.PlantCoral)
             {
-                foreach (var spot in FindObjectsByType<PlantingSpot>(FindObjectsInactive.Exclude))
-                {
-                    if (spot.IsPlanted)
-                    {
-                        AdvanceTo(TutorialStage.Completed);
-                        break;
-                    }
-                }
+                EnsureGuidanceRefs();
+                if (HasAnyPlantedSpot(lagoonZone) || HasAnyPlantedSpot(gardenZone) || HasAnyPlantedSpot(dropOffZone))
+                    AdvanceTo(TutorialStage.Completed);
             }
+        }
+
+        static bool HasAnyPlantedSpot(ZoneHealth zone)
+        {
+            if (!zone || zone.Spots == null) return false;
+            var spots = zone.Spots;
+            for (var i = 0; i < spots.Count; i++)
+            {
+                if (spots[i] && spots[i].IsPlanted) return true;
+            }
+            return false;
         }
 
         Vector3 ResolveTargetPosition(out string title, out string hint, out string keys)
@@ -454,25 +463,28 @@ namespace ReefRescue.Story
         PlantingSpot FindNearestPlantingSpot(ZoneHealth zoneFilter = null)
         {
             if (!swim) return null;
+            EnsureGuidanceRefs();
             PlantingSpot best = null;
             var bestDist = float.MaxValue;
-            if (zoneFilter != null && zoneFilter.Spots != null)
+            if (zoneFilter != null)
             {
-                foreach (var spot in zoneFilter.Spots)
-                {
-                    if (!spot || spot.IsPlanted) continue;
-                    var d = Vector3.Distance(swim.transform.position, spot.transform.position);
-                    if (d < bestDist)
-                    {
-                        bestDist = d;
-                        best = spot;
-                    }
-                }
+                ConsiderZoneSpots(zoneFilter, ref best, ref bestDist);
                 return best;
             }
-            foreach (var spot in FindObjectsByType<PlantingSpot>(FindObjectsInactive.Exclude))
+            ConsiderZoneSpots(lagoonZone, ref best, ref bestDist);
+            ConsiderZoneSpots(gardenZone, ref best, ref bestDist);
+            ConsiderZoneSpots(dropOffZone, ref best, ref bestDist);
+            return best;
+        }
+
+        void ConsiderZoneSpots(ZoneHealth zone, ref PlantingSpot best, ref float bestDist)
+        {
+            if (!zone || zone.Spots == null) return;
+            var spots = zone.Spots;
+            for (var i = 0; i < spots.Count; i++)
             {
-                if (spot.IsPlanted) continue;
+                var spot = spots[i];
+                if (!spot || spot.IsPlanted) continue;
                 var d = Vector3.Distance(swim.transform.position, spot.transform.position);
                 if (d < bestDist)
                 {
@@ -480,11 +492,12 @@ namespace ReefRescue.Story
                     best = spot;
                 }
             }
-            return best;
         }
 
         void EnsureGuidanceRefs()
         {
+            if (guidanceRefsResolved) return;
+            guidanceRefsResolved = true;
             if (!storyManager) storyManager = FindFirstObjectByType<StoryManager>(FindObjectsInactive.Include);
             if (!collector && swim) collector = swim.GetComponent<TrashCollector>();
             if (!diverTools && swim) diverTools = swim.GetComponent<DiverTools>();
@@ -588,6 +601,14 @@ namespace ReefRescue.Story
 
                 if (gardenZone && gardenZone.Value < 0.999f)
                 {
+                    if (swim && swim.transform.position.z < 40f)
+                    {
+                        title = "Ch. 2 · Dock Speedboat";
+                        hint = "Board the speedboat at the end of the dock to ride straight out to Zone 2: Coral Garden";
+                        keys = "[E] Ride Speedboat · [H] Hide Guide";
+                        targetPos = new Vector3(16f, 1.2f, 16.5f);
+                        return true;
+                    }
                     if (swim && swim.transform.position.z < 108f)
                     {
                         title = "Ch. 2 · Swim to Coral Garden";

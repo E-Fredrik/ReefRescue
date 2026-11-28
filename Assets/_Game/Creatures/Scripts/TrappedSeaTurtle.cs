@@ -70,6 +70,7 @@ namespace ReefRescue.Creatures
 
         void Update()
         {
+            if (CutsceneState.IsActive) return;
             if (!IsFreed)
             {
                 var wobble = Mathf.Sin(Time.time * 4.5f) * 4f;

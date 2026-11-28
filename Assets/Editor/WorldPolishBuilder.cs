@@ -444,7 +444,8 @@ namespace ReefRescue.Editor
 
         static void PopulateLagoonFishAndPufferfish()
         {
-            var cz = UnityEngine.Object.FindAnyObjectByType<CreatureZone>(FindObjectsInactive.Include);
+            var z1Go = GameObject.Find("Zone1_Creatures");
+            var cz = z1Go ? z1Go.GetComponent<CreatureZone>() : null;
             if (!cz) return;
 
             // Ensure Zone1_Creatures has active swimming fish schools & multiple patrolling pufferfish
@@ -541,9 +542,10 @@ namespace ReefRescue.Editor
             soHero.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(heroGo);
 
-            // 2. Wire GameMenus hiddenWhileMenuOpen to include ALL overlay panels (Shop, Station, TrashLog, SpillToast, Hud, Dialogue, Rescue)
+            // 2. Wire GameMenus hiddenWhileMenuOpen to include ALL overlay panels (Shop, Station, TrashLog, SpillToast, Hud, Dialogue, Rescue, StoryOverlays)
             if (menus)
             {
+                var storyOverlays = UnityEngine.Object.FindAnyObjectByType<StoryOverlaysUi>(FindObjectsInactive.Include);
                 var docs = new List<UIDocument>();
                 void AddDoc(Component c)
                 {
@@ -558,9 +560,20 @@ namespace ReefRescue.Editor
                 AddDoc(stationPanel);
                 AddDoc(trashLogPanel);
                 AddDoc(spillToast);
+                AddDoc(storyOverlays);
+                if (!storyOverlays)
+                {
+                    var overlayGo = GameObject.Find("P_StoryOverlaysUI");
+                    if (overlayGo) AddDoc(overlayGo.GetComponent<UIDocument>());
+                }
 
                 var soMenus = new SerializedObject(menus);
                 var arr = soMenus.FindProperty("hiddenWhileMenuOpen");
+                for (var i = 0; i < arr.arraySize; i++)
+                {
+                    if (arr.GetArrayElementAtIndex(i).objectReferenceValue is UIDocument existingDoc && existingDoc && !docs.Contains(existingDoc))
+                        docs.Add(existingDoc);
+                }
                 arr.arraySize = docs.Count;
                 for (var i = 0; i < docs.Count; i++)
                     arr.GetArrayElementAtIndex(i).objectReferenceValue = docs[i];
@@ -579,17 +592,25 @@ namespace ReefRescue.Editor
                 EditorUtility.SetDirty(hud);
             }
 
-            if (trashLogPanel && hud)
+            if (hud)
             {
                 var hudDoc = hud.GetComponent<UIDocument>();
                 if (hudDoc)
                 {
-                    var soLogPanel = new SerializedObject(trashLogPanel);
-                    var hiddenProp = soLogPanel.FindProperty("hiddenWhileOpen");
-                    hiddenProp.arraySize = 1;
-                    hiddenProp.GetArrayElementAtIndex(0).objectReferenceValue = hudDoc;
-                    soLogPanel.ApplyModifiedPropertiesWithoutUndo();
-                    EditorUtility.SetDirty(trashLogPanel);
+                    void WireHiddenWhileOpen(Component panel)
+                    {
+                        if (!panel) return;
+                        var soPanel = new SerializedObject(panel);
+                        var hiddenProp = soPanel.FindProperty("hiddenWhileOpen");
+                        if (hiddenProp == null) return;
+                        hiddenProp.arraySize = 1;
+                        hiddenProp.GetArrayElementAtIndex(0).objectReferenceValue = hudDoc;
+                        soPanel.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(panel);
+                    }
+                    WireHiddenWhileOpen(trashLogPanel);
+                    WireHiddenWhileOpen(shopPanel);
+                    WireHiddenWhileOpen(stationPanel);
                 }
             }
 

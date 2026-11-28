@@ -61,7 +61,6 @@ namespace ReefRescue.Player
         public float Pitch => pitch;
 
         readonly HashSet<object> locks = new HashSet<object>();
-        readonly RaycastHit[] groundHits = new RaycastHit[8];
         readonly Collider[] headroomColliders = new Collider[8];
         CharacterController body;
         InputAction move;
@@ -111,7 +110,7 @@ namespace ReefRescue.Player
             sprint = map.FindAction("Sprint", false);
         }
 
-        void Start() => SnapToGroundIfOnLand();
+        void Start() => ForceGroundSnap();
 
         void OnEnable()
         {
@@ -126,6 +125,8 @@ namespace ReefRescue.Player
 
         void OnDisable()
         {
+            MoveInput = Vector2.zero;
+            IsSprinting = false;
             if (actions)
             {
                 var map = actions.FindActionMap("Player", false);
@@ -171,7 +172,6 @@ namespace ReefRescue.Player
                 body.center = new Vector3(0f, standHeight * 0.5f, 0f);
                 body.enabled = true;
             }
-            SnapToGroundIfOnLand();
             IsCrouching = false;
             pitch = 0f;
             fallSpeed = 0f;
@@ -194,44 +194,65 @@ namespace ReefRescue.Player
                 cameraPivot.localRotation = Quaternion.identity;
                 if (hasBaseCameraPos) cameraPivot.localPosition = baseCameraLocalPos;
             }
+            if (position.y > waterSurfaceY - 0.15f)
+                ForceGroundSnap();
             var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
             IsSwimming = IsBelowSurface(bodyY, waterSurfaceY);
             if (cameraPivot) UpdateUnderwater(IsBelowSurface(cameraPivot.position.y, waterSurfaceY));
+            GetComponentInChildren<DiverArms>(true)?.ResetPose();
         }
 
         public static bool IsValidGroundSnapHit(float currentY, float hitY, float maxStepUp = 0.65f) =>
             hitY <= currentY + maxStepUp;
 
-        void SnapToGroundIfOnLand()
+        public void ForceGroundSnap()
         {
-            if (transform.position.y <= waterSurfaceY + 0.05f) return;
+            Physics.SyncTransforms();
+            if (transform.position.y <= waterSurfaceY - 0.15f) return;
             var curY = transform.position.y;
-            var hitCount = Physics.RaycastNonAlloc(
-                transform.position + Vector3.up * 0.85f,
+            var hits = Physics.RaycastAll(
+                transform.position + Vector3.up * 1.0f,
                 Vector3.down,
-                groundHits,
-                12f,
+                16f,
                 ~0,
                 QueryTriggerInteraction.Ignore);
             var bestGroundY = float.MinValue;
             var found = false;
-            for (var i = 0; i < hitCount; i++)
+            for (var i = 0; i < hits.Length; i++)
             {
-                var hit = groundHits[i];
-                if (!hit.collider || hit.collider.transform.IsChildOf(transform) || hit.collider.transform == transform) continue;
-                if (!IsValidGroundSnapHit(curY, hit.point.y)) continue;
+                var hit = hits[i];
+                var col = hit.collider;
+                if (!col || col.transform.IsChildOf(transform) || col.transform == transform) continue;
+                if (IsIgnoredGroundCollider(col)) continue;
+                if (!IsValidGroundSnapHit(curY, hit.point.y, 0.75f)) continue;
                 if (!found || hit.point.y > bestGroundY)
                 {
                     bestGroundY = hit.point.y;
                     found = true;
                 }
             }
-            if (!found) return;
+            if (!found || bestGroundY <= waterSurfaceY - 0.05f) return;
             var wasEnabled = body && body.enabled;
             if (body) body.enabled = false;
-            transform.position = new Vector3(transform.position.x, bestGroundY + 0.02f, transform.position.z);
+            var p = transform.position;
+            transform.position = new Vector3(p.x, bestGroundY + 0.01f, p.z);
+            fallSpeed = 0f;
             if (body && wasEnabled) body.enabled = true;
+            Physics.SyncTransforms();
+            var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
+            IsSwimming = IsBelowSurface(bodyY, waterSurfaceY);
+            if (cameraPivot)
+                UpdateUnderwater(IsBelowSurface(transform.position.y + currentCameraHeight, waterSurfaceY));
         }
+
+        static bool IsIgnoredGroundCollider(Collider col) =>
+            NameMatchesIgnored(col.name) || (col.transform.parent && NameMatchesIgnored(col.transform.parent.name));
+
+        static bool NameMatchesIgnored(string name) =>
+            name.IndexOf("water", StringComparison.OrdinalIgnoreCase) >= 0
+            || name.IndexOf("boundary", StringComparison.OrdinalIgnoreCase) >= 0
+            || name.IndexOf("cloud", StringComparison.OrdinalIgnoreCase) >= 0
+            || name.IndexOf("trash", StringComparison.OrdinalIgnoreCase) >= 0;
 
         void Update()
         {

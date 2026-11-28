@@ -45,6 +45,26 @@ namespace ReefRescue.Reef
                 if (z) zones[z.Zone] = z;
         }
 
+        public void RestoreRewardedZones(IEnumerable<ZoneId> rewarded)
+        {
+            rewardedZones.Clear();
+            if (rewarded != null)
+            {
+                foreach (var id in rewarded)
+                    rewardedZones.Add(id);
+            }
+            allHealedRaised = CheckAllHealed();
+        }
+
+        public void RestoreRewardedZones(bool lagoonHealed, bool gardenHealed, bool dropOffHealed)
+        {
+            rewardedZones.Clear();
+            if (lagoonHealed) rewardedZones.Add(ZoneId.Lagoon);
+            if (gardenHealed) rewardedZones.Add(ZoneId.CoralGarden);
+            if (dropOffHealed) rewardedZones.Add(ZoneId.DropOff);
+            allHealedRaised = CheckAllHealed();
+        }
+
         public ZoneHealth GetZone(ZoneId id)
         {
             if (zones.Count == 0) RefreshZoneCache();

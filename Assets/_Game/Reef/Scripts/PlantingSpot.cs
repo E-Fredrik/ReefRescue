@@ -23,8 +23,18 @@ namespace ReefRescue.Reef
         {
             IsPlanted = true;
             growSeconds = seconds;
-            marker.SetActive(false);
-            fragment.localScale = Vector3.zero;
+            if (marker) marker.SetActive(false);
+            if (!fragment) return;
+            if (growSeconds <= 0f)
+            {
+                grown = 1f;
+                fragment.localScale = Vector3.one;
+            }
+            else
+            {
+                grown = 0f;
+                fragment.localScale = Vector3.zero;
+            }
             fragment.gameObject.SetActive(true);
         }
     }

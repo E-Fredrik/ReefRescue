@@ -106,5 +106,18 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+
+        <ui:VisualElement name="cutscene-letterbox" class="story-overlay hidden" picking-mode="Ignore">
+            <ui:VisualElement class="letterbox-bar top" picking-mode="Ignore" />
+            <ui:VisualElement class="letterbox-caption-panel" picking-mode="Ignore">
+                <ui:Label name="cutscene-eyebrow" text="" class="eyebrow cutscene-eyebrow" picking-mode="Ignore" />
+                <ui:Label name="cutscene-caption" text="" class="cutscene-caption" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="letterbox-bar bottom" picking-mode="Ignore">
+                <ui:Label name="cutscene-skip" text="Press [Space] or Click to Skip" class="cutscene-skip" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="screen-fade" class="screen-fade hidden" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
 using ReefRescue.Townsfolk;
+using ReefRescue.TrashBeach;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,7 +10,6 @@ namespace ReefRescue.Story
 {
     public class TownsfolkNpc : MonoBehaviour
     {
-        static readonly List<TownsfolkNpc> all = new List<TownsfolkNpc>();
         static TownsfolkNpc activePromptNpc;
 
         [SerializeField] private string speakerName = "Bu Sari";
@@ -23,10 +23,15 @@ namespace ReefRescue.Story
 
         InputAction interact;
         Transform eye;
+        ShopPanel shopPanel;
+        StationPanel stationPanel;
         readonly List<DialogueLine> runtimeLines = new List<DialogueLine>();
 
         public static bool HasActivePrompt => activePromptNpc != null;
         public static bool IsBlockingInteract => activePromptNpc != null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => activePromptNpc = null;
 
         void Awake()
         {
@@ -37,19 +42,13 @@ namespace ReefRescue.Story
 
         void OnEnable()
         {
-            all.Add(this);
             interact.Enable();
         }
 
         void OnDisable()
         {
-            all.Remove(this);
             interact.Disable();
-            if (activePromptNpc == this)
-            {
-                activePromptNpc = null;
-                GameEvents.RaisePromptChanged(string.Empty);
-            }
+            ClearIfActive();
         }
 
         void OnDestroy()
@@ -63,6 +62,8 @@ namespace ReefRescue.Story
         void Start()
         {
             if (Camera.main) eye = Camera.main.transform;
+            shopPanel = FindFirstObjectByType<ShopPanel>(FindObjectsInactive.Include);
+            stationPanel = FindFirstObjectByType<StationPanel>(FindObjectsInactive.Include);
         }
 
         public void Configure(string npcName, Texture2D npcPortrait, StoryManager story, BeachRating rating, DialogueBox box, SwimController playerSwim)
@@ -78,7 +79,15 @@ namespace ReefRescue.Story
         void Update()
         {
             if (!eye && Camera.main) eye = Camera.main.transform;
-            if (!eye || (swim && swim.IsLocked) || (dialogue && dialogue.IsOpen) || ModalUiCoordinator.HasOpenModal || DialogueBox.WasJustClosed)
+            if (!eye ||
+                Time.timeScale <= 0f ||
+                CutsceneState.IsActive ||
+                (swim && swim.IsLocked) ||
+                (dialogue && dialogue.IsOpen) ||
+                ModalUiCoordinator.HasOpenModal ||
+                DialogueBox.WasJustClosed ||
+                (shopPanel && shopPanel.JustClosed) ||
+                (stationPanel && stationPanel.JustClosed))
             {
                 ClearIfActive();
                 return;
@@ -96,21 +105,20 @@ namespace ReefRescue.Story
             }
 
             if (activePromptNpc == null || activePromptNpc == this ||
-                Vector3.Distance(eye.position, activePromptNpc.transform.position) > dist)
+                Vector3.Distance(eye.position, activePromptNpc.transform.position + Vector3.up * 1.15f) > dist)
             {
                 activePromptNpc = this;
-                GameEvents.RaisePromptChanged(BuildPrompt());
+                PromptCoordinator.Set(this, PromptCoordinator.PriorityNpc, BuildPrompt());
             }
 
-            if (activePromptNpc == this && interact.WasPressedThisFrame())
+            if (activePromptNpc == this && interact.WasPressedThisFrame() && PromptCoordinator.TryConsumeInteract(Time.frameCount))
                 TriggerConversation();
         }
 
         void ClearIfActive()
         {
-            if (activePromptNpc != this) return;
-            activePromptNpc = null;
-            GameEvents.RaisePromptChanged(string.Empty);
+            if (activePromptNpc == this) activePromptNpc = null;
+            PromptCoordinator.Clear(this);
         }
 
         string BuildPrompt()

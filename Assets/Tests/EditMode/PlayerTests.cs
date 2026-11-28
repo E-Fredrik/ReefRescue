@@ -26,6 +26,8 @@ namespace ReefRescue.Tests
         {
             if (player) Object.DestroyImmediate(player);
             Object.DestroyImmediate(stats);
+            ModalUiCoordinator.Clear();
+            PromptCoordinator.ClearAll();
             GameEvents.ClearListeners();
         }
 
@@ -745,6 +747,50 @@ namespace ReefRescue.Tests
             Assert.IsTrue(SwimController.IsValidGroundSnapHit(2.64f, 2.75f));
             Assert.IsFalse(SwimController.IsValidGroundSnapHit(2.64f, 4.90f),
                 "Standing up on lifeguard deck must never snap up onto roof collider");
+        }
+
+        [Test]
+        public void DiverArmsAntiSpamPreventsMidReachRestartAndQueuesSingleFollowUp()
+        {
+            var queued = false;
+            Assert.IsTrue(DiverArms.TryTriggerGrab(false, 0f, 0.44f, 0f, ref queued));
+            Assert.IsFalse(queued);
+
+            Assert.IsFalse(DiverArms.TryTriggerGrab(true, 0.10f, 0.44f, 0f, ref queued),
+                "Clicking early during reach must never restart");
+            Assert.IsFalse(queued, "Early click must not queue a follow-up grab");
+
+            Assert.IsFalse(DiverArms.TryTriggerGrab(true, 0.30f, 0.44f, 0f, ref queued));
+            Assert.IsTrue(queued, "Click past 55% duration queues one follow-up grab");
+
+            Assert.IsFalse(DiverArms.TryTriggerGrab(true, 0.38f, 0.44f, 0f, ref queued));
+            Assert.IsTrue(queued, "Additional spam clicks keep at most one queued grab");
+
+            queued = false;
+            Assert.IsFalse(DiverArms.TryTriggerGrab(false, 0f, 0.44f, 0.05f, ref queued));
+            Assert.IsTrue(queued, "Click during post-grab cooldown queues follow-up instead of firing immediately");
+        }
+
+        [Test]
+        public void DiverArmsClampOffsetAndEvaluateGrabStayWithinSafeBounds()
+        {
+            var clamped = DiverArms.ClampArmOffset(new Vector3(-0.5f, 0.5f, 0.5f));
+            Assert.AreEqual(-0.10f, clamped.x, 1e-4f);
+            Assert.AreEqual(0.06f, clamped.y, 1e-4f);
+            Assert.AreEqual(DiverArms.MaxArmForwardZ, clamped.z, 1e-4f);
+
+            var minClamped = DiverArms.ClampArmOffset(new Vector3(0.5f, -0.5f, -0.5f));
+            Assert.AreEqual(0.10f, minClamped.x, 1e-4f);
+            Assert.AreEqual(-0.08f, minClamped.y, 1e-4f);
+            Assert.AreEqual(-0.07f, minClamped.z, 1e-4f);
+
+            for (var t = 0f; t <= 1.0001f; t += 0.02f)
+            {
+                DiverArms.EvaluateGrab(t, out var armOff, out _, out _, out _, out _);
+                Assert.LessOrEqual(armOff.z, DiverArms.MaxArmForwardZ + 1e-5f,
+                    $"EvaluateGrab({t:F2}) exceeded MaxArmForwardZ");
+                Assert.AreEqual(DiverArms.ClampArmOffset(armOff), armOff);
+            }
         }
     }
 }

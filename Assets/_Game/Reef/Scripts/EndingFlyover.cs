@@ -81,8 +81,12 @@ namespace ReefRescue.Reef
             ApplyEndingWorldState(fixedSource);
 
             if (swim) swim.SetLocked(this, true);
-            if (diverArms) diverArms.gameObject.SetActive(false);
-            if (flyoverCamera) flyoverCamera.enabled = true;
+            if (diverArms) diverArms.SetArmsVisible(false);
+            if (flyoverCamera)
+            {
+                flyoverCamera.enabled = true;
+                ActiveCameraResolver.Push(flyoverCamera);
+            }
 
             var segments = waypoints.Length - 1;
             var total = Mathf.Max(4f, flyoverSeconds);
@@ -114,7 +118,8 @@ namespace ReefRescue.Reef
         {
             if (!flyoverCamera) return;
             flyoverCamera.enabled = true;
-            if (diverArms) diverArms.gameObject.SetActive(false);
+            ActiveCameraResolver.Push(flyoverCamera);
+            if (diverArms) diverArms.SetArmsVisible(false);
 
             var ivanPos = ivanTransform ? ivanTransform.position : new Vector3(-5.5f, 0.5f, -8f);
             var ivanFwd = ivanTransform ? ivanTransform.forward : Vector3.forward;
@@ -131,14 +136,19 @@ namespace ReefRescue.Reef
 
         public void EndCinematic()
         {
+            IsPlaying = false;
             if (awardBadgeObject) awardBadgeObject.SetActive(false);
-            if (flyoverCamera) flyoverCamera.enabled = false;
-            if (diverArms) diverArms.gameObject.SetActive(true);
+            if (flyoverCamera)
+            {
+                ActiveCameraResolver.Pop(flyoverCamera);
+                flyoverCamera.enabled = false;
+            }
+            if (diverArms) diverArms.SetArmsVisible(true);
             CutsceneState.Exit(this);
             if (swim) swim.SetLocked(this, false);
         }
 
-        void OnDisable() => CutsceneState.Exit(this);
+        void OnDisable() => EndCinematic();
 
         void Update()
         {

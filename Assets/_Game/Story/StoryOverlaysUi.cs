@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
@@ -15,9 +16,15 @@ namespace ReefRescue.Story
         VisualElement meetingScreen;
         VisualElement sdgScreen;
         VisualElement choiceACard;
+        VisualElement cutsceneLetterbox;
+        VisualElement screenFade;
 
         Label rainTitle;
         Label rainSub;
+
+        Label cutsceneEyebrow;
+        Label cutsceneCaption;
+        Label cutsceneSkip;
 
         Label meetingRating;
         Label meetingCoins;
@@ -53,6 +60,12 @@ namespace ReefRescue.Story
             rainTitle = root.Q<Label>("rain-title");
             rainSub = root.Q<Label>("rain-sub");
 
+            cutsceneLetterbox = root.Q("cutscene-letterbox");
+            cutsceneEyebrow = root.Q<Label>("cutscene-eyebrow");
+            cutsceneCaption = root.Q<Label>("cutscene-caption");
+            cutsceneSkip = root.Q<Label>("cutscene-skip");
+            screenFade = root.Q("screen-fade");
+
             meetingScreen = root.Q("meeting-screen");
             choiceACard = root.Q("choice-a-card");
             meetingRating = root.Q<Label>("meeting-rating");
@@ -82,6 +95,14 @@ namespace ReefRescue.Story
             if (btnSdgMenu != null) btnSdgMenu.clicked += () => { HideAllModals(); returnMenuCallback?.Invoke(); };
         }
 
+        void OnDisable()
+        {
+            HideAllModals();
+            ShowRainNight(false);
+            ShowCutsceneLetterbox(false);
+            SetFade(0f);
+        }
+
         public void SetSwim(SwimController playerSwim) => swim = playerSwim;
 
         public void ShowRainNight(bool visible, string title = null, string sub = null)
@@ -90,6 +111,54 @@ namespace ReefRescue.Story
             if (!string.IsNullOrEmpty(title) && rainTitle != null) rainTitle.text = title;
             if (!string.IsNullOrEmpty(sub) && rainSub != null) rainSub.text = sub;
             rainScreen.EnableInClassList("hidden", !visible);
+        }
+
+        public void ShowCutsceneLetterbox(bool visible, string eyebrow = null, string caption = null, bool showSkip = true)
+        {
+            if (cutsceneLetterbox == null) return;
+            cutsceneLetterbox.EnableInClassList("hidden", !visible);
+            if (!visible) return;
+            if (cutsceneEyebrow != null)
+            {
+                cutsceneEyebrow.text = eyebrow ?? string.Empty;
+                cutsceneEyebrow.EnableInClassList("hidden", string.IsNullOrEmpty(eyebrow));
+            }
+            if (cutsceneCaption != null)
+            {
+                cutsceneCaption.text = caption ?? string.Empty;
+                cutsceneCaption.EnableInClassList("hidden", string.IsNullOrEmpty(caption));
+            }
+            if (cutsceneSkip != null)
+            {
+                cutsceneSkip.text = "Press [Space] or Click to Skip";
+                cutsceneSkip.EnableInClassList("hidden", !showSkip);
+            }
+        }
+
+        public void SetFade(float alpha)
+        {
+            if (screenFade == null) return;
+            var a = Mathf.Clamp01(alpha);
+            screenFade.style.opacity = a;
+            screenFade.EnableInClassList("hidden", a <= 0.001f);
+        }
+
+        public IEnumerator FadeRoutine(float fromAlpha, float toAlpha, float seconds)
+        {
+            SetFade(fromAlpha);
+            if (seconds <= 0.001f)
+            {
+                SetFade(toAlpha);
+                yield break;
+            }
+            var elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                elapsed += Time.deltaTime;
+                SetFade(Mathf.Lerp(fromAlpha, toAlpha, Mathf.Clamp01(elapsed / seconds)));
+                yield return null;
+            }
+            SetFade(toAlpha);
         }
 
         public void ShowTownMeetingChoice(

@@ -56,6 +56,7 @@ namespace ReefRescue.Townsfolk
 
         void OnDisable()
         {
+            IsTalking = false;
             present.Remove(this);
         }
 

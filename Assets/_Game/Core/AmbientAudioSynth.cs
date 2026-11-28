@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ReefRescue.Core
@@ -14,6 +15,7 @@ namespace ReefRescue.Core
         static AudioClip whaleCall;
         static AudioClip seagullCall;
         static AudioClip rainStorm;
+        static AudioClip speedboatEngine;
         static AudioClip zoneHealedSting;
         static AudioClip endingAFanfare;
         static AudioClip endingBCue;
@@ -26,15 +28,42 @@ namespace ReefRescue.Core
         public static AudioClip WhaleCall => whaleCall ? whaleCall : whaleCall = BuildWhaleCall();
         public static AudioClip SeagullCall => seagullCall ? seagullCall : seagullCall = BuildSeagullCall();
         public static AudioClip RainStorm => rainStorm ? rainStorm : rainStorm = BuildRainStorm();
+        public static AudioClip SpeedboatEngine => speedboatEngine ? speedboatEngine : speedboatEngine = BuildSpeedboatEngine();
         public static AudioClip ZoneHealedSting => zoneHealedSting ? zoneHealedSting : zoneHealedSting = BuildZoneHealedSting();
         public static AudioClip EndingAFanfare => endingAFanfare ? endingAFanfare : endingAFanfare = BuildEndingAFanfare();
         public static AudioClip EndingBCue => endingBCue ? endingBCue : endingBCue = BuildEndingBCue();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ReleaseClips()
+        {
+            ReleaseClip(ref beachBgm);
+            ReleaseClip(ref underwaterBgm);
+            ReleaseClip(ref healedReefBgm);
+            ReleaseClip(ref surfAmbience);
+            ReleaseClip(ref underwaterAmbience);
+            ReleaseClip(ref whaleCall);
+            ReleaseClip(ref seagullCall);
+            ReleaseClip(ref rainStorm);
+            ReleaseClip(ref speedboatEngine);
+            ReleaseClip(ref zoneHealedSting);
+            ReleaseClip(ref endingAFanfare);
+            ReleaseClip(ref endingBCue);
+        }
+
+        static void ReleaseClip(ref AudioClip clip)
+        {
+            if (!clip) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(clip);
+            else UnityEngine.Object.DestroyImmediate(clip);
+            clip = null;
+        }
 
         static AudioClip BuildBeachBgm()
         {
             const float seconds = 16f;
             var len = (int)(seconds * SampleRate);
-            var buf = new float[len];
+            var fadeSamples = (int)(0.05f * SampleRate);
+            var extended = new float[len + fadeSamples];
 
             // Warm coastal marimba/kalimba melody over 4-bar C maj7 -> A min7 -> F maj7 -> G6 loop
             float[] rootHz = { 130.81f, 110.00f, 87.31f, 98.00f };
@@ -48,17 +77,17 @@ namespace ReefRescue.Core
             float[] melody = { 523.25f, 659.25f, 783.99f, 659.25f, 587.33f, 523.25f, 440.00f, 392.00f,
                                349.23f, 440.00f, 523.25f, 659.25f, 587.33f, 493.88f, 440.00f, 392.00f };
 
-            // Warm soft pad across all 16s (seamless integer cycles)
-            for (var i = 0; i < len; i++)
+            // Warm soft pad across all 16s + crossfade tail
+            for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
                 var bar = Mathf.Min(3, (int)(t / 4f));
                 var localT = t - bar * 4f;
-                var barEnv = Mathf.Sin(Mathf.PI * (localT / 4f));
+                var barEnv = localT <= 4f ? Mathf.Sin(Mathf.PI * (localT / 4f)) : 0f;
                 var pad = Mathf.Sin(2f * Mathf.PI * rootHz[bar] * t) * 0.08f * (0.4f + 0.6f * barEnv);
                 foreach (var ch in chordHz[bar])
                     pad += Mathf.Sin(2f * Mathf.PI * ch * t) * 0.025f * barEnv;
-                buf[i] += pad;
+                extended[i] += pad;
             }
 
             // Plucked marimba notes (32 eighth notes across 16s)
@@ -69,38 +98,39 @@ namespace ReefRescue.Core
                 var noteLen = (int)(0.48f * SampleRate);
                 for (var k = 0; k < noteLen; k++)
                 {
-                    var idx = (startSample + k) % len;
+                    var absIdx = startSample + k;
                     var nt = (float)k / SampleRate;
                     var env = Mathf.Clamp01(nt / 0.006f) * Mathf.Exp(-nt / 0.16f);
                     var tone = Mathf.Sin(2f * Mathf.PI * noteHz * nt) + 0.25f * Mathf.Sin(4f * Mathf.PI * noteHz * nt);
-                    buf[idx] += tone * env * 0.09f;
+                    var sample = tone * env * 0.09f;
+                    extended[absIdx % len] += sample;
+                    if (absIdx >= len && absIdx < extended.Length)
+                        extended[absIdx] += sample;
                 }
             }
 
-            CrossfadeLoopEdges(buf, (int)(0.05f * SampleRate));
-            var clip = AudioClip.Create("BeachBgm", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("BeachBgm", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
         }
 
         static AudioClip BuildUnderwaterBgm()
         {
             const float seconds = 16f;
             var len = (int)(seconds * SampleRate);
-            var buf = new float[len];
+            var fadeSamples = (int)(0.05f * SampleRate);
+            var extended = new float[len + fadeSamples];
 
             // Serene deep aquatic pentatonic harp arpeggios + warm sine pad
             float[] notes = { 293.66f, 349.23f, 440.00f, 523.25f, 659.25f, 523.25f, 440.00f, 349.23f };
             float[] drone = { 146.83f, 220.00f, 261.63f };
 
-            for (var i = 0; i < len; i++)
+            for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
                 var swell = 0.65f + 0.35f * Mathf.Sin(2f * Mathf.PI * t / 8f);
                 var pad = 0f;
                 foreach (var hz in drone)
                     pad += Mathf.Sin(2f * Mathf.PI * Mathf.Round(hz) * t) * 0.032f;
-                buf[i] += pad * swell;
+                extended[i] += pad * swell;
             }
 
             for (var n = 0; n < 16; n++)
@@ -110,27 +140,28 @@ namespace ReefRescue.Core
                 var noteLen = (int)(1.8f * SampleRate);
                 for (var k = 0; k < noteLen; k++)
                 {
-                    var idx = (startSample + k) % len;
+                    var absIdx = startSample + k;
                     var nt = (float)k / SampleRate;
                     var env = Mathf.Clamp01(nt / 0.015f) * Mathf.Exp(-nt / 0.55f);
-                    buf[idx] += Mathf.Sin(2f * Mathf.PI * hz * nt) * env * 0.085f;
+                    var sample = Mathf.Sin(2f * Mathf.PI * hz * nt) * env * 0.085f;
+                    extended[absIdx % len] += sample;
+                    if (absIdx >= len && absIdx < extended.Length)
+                        extended[absIdx] += sample;
                 }
             }
 
-            CrossfadeLoopEdges(buf, (int)(0.05f * SampleRate));
-            var clip = AudioClip.Create("UnderwaterBgm", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("UnderwaterBgm", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
         }
 
         static AudioClip BuildSurfAmbience()
         {
             const float seconds = 8f;
             var len = (int)(seconds * SampleRate);
-            var buf = new float[len];
+            var fadeSamples = (int)(0.25f * SampleRate);
+            var extended = new float[len + fadeSamples];
             var seed = 0x7F3A9C1Du;
             var lp = 0f;
-            for (var i = 0; i < len; i++)
+            for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
                 seed = seed * 1664525u + 1013904223u;
@@ -139,29 +170,27 @@ namespace ReefRescue.Core
                 var wave = 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * t / 4f);
                 var alpha = Mathf.Lerp(0.035f, 0.14f, wave);
                 lp += alpha * (white - lp);
-                buf[i] = Mathf.Clamp(lp * Mathf.Lerp(0.08f, 0.26f, wave), -0.6f, 0.6f);
+                extended[i] = Mathf.Clamp(lp * Mathf.Lerp(0.08f, 0.26f, wave), -0.6f, 0.6f);
             }
-            CrossfadeLoopEdges(buf, (int)(0.25f * SampleRate));
-            var clip = AudioClip.Create("SurfAmbience", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("SurfAmbience", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
         }
 
         static AudioClip BuildUnderwaterAmbience()
         {
             const float seconds = 8f;
             var len = (int)(seconds * SampleRate);
-            var buf = new float[len];
+            var fadeSamples = (int)(0.25f * SampleRate);
+            var extended = new float[len + fadeSamples];
             var seed = 0x55AA33CCu;
             var lp = 0f;
-            for (var i = 0; i < len; i++)
+            for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
                 seed = seed * 1664525u + 1013904223u;
                 var white = ((seed >> 8) / 16777216f) * 2f - 1f;
                 lp += 0.025f * (white - lp);
                 var rumble = Mathf.Sin(2f * Mathf.PI * 42f * t) * 0.02f;
-                buf[i] = Mathf.Clamp(lp * 0.22f + rumble, -0.5f, 0.5f);
+                extended[i] = Mathf.Clamp(lp * 0.22f + rumble, -0.5f, 0.5f);
             }
             // Sprinkle soft gentle ambient bubbles
             for (var b = 0; b < 7; b++)
@@ -172,36 +201,36 @@ namespace ReefRescue.Core
                 var phase = 0f;
                 for (var k = 0; k < bLen; k++)
                 {
-                    var idx = (s0 + k) % len;
-                    var nt = (float)k / SampleRate;
+                    var absIdx = s0 + k;
                     phase += 2f * Mathf.PI * Mathf.Lerp(baseHz, baseHz * 1.9f, (float)k / bLen) / SampleRate;
-                    buf[idx] += Mathf.Sin(phase) * Mathf.Sin(Mathf.PI * k / bLen) * 0.045f;
+                    var sample = Mathf.Sin(phase) * Mathf.Sin(Mathf.PI * k / bLen) * 0.045f;
+                    extended[absIdx % len] += sample;
+                    if (absIdx >= len && absIdx < extended.Length)
+                        extended[absIdx] += sample;
                 }
             }
-            CrossfadeLoopEdges(buf, (int)(0.25f * SampleRate));
-            var clip = AudioClip.Create("UnderwaterAmbience", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("UnderwaterAmbience", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
         }
 
         static AudioClip BuildHealedReefBgm()
         {
             const float seconds = 16f;
             var len = (int)(seconds * SampleRate);
-            var buf = new float[len];
+            var fadeSamples = (int)(0.06f * SampleRate);
+            var extended = new float[len + fadeSamples];
 
             // Warm fuller major-9th aquatic palette as reef zones heal
             float[] notes = { 523.25f, 659.25f, 783.99f, 987.77f, 1174.66f, 987.77f, 783.99f, 659.25f };
             float[] padFreqs = { 130.81f, 196.00f, 261.63f, 329.63f, 392.00f, 587.33f };
 
-            for (var i = 0; i < len; i++)
+            for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
                 var swell = 0.72f + 0.28f * Mathf.Sin(2f * Mathf.PI * t / 8f);
                 var pad = 0f;
                 for (var p = 0; p < padFreqs.Length; p++)
                     pad += Mathf.Sin(2f * Mathf.PI * Mathf.Round(padFreqs[p]) * t) * (p < 2 ? 0.036f : 0.020f);
-                buf[i] += pad * swell;
+                extended[i] += pad * swell;
             }
 
             for (var n = 0; n < 32; n++)
@@ -211,18 +240,18 @@ namespace ReefRescue.Core
                 var noteLen = (int)(1.1f * SampleRate);
                 for (var k = 0; k < noteLen; k++)
                 {
-                    var idx = (startSample + k) % len;
+                    var absIdx = startSample + k;
                     var nt = (float)k / SampleRate;
                     var env = Mathf.Clamp01(nt / 0.01f) * Mathf.Exp(-nt / 0.34f);
                     var tone = Mathf.Sin(2f * Mathf.PI * hz * nt) + 0.2f * Mathf.Sin(4f * Mathf.PI * hz * nt);
-                    buf[idx] += tone * env * 0.065f;
+                    var sample = tone * env * 0.065f;
+                    extended[absIdx % len] += sample;
+                    if (absIdx >= len && absIdx < extended.Length)
+                        extended[absIdx] += sample;
                 }
             }
 
-            CrossfadeLoopEdges(buf, (int)(0.06f * SampleRate));
-            var clip = AudioClip.Create("HealedReefBgm", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("HealedReefBgm", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
         }
 
         static AudioClip BuildWhaleCall()
@@ -243,9 +272,7 @@ namespace ReefRescue.Core
                 var voice = Mathf.Sin(phase) * 0.65f + Mathf.Sin(phase * 2f) * 0.22f + Mathf.Sin(phase * 3f) * 0.08f;
                 buf[i] = Mathf.Clamp(voice * env * 0.42f, -0.7f, 0.7f);
             }
-            var clip = AudioClip.Create("WhaleCall", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("WhaleCall", buf);
         }
 
         static AudioClip BuildSeagullCall()
@@ -255,9 +282,7 @@ namespace ReefRescue.Core
             var buf = new float[len];
             AddGullCry(buf, 0.05f, 0.36f, 1650f, 1280f);
             AddGullCry(buf, 0.48f, 0.48f, 1820f, 1180f);
-            var clip = AudioClip.Create("SeagullCall", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("SeagullCall", buf);
         }
 
         static void AddGullCry(float[] buf, float startSec, float durSec, float f0, float f1)
@@ -279,11 +304,12 @@ namespace ReefRescue.Core
         {
             const float seconds = 8f;
             var len = (int)(seconds * SampleRate);
-            var buf = new float[len];
+            var fadeSamples = (int)(0.3f * SampleRate);
+            var extended = new float[len + fadeSamples];
             var seed = 0x91E4B72Du;
             var lp = 0f;
             var lpThunder = 0f;
-            for (var i = 0; i < len; i++)
+            for (var i = 0; i < extended.Length; i++)
             {
                 var t = (float)i / SampleRate;
                 seed = seed * 1664525u + 1013904223u;
@@ -291,12 +317,38 @@ namespace ReefRescue.Core
                 lp += 0.26f * (white - lp);
                 lpThunder += 0.014f * (white - lpThunder);
                 var thunderEnv = Mathf.Exp(-Mathf.Abs(t - 2.4f) * 0.9f) + 0.7f * Mathf.Exp(-Mathf.Abs(t - 5.9f) * 1.1f);
-                buf[i] = Mathf.Clamp(lp * 0.24f + lpThunder * thunderEnv * 0.65f, -0.75f, 0.75f);
+                extended[i] = Mathf.Clamp(lp * 0.24f + lpThunder * thunderEnv * 0.65f, -0.75f, 0.75f);
             }
-            CrossfadeLoopEdges(buf, (int)(0.3f * SampleRate));
-            var clip = AudioClip.Create("RainStorm", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("RainStorm", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
+        }
+
+        static AudioClip BuildSpeedboatEngine()
+        {
+            const float seconds = 4f;
+            var len = (int)(seconds * SampleRate);
+            var fadeSamples = (int)(0.1f * SampleRate);
+            var extended = new float[len + fadeSamples];
+            var seed = 0x3C6EF372u;
+            var sprayLp = 0f;
+            var motorPhase = 0f;
+            for (var i = 0; i < extended.Length; i++)
+            {
+                var t = (float)i / SampleRate;
+                seed = seed * 1664525u + 1013904223u;
+                var white = ((seed >> 8) / 16777216f) * 2f - 1f;
+                // Warm outboard motor rumble + hull water spray
+                var lfo = 1f + 0.04f * Mathf.Sin(2f * Mathf.PI * 3.5f * t);
+                motorPhase += 2f * Mathf.PI * (58f * lfo) / SampleRate;
+                var motor = Mathf.Sin(motorPhase) * 0.14f
+                          + Mathf.Sin(motorPhase * 2f) * 0.075f
+                          + Mathf.Sin(motorPhase * 3f) * 0.03f
+                          + Mathf.Sin(motorPhase * 0.5f) * 0.06f;
+                var sprayMod = 0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * 2.25f * t);
+                sprayLp += 0.09f * (white - sprayLp);
+                var spray = sprayLp * 0.24f * sprayMod;
+                extended[i] = Mathf.Clamp(motor + spray, -0.6f, 0.6f);
+            }
+            return CreateClip("SpeedboatEngine", CrossfadeLoopTailIntoHead(extended, len, fadeSamples));
         }
 
         static AudioClip BuildZoneHealedSting()
@@ -316,9 +368,7 @@ namespace ReefRescue.Core
                     buf[start + k] += (Mathf.Sin(2f * Mathf.PI * hz * nt) + 0.22f * Mathf.Sin(4f * Mathf.PI * hz * nt)) * env * 0.15f;
                 }
             }
-            var clip = AudioClip.Create("ZoneHealedSting", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("ZoneHealedSting", buf);
         }
 
         static AudioClip BuildEndingAFanfare()
@@ -340,9 +390,7 @@ namespace ReefRescue.Core
                     buf[start + k] += tone * env * 0.14f;
                 }
             }
-            var clip = AudioClip.Create("EndingAFanfare", len, 1, SampleRate, false);
-            clip.SetData(buf, 0);
-            return clip;
+            return CreateClip("EndingAFanfare", buf);
         }
 
         static AudioClip BuildEndingBCue()
@@ -362,22 +410,40 @@ namespace ReefRescue.Core
                     buf[start + k] += Mathf.Sin(2f * Mathf.PI * hz * nt) * env * 0.16f;
                 }
             }
-            var clip = AudioClip.Create("EndingBCue", len, 1, SampleRate, false);
+            return CreateClip("EndingBCue", buf);
+        }
+
+        static AudioClip CreateClip(string clipName, float[] buf)
+        {
+            var clip = AudioClip.Create(clipName, buf.Length, 1, SampleRate, false);
             clip.SetData(buf, 0);
             return clip;
         }
 
-        static void CrossfadeLoopEdges(float[] buf, int fadeSamples)
+        public static float[] CrossfadeLoopTailIntoHead(float[] extended, int len, int fadeSamples)
         {
-            var count = Mathf.Min(fadeSamples, buf.Length / 4);
+            var buf = new float[len];
+            Array.Copy(extended, buf, len);
+            var count = Mathf.Min(fadeSamples, Mathf.Min(extended.Length - len, len / 4));
             for (var i = 0; i < count; i++)
             {
                 var t = (float)i / count;
-                var head = buf[i];
-                var tail = buf[buf.Length - count + i];
-                buf[i] = Mathf.Lerp(tail, head, t);
-                buf[buf.Length - count + i] = Mathf.Lerp(tail, head, 1f - t);
+                buf[i] = Mathf.Lerp(extended[len + i], extended[i], t);
             }
+            return buf;
+        }
+
+        public static float SampleDeltaAtWrap(AudioClip clip)
+        {
+            if (!clip || clip.samples < 2) return 0f;
+            var data = new float[clip.samples * clip.channels];
+            clip.GetData(data, 0);
+            return Mathf.Abs(data[0] - data[data.Length - 1]);
+        }
+
+        public static bool IsLoopSeamSmooth(AudioClip clip, float maxDelta = 0.06f)
+        {
+            return SampleDeltaAtWrap(clip) <= maxDelta;
         }
     }
 }

@@ -30,6 +30,13 @@
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
+                <ui:Button name="main-settings" class="menu-item delay-2">
+                    <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
+                        <ui:Label text="SETTINGS" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Master, music &amp; sound effects volume" class="menu-item-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
+                </ui:Button>
                 <ui:Button name="main-quit" class="menu-item delay-2">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
                         <ui:Label text="QUIT" class="menu-item-title" picking-mode="Ignore" />
@@ -84,10 +91,10 @@
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
-                <ui:Button name="toggle-audio" class="menu-item delay-2">
+                <ui:Button name="pause-settings" class="menu-item delay-2">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
-                        <ui:Label name="audio-label" text="SOUND: ON" class="menu-item-title" picking-mode="Ignore" />
-                        <ui:Label text="Toggle ocean music &amp; effects" class="menu-item-sub" picking-mode="Ignore" />
+                        <ui:Label text="SETTINGS" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label text="Master, music &amp; sound effects volume" class="menu-item-sub" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>
@@ -109,6 +116,49 @@
                     <ui:Label text="Esc" class="key" picking-mode="Ignore" />
                     <ui:Label text="to resume" class="small" picking-mode="Ignore" />
                 </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="settings-drawer" class="panel settings-drawer hidden">
+            <ui:VisualElement class="save-drawer-head">
+                <ui:Label text="SETTINGS" class="display save-drawer-title" />
+                <ui:Button name="close-settings-btn" text="X" class="save-close-btn" />
+            </ui:VisualElement>
+            <ui:VisualElement class="settings-tabs">
+                <ui:Label text="AUDIO" class="display settings-tab active" />
+            </ui:VisualElement>
+            <ui:VisualElement class="settings-row">
+                <ui:VisualElement class="settings-row-head">
+                    <ui:VisualElement class="settings-row-text">
+                        <ui:Label text="Master Volume" class="display settings-row-name" />
+                        <ui:Label text="Overall game volume" class="settings-row-sub" />
+                    </ui:VisualElement>
+                    <ui:Label name="val-master" text="100%" class="display settings-row-val" />
+                </ui:VisualElement>
+                <ui:Slider name="slider-master" low-value="0" high-value="100" value="100" class="settings-slider" />
+            </ui:VisualElement>
+            <ui:VisualElement class="settings-row">
+                <ui:VisualElement class="settings-row-head">
+                    <ui:VisualElement class="settings-row-text">
+                        <ui:Label text="Background Music" class="display settings-row-name" />
+                        <ui:Label text="Ocean music &amp; ambient waves" class="settings-row-sub" />
+                    </ui:VisualElement>
+                    <ui:Label name="val-music" text="100%" class="display settings-row-val" />
+                </ui:VisualElement>
+                <ui:Slider name="slider-music" low-value="0" high-value="100" value="100" class="settings-slider" />
+            </ui:VisualElement>
+            <ui:VisualElement class="settings-row">
+                <ui:VisualElement class="settings-row-head">
+                    <ui:VisualElement class="settings-row-text">
+                        <ui:Label text="Sound Effects" class="display settings-row-name" />
+                        <ui:Label text="Grabs, splashes, tools &amp; UI" class="settings-row-sub" />
+                    </ui:VisualElement>
+                    <ui:Label name="val-sfx" text="100%" class="display settings-row-val" />
+                </ui:VisualElement>
+                <ui:Slider name="slider-sfx" low-value="0" high-value="100" value="100" class="settings-slider" />
+            </ui:VisualElement>
+            <ui:VisualElement class="settings-footer">
+                <ui:Button name="settings-reset-btn" text="RESET DEFAULTS" class="save-action-btn danger" />
+                <ui:Button name="settings-done-btn" text="DONE" class="save-action-btn primary" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

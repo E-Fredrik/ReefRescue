@@ -15,6 +15,8 @@ namespace ReefRescue.Story
         [SerializeField] private SwimController swim;
         [SerializeField] private Transform bins;
         [SerializeField] private Transform ivan;
+        [SerializeField] private StoryManager storyManager;
+        [SerializeField] private MainMenuHeroCamera heroCamera;
 
         readonly ChapterOneProgress progress = new ChapterOneProgress();
         readonly Queue<DialogueLine[]> pending = new Queue<DialogueLine[]>();
@@ -24,6 +26,14 @@ namespace ReefRescue.Story
 
         public ChapterOneProgress Progress => progress;
         public int CurrentStepIndex => (int)progress.Furthest;
+
+        void Awake()
+        {
+            if (!storyManager)
+                storyManager = GetComponent<StoryManager>() ?? FindFirstObjectByType<StoryManager>(FindObjectsInactive.Include);
+            if (!heroCamera)
+                heroCamera = FindFirstObjectByType<MainMenuHeroCamera>(FindObjectsInactive.Include);
+        }
 
         void OnEnable()
         {
@@ -52,6 +62,7 @@ namespace ReefRescue.Story
 
         void Start()
         {
+            if (GameSessionController.HasPendingSession) return;
             if (!menus || menus.HasStarted) Begin();
         }
 
@@ -61,7 +72,11 @@ namespace ReefRescue.Story
                 ChapterOneProgress.IsAtBins(bagCount, swim.IsUnderwater, Vector3.Distance(swim.transform.position, bins.position), script.BinsRadius))
                 Reach(ChapterOneStep.AtBins);
 
-            if (pending.Count > 0 && dialogue && !dialogue.IsOpen && (!menus || (!menus.IsMenuOpen && !menus.IsTransitioning)))
+            if (pending.Count > 0 && dialogue && !dialogue.IsOpen &&
+                !CutsceneState.IsActive &&
+                (!menus || (!menus.IsMenuOpen && !menus.IsTransitioning)) &&
+                (!heroCamera || !heroCamera.IsBlending) &&
+                (!storyManager || !storyManager.IsSequenceRunning))
             {
                 Townsperson.TalkOnly("Ivan");
                 dialogue.Play(pending.Dequeue(), () => Townsperson.StopAll());
@@ -70,7 +85,7 @@ namespace ReefRescue.Story
 
         public void RestoreStep(int stepIndex)
         {
-            introPlayed = stepIndex > 0;
+            introPlayed = true;
             for (var s = 0; s <= stepIndex && s <= (int)ChapterOneStep.LagoonHealed; s++)
             {
                 var step = (ChapterOneStep)s;
@@ -84,11 +99,43 @@ namespace ReefRescue.Story
             pending.Clear();
         }
 
+        public void ShowPrologueBanner()
+        {
+            if (hud && script) hud.ShowChapter(script.PrologueEyebrow, script.PrologueTitle);
+        }
+
+        public DialogueLine[] GetPrologueLines()
+        {
+            var beat = script ? script.Beat(ChapterOneStep.Prologue) : null;
+            var ivanPortrait = beat != null && beat.lines != null && beat.lines.Length > 0 ? beat.lines[0].portrait : null;
+            var lines = new List<DialogueLine>
+            {
+                MakeStoryLine("Pelangi Bay", ivanPortrait,
+                    "Summer tourism keeps Pelangi Bay alive, yet storms and runaway beach litter have left the lagoon bleached and silent."),
+                MakeStoryLine("Pelangi Bay", ivanPortrait,
+                    "As the station's last trainee lifeguard, your job starts today: dive in, recover the trash, and help the reef bloom again.")
+            };
+            if (beat != null && beat.lines != null) lines.AddRange(beat.lines);
+            return lines.ToArray();
+        }
+
+        public DialogueLine[] GetLagoonHealedLines()
+        {
+            var beat = script ? script.Beat(ChapterOneStep.LagoonHealed) : null;
+            return beat != null && beat.lines != null ? beat.lines : System.Array.Empty<DialogueLine>();
+        }
+
         void Begin()
         {
             if (introPlayed) return;
             introPlayed = true;
             if (!Reach(ChapterOneStep.Prologue, queueLines: false)) return;
+
+            if (storyManager != null)
+            {
+                storyManager.BeginNewGameOpening(this);
+                return;
+            }
 
             // Face Ivan briefly on beach when starting new dive
             if (swim && ivan)
@@ -102,21 +149,9 @@ namespace ReefRescue.Story
                 }
             }
 
-            if (hud && script) hud.ShowChapter(script.PrologueEyebrow, script.PrologueTitle);
+            ShowPrologueBanner();
             GameEvents.RaiseChapterStarted(0);
-
-            // Opening story beats introducing Coral Bay's crisis before Ivan welcomes trainee
-            var beat = script ? script.Beat(ChapterOneStep.Prologue) : null;
-            var ivanPortrait = beat != null && beat.lines != null && beat.lines.Length > 0 ? beat.lines[0].portrait : null;
-            var lines = new List<DialogueLine>
-            {
-                MakeStoryLine("Pelangi Bay", ivanPortrait,
-                    "Summer tourism keeps Pelangi Bay alive, yet storms and runaway beach litter have left the lagoon bleached and silent."),
-                MakeStoryLine("Pelangi Bay", ivanPortrait,
-                    "As the station's last trainee lifeguard, your job starts today: dive in, recover the trash, and help the reef bloom again.")
-            };
-            if (beat != null && beat.lines != null) lines.AddRange(beat.lines);
-            pending.Enqueue(lines.ToArray());
+            pending.Enqueue(GetPrologueLines());
         }
 
         DialogueLine MakeStoryLine(string speakerName, Texture2D portraitTexture, string lineText)
@@ -146,7 +181,7 @@ namespace ReefRescue.Story
 
         void OnZoneHealed(ZoneId zone)
         {
-            if (zone == ZoneId.Lagoon) Reach(ChapterOneStep.LagoonHealed);
+            if (zone == ZoneId.Lagoon) Reach(ChapterOneStep.LagoonHealed, queueLines: storyManager == null);
         }
 
         bool Reach(ChapterOneStep step, bool queueLines = true)

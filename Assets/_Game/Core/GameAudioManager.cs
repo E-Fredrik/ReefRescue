@@ -17,12 +17,15 @@ namespace ReefRescue.Core
         AudioSource surfAmbSrc;
         AudioSource underAmbSrc;
         AudioSource rainAmbSrc;
+        AudioSource speedboatSrc;
         AudioSource sfxSrc;
 
         float underwaterMix;
         float healedMix;
         float targetRainMix;
         float rainMix;
+        float speedboatTargetVol;
+        float speedboatCurrentVol;
         float stepTimer;
         float strokeTimer;
         float bubbleTimer = 4f;
@@ -30,16 +33,18 @@ namespace ReefRescue.Core
         float seagullTimer = 11f;
         readonly float[] lastZoneHealth = new float[8];
         readonly float[] trackedZoneHealth = new float[3];
-        bool initializedZones;
+        readonly bool[] initializedZones = new bool[8];
 
         void Awake()
         {
-            beachMusicSrc = CreateLoopSource("BGM_Beach", AmbientAudioSynth.BeachBgm, musicVolume);
+            GameAudioSettings.Initialize();
+            beachMusicSrc = CreateLoopSource("BGM_Beach", AmbientAudioSynth.BeachBgm, musicVolume * GameAudioSettings.MusicVolume);
             underMusicSrc = CreateLoopSource("BGM_Underwater", AmbientAudioSynth.UnderwaterBgm, 0f);
             healedMusicSrc = CreateLoopSource("BGM_UnderwaterHealed", AmbientAudioSynth.HealedReefBgm, 0f);
-            surfAmbSrc = CreateLoopSource("AMB_Surf", AmbientAudioSynth.SurfAmbience, ambienceVolume);
+            surfAmbSrc = CreateLoopSource("AMB_Surf", AmbientAudioSynth.SurfAmbience, ambienceVolume * GameAudioSettings.MusicVolume);
             underAmbSrc = CreateLoopSource("AMB_Underwater", AmbientAudioSynth.UnderwaterAmbience, 0f);
             rainAmbSrc = CreateLoopSource("AMB_RainStorm", AmbientAudioSynth.RainStorm, 0f);
+            speedboatSrc = CreateLoopSource("SFX_Speedboat", AmbientAudioSynth.SpeedboatEngine, 0f);
 
             var sfxGo = new GameObject("SFX_OneShot");
             sfxGo.transform.SetParent(transform, false);
@@ -62,6 +67,8 @@ namespace ReefRescue.Core
 
         void OnEnable()
         {
+            if (!swim) swim = FindAnyObjectByType<SwimController>();
+            HookSwim();
             GameEvents.ZoneHealthChanged += OnZoneHealthChanged;
             GameEvents.ZoneHealed += OnZoneHealed;
         }
@@ -105,21 +112,17 @@ namespace ReefRescue.Core
             return src;
         }
 
-        void OnJump()
+        void PlaySfx(AudioClip clip, float vol)
         {
-            if (sfxSrc) sfxSrc.PlayOneShot(PlayerSounds.Jump, 0.55f);
+            if (sfxSrc && clip) sfxSrc.PlayOneShot(clip, GameAudioSettings.ScaleSfx(vol));
         }
 
-        void OnLand()
-        {
-            if (sfxSrc) sfxSrc.PlayOneShot(PlayerSounds.Land, 0.6f);
-        }
+        void OnJump() => PlaySfx(PlayerSounds.Jump, 0.55f);
 
-        void OnWaterSplash(bool entered)
-        {
-            if (!sfxSrc) return;
-            sfxSrc.PlayOneShot(entered ? PlayerSounds.DiveSplash : PlayerSounds.SurfaceBreach, 0.72f);
-        }
+        void OnLand() => PlaySfx(PlayerSounds.Land, 0.6f);
+
+        void OnWaterSplash(bool entered) =>
+            PlaySfx(entered ? PlayerSounds.DiveSplash : PlayerSounds.SurfaceBreach, 0.72f);
 
         void OnZoneHealthChanged(ZoneId zone, float val)
         {
@@ -130,34 +133,36 @@ namespace ReefRescue.Core
                 healedMix = (trackedZoneHealth[0] + trackedZoneHealth[1] + trackedZoneHealth[2]) / 3f;
             }
             if (idx < 0 || idx >= lastZoneHealth.Length) return;
-            if (!initializedZones)
+            if (!initializedZones[idx])
             {
                 lastZoneHealth[idx] = val;
-                initializedZones = true;
+                initializedZones[idx] = true;
                 return;
             }
-            if (val > lastZoneHealth[idx] + 0.04f && swim && swim.IsUnderwater && sfxSrc)
-                sfxSrc.PlayOneShot(PlayerSounds.CoralPlant, 0.55f);
+            if (val > lastZoneHealth[idx] + 0.04f && swim && swim.IsUnderwater)
+                PlaySfx(PlayerSounds.CoralPlant, 0.55f);
             lastZoneHealth[idx] = val;
         }
 
-        void OnZoneHealed(ZoneId zone)
-        {
-            if (sfxSrc) sfxSrc.PlayOneShot(AmbientAudioSynth.ZoneHealedSting, 0.72f);
-        }
+        void OnZoneHealed(ZoneId zone) => PlaySfx(AmbientAudioSynth.ZoneHealedSting, 0.72f);
 
         public void PlayRainStorm(float intensity) => targetRainMix = Mathf.Clamp01(intensity);
 
-        public void PlayEndingCue(bool endingA)
+        public void PlaySpeedboatLoop(bool active, float normalizedSpeed = 1f)
         {
-            if (sfxSrc)
-                sfxSrc.PlayOneShot(endingA ? AmbientAudioSynth.EndingAFanfare : AmbientAudioSynth.EndingBCue, 0.8f);
+            var speed = Mathf.Clamp01(normalizedSpeed);
+            speedboatTargetVol = active ? Mathf.Lerp(0.18f, 0.52f, speed) : 0f;
+            if (speedboatSrc)
+            {
+                speedboatSrc.pitch = Mathf.Lerp(0.88f, 1.24f, speed);
+                if (active && !speedboatSrc.isPlaying) speedboatSrc.Play();
+            }
         }
 
-        public void PlayOneShot(AudioClip clip, float volume = 0.75f)
-        {
-            if (sfxSrc && clip) sfxSrc.PlayOneShot(clip, volume);
-        }
+        public void PlayEndingCue(bool endingA) =>
+            PlaySfx(endingA ? AmbientAudioSynth.EndingAFanfare : AmbientAudioSynth.EndingBCue, 0.8f);
+
+        public void PlayOneShot(AudioClip clip, float volume = 0.75f) => PlaySfx(clip, volume);
 
         void Update()
         {
@@ -166,13 +171,22 @@ namespace ReefRescue.Core
             underwaterMix = Mathf.MoveTowards(underwaterMix, targetMix, Time.unscaledDeltaTime * crossfadeSpeed);
             rainMix = Mathf.MoveTowards(rainMix, targetRainMix, Time.unscaledDeltaTime * 1.4f);
 
+            var musicScale = GameAudioSettings.MusicVolume;
             var rainDuck = 1f - rainMix * 0.65f;
-            beachMusicSrc.volume = musicVolume * (1f - underwaterMix) * rainDuck;
-            underMusicSrc.volume = musicVolume * underwaterMix * (1f - healedMix * 0.85f) * rainDuck;
-            healedMusicSrc.volume = musicVolume * underwaterMix * healedMix * rainDuck;
-            surfAmbSrc.volume = ambienceVolume * (1f - underwaterMix * 0.88f) * rainDuck;
-            underAmbSrc.volume = ambienceVolume * underwaterMix;
-            rainAmbSrc.volume = ambienceVolume * 1.15f * rainMix;
+            beachMusicSrc.volume = musicVolume * (1f - underwaterMix) * rainDuck * musicScale;
+            underMusicSrc.volume = musicVolume * underwaterMix * (1f - healedMix * 0.85f) * rainDuck * musicScale;
+            healedMusicSrc.volume = musicVolume * underwaterMix * healedMix * rainDuck * musicScale;
+            surfAmbSrc.volume = ambienceVolume * (1f - underwaterMix * 0.88f) * rainDuck * musicScale;
+            underAmbSrc.volume = ambienceVolume * underwaterMix * musicScale;
+            rainAmbSrc.volume = ambienceVolume * 1.15f * rainMix * musicScale;
+
+            if (speedboatSrc)
+            {
+                speedboatCurrentVol = Mathf.MoveTowards(speedboatCurrentVol, speedboatTargetVol, Time.unscaledDeltaTime * 3.5f);
+                speedboatSrc.volume = GameAudioSettings.ScaleSfx(speedboatCurrentVol);
+                if (speedboatTargetVol > 0f && !speedboatSrc.isPlaying) speedboatSrc.Play();
+                else if (speedboatTargetVol <= 0f && speedboatCurrentVol <= 0.001f && speedboatSrc.isPlaying) speedboatSrc.Stop();
+            }
 
             if (rainMix < 0.1f)
             {
@@ -182,7 +196,7 @@ namespace ReefRescue.Core
                     if (whaleTimer <= 0f)
                     {
                         whaleTimer = Random.Range(18f, 30f);
-                        if (sfxSrc) sfxSrc.PlayOneShot(AmbientAudioSynth.WhaleCall, 0.25f);
+                        PlaySfx(AmbientAudioSynth.WhaleCall, 0.25f);
                     }
                 }
                 else
@@ -191,7 +205,7 @@ namespace ReefRescue.Core
                     if (seagullTimer <= 0f)
                     {
                         seagullTimer = Random.Range(14f, 24f);
-                        if (sfxSrc) sfxSrc.PlayOneShot(AmbientAudioSynth.SeagullCall, 0.22f);
+                        PlaySfx(AmbientAudioSynth.SeagullCall, 0.22f);
                     }
                 }
             }
@@ -206,7 +220,7 @@ namespace ReefRescue.Core
                     if (strokeTimer <= 0f)
                     {
                         strokeTimer = swim.IsSprinting ? 0.45f : 0.72f;
-                        sfxSrc.PlayOneShot(PlayerSounds.SwimStroke, 0.48f);
+                        PlaySfx(PlayerSounds.SwimStroke, 0.48f);
                     }
                 }
                 if (swim.IsUnderwater)
@@ -215,7 +229,7 @@ namespace ReefRescue.Core
                     if (bubbleTimer <= 0f)
                     {
                         bubbleTimer = Random.Range(3.2f, 6.0f);
-                        sfxSrc.PlayOneShot(PlayerSounds.RegulatorBubble, 0.35f);
+                        PlaySfx(PlayerSounds.RegulatorBubble, 0.35f);
                     }
                 }
             }
@@ -226,7 +240,7 @@ namespace ReefRescue.Core
                 {
                     stepTimer = swim.IsSprinting ? 0.30f : 0.46f;
                     var isWood = IsStandingOnDock(swim.transform.position);
-                    sfxSrc.PlayOneShot(isWood ? PlayerSounds.WoodStep : PlayerSounds.SandStep, isWood ? 0.45f : 0.38f);
+                    PlaySfx(isWood ? PlayerSounds.WoodStep : PlayerSounds.SandStep, isWood ? 0.45f : 0.38f);
                 }
             }
             else

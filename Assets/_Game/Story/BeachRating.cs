@@ -79,6 +79,20 @@ namespace ReefRescue.Story
             GameEvents.RaiseBeachRatingChanged(Value);
         }
 
+        public void RestoreRewardedZones(IEnumerable<ZoneId> rewardedZones, bool isTurtleFreed = false)
+        {
+            healedZonesRewarded.Clear();
+            if (rewardedZones != null)
+            {
+                foreach (var z in rewardedZones)
+                    healedZonesRewarded.Add(z);
+            }
+            turtleRewarded = isTurtleFreed;
+        }
+
+        public void RestoreRewardedZones(bool isTurtleFreed, params ZoneId[] rewardedZones) =>
+            RestoreRewardedZones((IEnumerable<ZoneId>)rewardedZones, isTurtleFreed);
+
         public void ApplyRainSetback()
         {
             var delta = tuning ? tuning.RainSetbackRating : -10f;

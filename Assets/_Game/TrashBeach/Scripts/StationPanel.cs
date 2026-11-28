@@ -85,14 +85,18 @@ namespace ReefRescue.TrashBeach
             dumpTitle = root.Q<Label>("dump-title");
             dumpSub = root.Q<Label>("dump-sub");
             dump = root.Q<Button>("dump");
+            dump.focusable = false;
             dump.clicked += Dump;
-            root.Q<Button>("close").clicked += Close;
+            var closeBtn = root.Q<Button>("close");
+            closeBtn.focusable = false;
+            closeBtn.clicked += Close;
 
             for (var i = 0; i < BinOrder.Length; i++)
             {
                 var bin = BinOrder[i];
                 var info = settings.Bin(bin);
                 var button = binButtons[i] = root.Q<Button>("bin-" + bin.ToString().ToLowerInvariant());
+                button.focusable = false;
                 button.Q<Label>(className: "bin-label").text = info.Label;
                 if (info.Icon) button.Q(className: "bin-icon").style.backgroundImage = new StyleBackground(info.Icon);
                 button.clicked += () => SortInto(bin);
@@ -274,7 +278,7 @@ namespace ReefRescue.TrashBeach
 
         void Play(AudioClip clip)
         {
-            if (sfx && clip) sfx.PlayOneShot(clip);
+            if (sfx && clip) sfx.PlayOneShot(clip, GameAudioSettings.ScaleSfx(1f));
         }
 
         static InputAction Key(string name, params string[] paths)

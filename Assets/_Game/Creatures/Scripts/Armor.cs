@@ -1,4 +1,5 @@
 using System;
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.Creatures
@@ -63,6 +64,12 @@ namespace ReefRescue.Creatures
             Changed?.Invoke();
         }
 
+        public void RestoreDurability(bool owned, float current)
+        {
+            durability.Restore(owned, current);
+            Changed?.Invoke();
+        }
+
         public bool TryBlock(float damage)
         {
             if (!durability.TryBlock(damage, out bool broke))
@@ -70,7 +77,7 @@ namespace ReefRescue.Creatures
                 return false;
             }
             if (Application.isPlaying)
-                AudioSource.PlayClipAtPoint(broke ? CreatureSounds.ArmorBreak : CreatureSounds.ArmorBlock, transform.position, 0.8f);
+                AudioSource.PlayClipAtPoint(broke ? CreatureSounds.ArmorBreak : CreatureSounds.ArmorBlock, transform.position, GameAudioSettings.ScaleSfx(0.8f));
             Blocked?.Invoke(damage);
             if (broke)
             {

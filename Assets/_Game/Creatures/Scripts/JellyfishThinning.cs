@@ -1,4 +1,5 @@
 using ReefRescue.Core;
+using ReefRescue.Reef;
 using UnityEngine;
 
 namespace ReefRescue.Creatures
@@ -10,7 +11,9 @@ namespace ReefRescue.Creatures
 
         Renderer[] renderers;
         Behaviour[] behaviours;
+        JellyfishSting sting;
         Vector3 fullScale;
+        float resolvedLeaveOrder;
         float visibility = 1f;
         bool present = true;
         bool subscribed;
@@ -23,14 +26,29 @@ namespace ReefRescue.Creatures
 
         public float Visibility => visibility;
 
-        public float LeaveThreshold => stats != null ? BloomThinning.LeaveThreshold(LeaveOrder, stats.JellyfishThinStartHealth, stats.JellyfishThinEndHealth) : float.PositiveInfinity;
-
-        float LeaveOrder => leaveOrder >= 0f ? leaveOrder : BloomThinning.LeaveOrderFrom(transform.position);
+        public float LeaveThreshold => stats != null ? BloomThinning.LeaveThreshold(resolvedLeaveOrder, stats.JellyfishThinStartHealth, stats.JellyfishThinEndHealth) : float.PositiveInfinity;
 
         void Awake()
         {
             var parentZone = GetComponentInParent<CreatureZone>();
             Init(stats, parentZone != null, parentZone != null ? parentZone.Zone : default);
+        }
+
+        void Start()
+        {
+            if (!hasZone) return;
+            foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
+            {
+                if (zh.Zone != zone) continue;
+                OnZoneHealthChanged(zone, zh.Value);
+                if (!present)
+                {
+                    visibility = 0f;
+                    transform.localScale = Vector3.zero;
+                    Show(false);
+                }
+                break;
+            }
         }
 
         public void Init(CreatureStats creatureStats, bool inZone, ZoneId zoneId)
@@ -39,8 +57,10 @@ namespace ReefRescue.Creatures
             hasZone = inZone;
             zone = zoneId;
             renderers = GetComponentsInChildren<Renderer>(true);
-            behaviours = new Behaviour[] { GetComponent<JellyfishSting>(), GetComponent<JellyfishDrift>(), GetComponent<Animator>() };
+            sting = GetComponent<JellyfishSting>();
+            behaviours = new Behaviour[] { sting, GetComponent<JellyfishDrift>(), GetComponent<Animator>() };
             fullScale = transform.localScale;
+            resolvedLeaveOrder = leaveOrder >= 0f ? leaveOrder : BloomThinning.LeaveOrderFrom(transform.position);
             visibility = 1f;
             present = true;
             Subscribe();
@@ -49,6 +69,7 @@ namespace ReefRescue.Creatures
         public void SetLeaveOrder(float order)
         {
             leaveOrder = Mathf.Clamp01(order);
+            resolvedLeaveOrder = leaveOrder;
         }
 
         void OnEnable() => Subscribe();
@@ -83,9 +104,9 @@ namespace ReefRescue.Creatures
             }
             present = BloomThinning.StaysAt(health, LeaveThreshold);
             if (present)
-            {
                 Show(true);
-            }
+            else if (sting != null)
+                sting.enabled = false;
         }
 
         void Update()

@@ -28,6 +28,7 @@ namespace ReefRescue.TrashBeach
         TrashStation station;
         LifeguardChair chair;
         string prompt = string.Empty;
+        int promptPriority;
 
         public Bag Bag { get; private set; }
         public Wallet Wallet => wallet;
@@ -36,7 +37,7 @@ namespace ReefRescue.TrashBeach
         {
             Bag = new Bag(settings.StartCapacity);
             swim = GetComponent<SwimController>();
-            interact = actions.FindActionMap("Player", true).FindAction("Interact", true);
+            interact = actions ? actions.FindActionMap("Player", false)?.FindAction("Interact", false) : null;
         }
 
         void Start()
@@ -51,20 +52,36 @@ namespace ReefRescue.TrashBeach
             SetTarget(null);
             station = null;
             chair = null;
-            SetPrompt(string.Empty);
+            SetPrompt(string.Empty, 0);
         }
 
         void Update()
         {
-            var looking = eye && interact.enabled && !PanelBusy && !ReefRescue.Story.TownsfolkNpc.IsBlockingInteract && !ReefRescue.Story.DialogueBox.WasJustClosed;
+            if (!eye && Camera.main) eye = Camera.main.transform;
+            var looking = eye
+                && interact != null
+                && interact.enabled
+                && !PanelBusy
+                && !CutsceneState.IsActive
+                && !ModalUiCoordinator.HasOpenModal
+                && Time.timeScale > 0f
+                && !ReefRescue.Story.TownsfolkNpc.IsBlockingInteract
+                && !ReefRescue.Story.DialogueBox.WasJustClosed;
             SetTarget(looking ? FindTarget() : null);
             station = looking && !target ? FindStation() : null;
             chair = looking && !target && !station ? FindChair() : null;
-            if (target || station || chair)
-                SetPrompt(target ? PromptFor(target) : station ? StationPrompt(station) : chair.SitPrompt);
-            else if (!ReefRescue.Story.TownsfolkNpc.HasActivePrompt)
-                SetPrompt(string.Empty);
-            if (ReefRescue.Story.DialogueBox.WasJustClosed || !interact.WasPressedThisFrame()) return;
+            if (target)
+                SetPrompt(PromptFor(target), PromptCoordinator.PriorityTrash);
+            else if (station)
+                SetPrompt(StationPrompt(station), PromptCoordinator.PriorityStation);
+            else if (chair)
+                SetPrompt(chair.SitPrompt, PromptCoordinator.PriorityChair);
+            else
+                SetPrompt(string.Empty, 0);
+
+            if (!looking || interact == null || !interact.WasPressedThisFrame()) return;
+            if (!target && !station && !chair) return;
+            if (!PromptCoordinator.TryConsumeInteract(Time.frameCount)) return;
             if (target) TryCollect(target);
             else if (station && station.Kind == StationKind.Shop && shopPanel) shopPanel.Open();
             else if (station && station.Kind == StationKind.Clinic && clinic) clinic.TryHeal();
@@ -194,16 +211,21 @@ namespace ReefRescue.TrashBeach
             return best;
         }
 
-        void SetPrompt(string text)
+        void SetPrompt(string text, int priority)
         {
-            if (text == prompt) return;
-            prompt = text;
-            GameEvents.RaisePromptChanged(text);
+            var next = text ?? string.Empty;
+            if (next == prompt && priority == promptPriority) return;
+            prompt = next;
+            promptPriority = priority;
+            if (string.IsNullOrEmpty(prompt))
+                PromptCoordinator.Clear(this);
+            else
+                PromptCoordinator.Set(this, priority, prompt);
         }
 
         void Play(AudioClip clip)
         {
-            if (audioSource && clip) audioSource.PlayOneShot(clip);
+            if (audioSource && clip) audioSource.PlayOneShot(clip, GameAudioSettings.ScaleSfx(1f));
         }
 
         public static bool CanReach(Vector3 eye, Vector3 forward, Vector3 target, float reach, float aimDegrees)

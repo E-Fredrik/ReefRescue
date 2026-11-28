@@ -45,6 +45,7 @@ namespace ReefRescue.TrashBeach
         IVisualElementScheduledItem spin;
         IVisualElementScheduledItem bob;
         IVisualElementScheduledItem restoreBuy;
+        IVisualElementScheduledItem coinCountSchedule;
         int selected;
         int shownCoins;
         float ringAngle;
@@ -87,8 +88,11 @@ namespace ReefRescue.TrashBeach
             buyTitle = root.Q<Label>("buy-title");
             buySub = root.Q<Label>("buy-sub");
             buy = root.Q<Button>("buy");
+            buy.focusable = false;
             buy.clicked += Buy;
-            root.Q<Button>("close").clicked += Close;
+            var closeBtn = root.Q<Button>("close");
+            closeBtn.focusable = false;
+            closeBtn.clicked += Close;
             root.Q<Label>("eyebrow").text = shop.Settings.Eyebrow;
             root.Q<Label>("title").text = shop.Settings.Title;
             ring.generateVisualContent += DrawRing;
@@ -97,6 +101,11 @@ namespace ReefRescue.TrashBeach
 
         void OnDisable()
         {
+            spin?.Pause();
+            bob?.Pause();
+            coinCountSchedule?.Pause();
+            restoreBuy?.Pause();
+            showingBought = false;
             if (IsOpen) Close();
         }
 
@@ -114,6 +123,7 @@ namespace ReefRescue.TrashBeach
         {
             if (IsOpen || !shop) return;
             IsOpen = true;
+            showingBought = false;
             ModalUiCoordinator.Register(this, Close);
             Opened?.Invoke();
             openedAt = Time.unscaledTime;
@@ -124,7 +134,9 @@ namespace ReefRescue.TrashBeach
 
             screen.RemoveFromClassList("hidden");
             screen.schedule.Execute(() => screen.EnableInClassList("open", IsOpen)).StartingIn(16);
+            spin?.Pause();
             spin = ring.schedule.Execute(Spin).Every(16);
+            bob?.Pause();
             bob = detailIcon.schedule.Execute(() => detailIcon.ToggleInClassList("float")).Every(1600);
             SetOthersVisible(false);
             if (swim) swim.SetLocked(this, true);
@@ -136,6 +148,9 @@ namespace ReefRescue.TrashBeach
         {
             if (!IsOpen) return;
             IsOpen = false;
+            showingBought = false;
+            restoreBuy?.Pause();
+            coinCountSchedule?.Pause();
             ModalUiCoordinator.Unregister(this);
             closedFrame = Time.frameCount;
             screen.RemoveFromClassList("open");
@@ -197,6 +212,8 @@ namespace ReefRescue.TrashBeach
         void Select(int index, bool animate = true)
         {
             if (rows.Count == 0) return;
+            restoreBuy?.Pause();
+            showingBought = false;
             index = (index % rows.Count + rows.Count) % rows.Count;
             var changed = index != selected;
             selected = index;
@@ -325,13 +342,13 @@ namespace ReefRescue.TrashBeach
             coins.schedule.Execute(() => coins.RemoveFromClassList("spend")).StartingIn(300);
             var start = shownCoins;
             var startedAt = Time.unscaledTime;
-            IVisualElementScheduledItem count = null;
-            count = coins.schedule.Execute(() =>
+            coinCountSchedule?.Pause();
+            coinCountSchedule = coins.schedule.Execute(() =>
             {
                 var t = Mathf.Clamp01((Time.unscaledTime - startedAt) / 0.5f);
                 shownCoins = Mathf.RoundToInt(Mathf.Lerp(start, target, t));
                 coins.text = shop.Settings.Coins(shownCoins);
-                if (t >= 1f) count.Pause();
+                if (t >= 1f) coinCountSchedule?.Pause();
             }).Every(16);
         }
 
@@ -406,7 +423,7 @@ namespace ReefRescue.TrashBeach
 
         void Play(AudioClip clip)
         {
-            if (sfx && clip) sfx.PlayOneShot(clip);
+            if (sfx && clip) sfx.PlayOneShot(clip, GameAudioSettings.ScaleSfx(1f));
         }
 
         static InputAction Key(string name, params string[] paths)

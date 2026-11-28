@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ReefRescue.Core;
+using ReefRescue.Story;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -41,30 +42,39 @@ namespace ReefRescue.Player
 
         void Awake()
         {
-            interact = actions.FindActionMap("Player", true).FindAction("Interact", true);
+            interact = actions ? actions.FindActionMap("Player", false)?.FindAction("Interact", false) : null;
             toggleTorch = new InputAction("ToggleTorch", InputActionType.Button);
             toggleTorch.AddBinding("<Keyboard>/f");
             toggleTorch.AddBinding("<Gamepad>/dpad/up");
-            foreach (var tool in startOwned) owned.Add(tool);
+            if (startOwned != null)
+            {
+                foreach (var tool in startOwned) owned.Add(tool);
+            }
             Refresh();
         }
 
         void OnEnable()
         {
-            toggleTorch.performed += OnToggleTorch;
-            toggleTorch.Enable();
+            if (toggleTorch != null)
+            {
+                toggleTorch.performed += OnToggleTorch;
+                toggleTorch.Enable();
+            }
         }
 
         void OnDisable()
         {
-            toggleTorch.performed -= OnToggleTorch;
-            toggleTorch.Disable();
+            if (toggleTorch != null)
+            {
+                toggleTorch.performed -= OnToggleTorch;
+                toggleTorch.Disable();
+            }
             target = null;
             cutProgress = 0f;
             SetPrompt(string.Empty);
         }
 
-        void OnDestroy() => toggleTorch.Dispose();
+        void OnDestroy() => toggleTorch?.Dispose();
 
         public bool Has(ToolKind tool) => owned.Contains(tool);
 
@@ -83,16 +93,23 @@ namespace ReefRescue.Player
 
         void OnToggleTorch(InputAction.CallbackContext context)
         {
-            if (!Has(ToolKind.Torch) || Time.timeScale <= 0f || !interact.enabled) return;
+            if (!Has(ToolKind.Torch) || Time.timeScale <= 0f || interact == null || !interact.enabled || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal) return;
             SetTorch(!TorchOn);
             if (torchAnimator) torchAnimator.SetTrigger(Use);
             if (arms) arms.PulseToolUse(0.8f);
-            if (sfx) sfx.PlayOneShot(ToolSounds.Click);
+            if (sfx) sfx.PlayOneShot(ToolSounds.Click, GameAudioSettings.ScaleSfx(1f));
         }
 
         void Update()
         {
-            target = interact.enabled ? FindNet() : null;
+            if (Time.timeScale <= 0f || CutsceneState.IsActive || DialogueBox.WasJustClosed || ModalUiCoordinator.HasOpenModal)
+            {
+                target = null;
+                cutProgress = 0f;
+                SetPrompt(string.Empty);
+                return;
+            }
+            target = interact != null && interact.enabled ? FindNet() : null;
             if (!target)
             {
                 cutProgress = 0f;
@@ -104,12 +121,19 @@ namespace ReefRescue.Player
                 SetPrompt(needCutterPrompt);
                 return;
             }
-            if (!interact.IsPressed())
+            if (interact == null || !interact.IsPressed())
             {
                 cutProgress = 0f;
                 SetPrompt(target.CutPrompt);
                 return;
             }
+            if (cutProgress <= 0f && PromptCoordinator.IsInteractConsumed(Time.frameCount))
+            {
+                SetPrompt(target.CutPrompt);
+                return;
+            }
+            if (interact.WasPressedThisFrame())
+                PromptCoordinator.TryConsumeInteract(Time.frameCount);
             Cut(target, Time.deltaTime);
         }
 
@@ -124,14 +148,14 @@ namespace ReefRescue.Player
                 nextSnip = snipEverySeconds;
                 if (cutterAnimator) cutterAnimator.SetTrigger(Use);
                 if (arms) arms.PlayGrab();
-                if (sfx) sfx.PlayOneShot(ToolSounds.Snip);
+                if (sfx) sfx.PlayOneShot(ToolSounds.Snip, GameAudioSettings.ScaleSfx(1f));
             }
             if (cutProgress < 1f) return;
             cutProgress = 0f;
             target = null;
             net.Cut();
             if (oxygen) oxygen.Spend(net.AirCost);
-            if (sfx) sfx.PlayOneShot(ToolSounds.Freed);
+            if (sfx) sfx.PlayOneShot(ToolSounds.Freed, GameAudioSettings.ScaleSfx(1f));
             SetPrompt(string.Empty);
         }
 
@@ -160,9 +184,13 @@ namespace ReefRescue.Player
 
         void SetPrompt(string text)
         {
-            if (text == prompt) return;
-            prompt = text;
-            GameEvents.RaisePromptChanged(text);
+            var next = text ?? string.Empty;
+            if (next == prompt) return;
+            prompt = next;
+            if (string.IsNullOrEmpty(prompt))
+                PromptCoordinator.Clear(this);
+            else
+                PromptCoordinator.Set(this, PromptCoordinator.PriorityNet, prompt);
         }
 
         public static float StepCut(float progress, float deltaTime, float seconds) =>
