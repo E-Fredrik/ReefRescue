@@ -102,5 +102,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7946df0d5c4aaa4785c18aa7f8dcb70, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Reef.ZoneAtmosphere
+  zone: 0
   healedVolume: {fileID: 2076200684428246338}
   healedAmount: 0
