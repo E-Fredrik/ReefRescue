@@ -594,5 +594,29 @@ namespace ReefRescue.Tests
             Assert.Less(uncommonLen, rareLen);
             Assert.Less(rareLen, legendaryLen);
         }
+
+        [Test]
+        public void FirstDiscoverySuppressesCollectedToastAndStackedStyleAvoidsOverlap()
+        {
+            Assert.IsFalse(TrashCollector.ShouldShowCollectedToast(true, false));
+            Assert.IsFalse(TrashCollector.ShouldShowCollectedToast(false, true));
+            Assert.IsTrue(TrashCollector.ShouldShowCollectedToast(false, false));
+
+            var go = new GameObject("SpillToastTest");
+            var toast = go.AddComponent<SpillToast>();
+            toast.Show("Soda can collected", "Common · Added to your bag", 2f);
+            Assert.IsTrue(toast.IsShowing);
+            Assert.IsTrue(toast.ShownThisFrame);
+            toast.Hide();
+            Assert.IsFalse(toast.IsShowing);
+            Object.DestroyImmediate(go);
+
+            var spillUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/SpillToast.uss");
+            StringAssert.Contains(".toast.stacked", spillUss);
+            StringAssert.Contains("bottom: 364px;", spillUss);
+
+            var logUss = System.IO.File.ReadAllText("Assets/_Game/TrashBeach/UI/TrashLog.uss");
+            StringAssert.Contains("left: 32px;", logUss);
+        }
     }
 }
