@@ -7,7 +7,10 @@ namespace ReefRescue.Player
     {
         Bubbles,
         Heart,
-        Warning
+        Warning,
+        Flag,
+        Bag,
+        Coin
     }
 
     [UxmlElement]
@@ -77,6 +80,38 @@ namespace ReefRescue.Player
                     paint.BeginPath();
                     paint.Arc(P(12f, 17.2f), 1.2f * scale, 0f, 360f);
                     paint.Fill();
+                    break;
+                case HudIconShape.Flag:
+                    paint.BeginPath();
+                    paint.MoveTo(P(5f, 21f));
+                    paint.LineTo(P(5f, 3.5f));
+                    paint.Stroke();
+                    paint.BeginPath();
+                    paint.MoveTo(P(5f, 4f));
+                    paint.BezierCurveTo(P(10f, 1.5f), P(13f, 7f), P(19f, 4.5f));
+                    paint.LineTo(P(19f, 13f));
+                    paint.BezierCurveTo(P(13f, 15.5f), P(10f, 10f), P(5f, 12.5f));
+                    paint.Stroke();
+                    break;
+                case HudIconShape.Bag:
+                    paint.BeginPath();
+                    paint.MoveTo(P(4.5f, 8f));
+                    paint.LineTo(P(19.5f, 8f));
+                    paint.LineTo(P(20.5f, 21f));
+                    paint.LineTo(P(3.5f, 21f));
+                    paint.ClosePath();
+                    paint.Stroke();
+                    paint.BeginPath();
+                    paint.MoveTo(P(8.5f, 8f));
+                    paint.BezierCurveTo(P(8.5f, 2f), P(15.5f, 2f), P(15.5f, 8f));
+                    paint.Stroke();
+                    break;
+                case HudIconShape.Coin:
+                    Circle(paint, P(12f, 12f), 9f * scale);
+                    paint.BeginPath();
+                    paint.MoveTo(P(12f, 7.5f));
+                    paint.LineTo(P(12f, 16.5f));
+                    paint.Stroke();
                     break;
             }
         }

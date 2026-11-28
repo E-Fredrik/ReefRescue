@@ -19,6 +19,7 @@ namespace ReefRescue.Core
         public static event Action<int> MoneyChanged;
         public static event Action<int, int> BagChanged;
         public static event Action<string> PromptChanged;
+        public static event Action<string> ObjectiveChanged;
 
         public const float MaxBeachRating = 100f;
 
@@ -50,6 +51,8 @@ namespace ReefRescue.Core
 
         public static void RaisePromptChanged(string prompt) => PromptChanged?.Invoke(prompt ?? string.Empty);
 
+        public static void RaiseObjectiveChanged(string objective) => ObjectiveChanged?.Invoke(objective ?? string.Empty);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearListeners()
         {
@@ -67,6 +70,7 @@ namespace ReefRescue.Core
             MoneyChanged = null;
             BagChanged = null;
             PromptChanged = null;
+            ObjectiveChanged = null;
         }
     }
 }
