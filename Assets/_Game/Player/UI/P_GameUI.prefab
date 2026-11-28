@@ -73,7 +73,6 @@ MonoBehaviour:
   trashLog: {fileID: 0}
   trashLogPanel: {fileID: 0}
   lowOxygenPulseSeconds: 0.9
-  lowHealthFraction: 0.3
   countUpSeconds: 0.5
   objectiveSwapMs: 220
   chapterHoldMs: 3800

@@ -18,7 +18,6 @@ namespace ReefRescue.Player
         [SerializeField] Color drowningColor = new Color(0.55f, 0.02f, 0.05f);
         [SerializeField] float lowOxygenVignette = 0.78f;
         [SerializeField] float damageVignette = 0.72f;
-        [SerializeField] float lowHealthFraction = 0.3f;
         [SerializeField] float lowHealthVignette = 0.65f;
         [SerializeField] float lowHealthPulseSpeed = 4.5f;
 
@@ -79,7 +78,7 @@ namespace ReefRescue.Player
             var drownWave = 0.80f + 0.20f * Mathf.Sin(Time.time * Mathf.Lerp(5.5f, 12.5f, low));
             DrowningPulseAmount = low > 0f ? Mathf.Pow(low, 0.72f) * drownWave : 0f;
 
-            var hurt = Mathf.Sqrt(LowOxygenAmount(health.Normalized, lowHealthFraction));
+            var hurt = Mathf.Sqrt(LowOxygenAmount(health.Normalized, health.LowFraction));
             var hurtPulse = hurt * (0.75f + 0.25f * Mathf.Sin(Time.time * lowHealthPulseSpeed));
 
             if (vignette)
