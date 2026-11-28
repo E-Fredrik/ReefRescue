@@ -607,6 +607,7 @@
     color: rgb(191, 241, 238);
     padding: 0;
     margin: 0;
+    white-space: normal;
 }
 
 .menu-item:focus .menu-item-title,
@@ -984,6 +985,7 @@
 .save-slot-meta {
     font-size: 17px;
     color: rgb(191, 241, 238);
+    white-space: normal;
 }
 
 .save-action-btn {
@@ -1030,6 +1032,7 @@
     font-size: 20px;
     color: rgb(191, 241, 238);
     padding: 18px 4px;
+    white-space: normal;
 }
 
 .tutorial-card {
