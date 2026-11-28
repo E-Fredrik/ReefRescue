@@ -12,6 +12,7 @@ namespace ReefRescue.Reef
         ZoneHealthMeter meter;
         CoralHealth[] corals;
         PlantingSpot[] spots;
+        bool healedOnce;
 
         public ZoneId Zone => zone;
         public float Value => meter.Value;
@@ -43,6 +44,13 @@ namespace ReefRescue.Reef
             Announce(before);
         }
 
+        public void Add(float amount)
+        {
+            var before = Value;
+            meter.Add(amount);
+            Announce(before);
+        }
+
         public void Plant(PlantingSpot spot)
         {
             if (spot.IsPlanted) return;
@@ -57,12 +65,23 @@ namespace ReefRescue.Reef
             if (before == Value) return;
             ShowOnCorals();
             GameEvents.RaiseZoneHealthChanged(zone, Value);
-            if (meter.IsHealed) GameEvents.RaiseZoneHealed(zone);
+            if (!meter.IsHealed) return;
+            healedOnce = true;
+            GameEvents.RaiseZoneHealed(zone);
         }
 
         void ShowOnCorals()
         {
-            foreach (var coral in corals) coral.SetHealth(Value * settings.ColourBeforeHealed);
+            foreach (var coral in corals)
+            {
+                if (!healedOnce)
+                {
+                    coral.SetHealth(Value * settings.ColourBeforeHealed);
+                    continue;
+                }
+                coral.SetWave(coral.transform.position, 0f);
+                coral.SetHealth(Value);
+            }
         }
     }
 }

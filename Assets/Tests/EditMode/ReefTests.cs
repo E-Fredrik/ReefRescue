@@ -148,6 +148,71 @@ namespace ReefRescue.Tests
             Object.DestroyImmediate(instance);
         }
 
+        [Test]
+        public void ZoneHealthCanDropAndHealAgain()
+        {
+            var meter = Meter();
+            for (var i = 0; i < 5; i++) meter.PlantCoral();
+            for (var i = 0; i < 20; i++) meter.RemoveTrash();
+            Assert.IsTrue(meter.IsHealed);
+            meter.Add(-0.3f);
+            Assert.AreEqual(0.7f, meter.Value, 0.0001f);
+            Assert.IsFalse(meter.IsHealed);
+            meter.Add(-5f);
+            Assert.AreEqual(0f, meter.Value);
+            for (var i = 0; i < 40; i++) meter.RemoveTrash();
+            Assert.IsTrue(meter.IsHealed);
+        }
+
+        [Test]
+        public void RainDropsTheZoneAndCleaningHealsItAgainInFullColour()
+        {
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            var zone = instance.GetComponent<ZoneHealth>();
+            zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+            var reported = -1f;
+            var healed = 0;
+            GameEvents.ZoneHealthChanged += (id, health) => reported = health;
+            GameEvents.ZoneHealed += id => healed++;
+            foreach (var spot in zone.Spots) zone.Plant(spot);
+            for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+            Assert.AreEqual(1, healed);
+
+            zone.Add(-0.25f);
+            Assert.AreEqual(0.75f, reported, 0.0001f);
+            var coral = instance.GetComponentInChildren<CoralHealth>();
+            Assert.AreEqual(0.75f, coral.Health, 0.0001f);
+
+            for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+            Assert.AreEqual(1f, reported);
+            Assert.AreEqual(2, healed);
+            Assert.AreEqual(1f, coral.Health);
+            Object.DestroyImmediate(instance);
+        }
+
+        [Test]
+        public void CoralGardenIsItsOwnZoneWithPlantingSpots()
+        {
+            var garden = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone2_Garden.prefab");
+            var zone = new SerializedObject(garden.GetComponent<ZoneHealth>());
+            Assert.AreEqual((int)ZoneId.CoralGarden, zone.FindProperty("zone").enumValueIndex);
+            Assert.Greater(garden.GetComponentsInChildren<PlantingSpot>(true).Length, 0);
+            Assert.Greater(garden.GetComponentsInChildren<CoralHealth>(true).Length, 12);
+            var atmosphere = new SerializedObject(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone2_Atmosphere.prefab").GetComponent<ZoneAtmosphere>());
+            Assert.AreEqual((int)ZoneId.CoralGarden, atmosphere.FindProperty("zone").enumValueIndex);
+        }
+
+        [TestCase(-1f, 0f)]
+        [TestCase(2f, 2f)]
+        [TestCase(9f, 3f)]
+        public void StormDrainFlowIsClamped(float amount, float expected)
+        {
+            var drain = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab")).GetComponent<StormDrain>();
+            drain.SetFlow(amount);
+            Assert.AreEqual(expected, drain.Flow);
+            Object.DestroyImmediate(drain.gameObject);
+        }
+
         [TestCase(0f, 0, 1, 0f)]
         [TestCase(2.25f, 2, 3, 0.25f)]
         [TestCase(15.5f, 15, 0, 0.5f)]

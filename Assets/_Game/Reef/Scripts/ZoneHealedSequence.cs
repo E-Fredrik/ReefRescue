@@ -21,6 +21,7 @@ namespace ReefRescue.Reef
         CoralHealth[] corals;
         ZoneAtmosphere atmosphere;
         SwimController swim;
+        bool played;
 
         public float WaveRadius => wave * waveMaxRadius;
 
@@ -53,7 +54,8 @@ namespace ReefRescue.Reef
 
         void OnZoneHealed(ZoneId healed)
         {
-            if (healed != zone.Zone || director.state == PlayState.Playing) return;
+            if (healed != zone.Zone || played) return;
+            played = true;
             if (swim) swim.SetLocked(this, true);
             director.Play();
         }
