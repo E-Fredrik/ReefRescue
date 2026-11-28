@@ -18,3 +18,5 @@ MonoBehaviour:
   value: 3
   silhouette: {fileID: 2800000, guid: 2e6a0aa8bbd8e40f19cf580cad7eba29, type: 3}
   icon: {fileID: 2800000, guid: 26540bab0cf004498b0ce8a6958fa9c8, type: 3}
+  source: 3
+  sourceNote: A snack wrapper dropped by a beach visitor.

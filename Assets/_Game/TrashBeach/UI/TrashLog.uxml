@@ -1,0 +1,56 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/TrashBeach/UI/Station.uss" />
+    <ui:Style src="project://database/Assets/_Game/TrashBeach/UI/TrashLog.uss" />
+    <ui:VisualElement name="trash-log" class="root" picking-mode="Ignore">
+        <ui:VisualElement name="toast" class="log-toast" picking-mode="Ignore">
+            <ui:Label name="toast-eyebrow" text="FIRST DISCOVERY" class="eyebrow" />
+            <ui:VisualElement class="log-toast-body">
+                <ui:VisualElement name="toast-icon" class="log-toast-icon" />
+                <ui:VisualElement>
+                    <ui:Label name="toast-name" text="Cup" class="display log-toast-name" />
+                    <ui:Label name="toast-rarity" text="◆ Common" class="log-rarity" />
+                    <ui:Label name="toast-coins" text="+5 coins" class="display log-toast-coins" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="toast-footer" text="Added to the Trash Log" class="log-toast-footer" />
+            <ui:VisualElement name="toast-shine" class="log-toast-shine" />
+        </ui:VisualElement>
+        <ui:VisualElement name="log-screen" class="log-screen hidden">
+            <ui:VisualElement class="log-shade" />
+            <ui:VisualElement class="log-panel">
+                <ui:Label name="eyebrow" text="COLLECTION" class="eyebrow" />
+                <ui:VisualElement class="station-head">
+                    <ui:Label name="title" text="Trash Log" class="display station-title" />
+                    <ui:Label name="found" text="0 / 0 found" class="display log-found" />
+                </ui:VisualElement>
+                <ui:VisualElement class="station-rule" />
+                <ui:VisualElement class="log-body">
+                    <ui:VisualElement name="grid" class="log-grid" />
+                    <ui:VisualElement class="log-divider" />
+                    <ui:VisualElement name="detail" class="log-detail">
+                        <ui:VisualElement class="log-stage">
+                            <ui:VisualElement name="ring" class="log-ring" picking-mode="Ignore" />
+                            <ui:VisualElement name="detail-image" class="log-detail-image" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label name="detail-name" text="Cup" class="display log-detail-name" />
+                        <ui:Label name="detail-rarity" text="◆ Common" class="log-rarity log-detail-rarity" />
+                        <ui:Label name="detail-hint" text="" class="item-hint" />
+                        <ui:VisualElement name="source" class="log-source">
+                            <ui:VisualElement class="log-rule" />
+                            <ui:Label name="source-eyebrow" text="SOURCE" class="eyebrow" />
+                            <ui:Label name="source-name" text="Sari's Shack" class="display log-source-name" />
+                            <ui:Label name="source-note" text="" class="item-hint log-source-note" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="station-footer">
+                    <ui:Button name="close" class="close-button">
+                        <ui:Label text="Tab" class="key" picking-mode="Ignore" />
+                        <ui:Label text="Close" class="close-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

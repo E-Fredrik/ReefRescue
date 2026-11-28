@@ -2341,6 +2341,79 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5398144865167252396, guid: 08f9e8b1538084d14a21b824d7f070c9, type: 3}
   m_PrefabInstance: {fileID: 1360575380}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1385385073
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3460589662791942004, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4871770454430903374, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: m_Name
+      value: P_TrashLogUI
+      objectReference: {fileID: 0}
+    - target: {fileID: 6770625102314119358, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: log
+      value: 
+      objectReference: {fileID: 1488597208}
+    - target: {fileID: 6770625102314119358, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: swim
+      value: 
+      objectReference: {fileID: 1488597204}
+    - target: {fileID: 6770625102314119358, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: hiddenWhileOpen.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6770625102314119358, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
+      propertyPath: 'hiddenWhileOpen.Array.data[0]'
+      value: 
+      objectReference: {fileID: 1492241442}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0d23d3342fed24f8db46c4f45e20d295, type: 3}
 --- !u!1 &1488597198
 GameObject:
   m_ObjectHideFlags: 0
@@ -2358,6 +2431,7 @@ GameObject:
   - component: {fileID: 1488597200}
   - component: {fileID: 1488597199}
   - component: {fileID: 1488597207}
+  - component: {fileID: 1488597208}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2380,6 +2454,7 @@ MonoBehaviour:
   settings: {fileID: 11400000, guid: 1dd949d6cee634cab955c963466232f6, type: 2}
   sorting: {fileID: 11400000, guid: 57d16e06d15fe4ebd9c2f6ebabadcd71, type: 2}
   wallet: {fileID: 1488597207}
+  log: {fileID: 1488597208}
   stationPanel: {fileID: 201899545}
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   arms: {fileID: 1488597203}
@@ -2523,6 +2598,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.Wallet
   balance: 0
+--- !u!114 &1488597208
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1488597198}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e6602d7feb274edd8eb1a21784aa2c0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.TrashLog
+  settings: {fileID: 11400000, guid: da13133d95b31473a86e646ed5ca8221, type: 2}
+  wallet: {fileID: 1488597207}
 --- !u!1001 &1492241441
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3061,6 +3150,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6182536214619692850, guid: 11eb9ca32b1434bf4befb10ec2470169, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 7629661367684253123, guid: 11eb9ca32b1434bf4befb10ec2470169, type: 3}
       propertyPath: m_Name
       value: P_ScrapBarge
@@ -3458,6 +3551,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1415762089024663233, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 3086628537026590443, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 4399602329507027997, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -3501,6 +3602,14 @@ PrefabInstance:
     - target: {fileID: 5675731585143773780, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
       propertyPath: m_Name
       value: P_RecyclingStation
+      objectReference: {fileID: 0}
+    - target: {fileID: 7206857580175789605, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 7658316815282937856, guid: 8f2959d21183a460e8502e6b59495ef0, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -3565,3 +3674,4 @@ SceneRoots:
   - {fileID: 1898188224}
   - {fileID: 201899544}
   - {fileID: 419333191}
+  - {fileID: 1385385073}

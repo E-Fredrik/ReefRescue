@@ -12,6 +12,8 @@ namespace ReefRescue.TrashBeach
         [SerializeField, Min(0)] private int value = 5;
         [SerializeField] private Texture2D silhouette;
         [SerializeField] private Texture2D icon;
+        [SerializeField] private TrashSource source = TrashSource.SarisShack;
+        [SerializeField, TextArea] private string sourceNote;
 
         public string DisplayName => displayName;
         public Rarity Rarity => rarity;
@@ -19,5 +21,7 @@ namespace ReefRescue.TrashBeach
         public int Value => value;
         public Texture2D Silhouette => silhouette;
         public Texture2D Icon => icon;
+        public TrashSource Source => source;
+        public string SourceNote => sourceNote;
     }
 }
