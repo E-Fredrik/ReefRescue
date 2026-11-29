@@ -51,11 +51,20 @@ namespace ReefRescue.Story
         public TutorialStage Stage { get; private set; } = TutorialStage.LookAround;
         public bool IsHidden { get; private set; }
 
-        Transform markerRoot;
-        Transform arrowMeshTf;
-        Transform ringMeshTf;
-        Material markerMat;
-        Material ringMat;
+        [Header("Target Marker")]
+        [SerializeField, Min(0f)] float hideWithinMeters = 1.4f;
+        [SerializeField, Min(0.01f)] float fadeOverMeters = 2f;
+        [SerializeField, Min(0f)] float retargetMarginMeters = 1f;
+        [SerializeField, Min(0f)] float ringLift = 0.08f;
+        [SerializeField, Range(0f, 0.5f)] float sidePanelColumn = 0.3f;
+        [SerializeField, Range(0f, 1f)] float sidePanelCeiling = 0.38f;
+        [SerializeField, Min(0f)] float outlineWidth = 0.045f;
+        [SerializeField, Range(0f, 1f)] float ringOpacity = 0.85f;
+        [SerializeField, Range(0f, 1f)] float outlineOpacity = 0.65f;
+        [SerializeField, Range(0.5f, 1f)] float indicatorCeiling = 0.9f;
+
+        TutorialMarker marker;
+        TrashItem guidedTrash;
         InputAction toggleHintKey;
         float completeHideTimer;
         int bagCount;
@@ -74,7 +83,7 @@ namespace ReefRescue.Story
             toggleHintKey = new InputAction("ToggleTutorial", InputActionType.Button);
             toggleHintKey.AddBinding("<Keyboard>/h");
             toggleHintKey.performed += _ => IsHidden = !IsHidden;
-            Build3DMarker();
+            marker = new TutorialMarker(ringLift, outlineWidth, ringOpacity, outlineOpacity);
         }
 
         void Start() => EnsureGuidanceRefs();
@@ -94,6 +103,7 @@ namespace ReefRescue.Story
         void OnDisable()
         {
             toggleHintKey.Disable();
+            HideMarker();
             GameEvents.BagChanged -= OnBagChanged;
             GameEvents.TrashSorted -= OnTrashSorted;
             GameEvents.TrashDumped -= OnTrashDumped;
@@ -106,9 +116,7 @@ namespace ReefRescue.Story
         void OnDestroy()
         {
             toggleHintKey.Dispose();
-            if (markerMat) Destroy(markerMat);
-            if (ringMat) Destroy(ringMat);
-            if (markerRoot) Destroy(markerRoot.gameObject);
+            marker?.Dispose();
         }
 
         public void RestoreStage(string stageName, int legacyStageIndex, bool completed)
@@ -122,7 +130,7 @@ namespace ReefRescue.Story
         {
             Stage = TutorialStage.Completed;
             completeHideTimer = 0f;
-            if (markerRoot) markerRoot.gameObject.SetActive(false);
+            HideMarker();
             if (hud) hud.HideTutorial();
         }
 
@@ -261,22 +269,16 @@ namespace ReefRescue.Story
                 tuning ? tuning.TutorialSprintSeconds : 1.5f));
         }
 
-        void Update()
+        void LateUpdate()
         {
             if (menus) menus.CanSkipTutorial = Stage != TutorialStage.Completed;
 
-            if (CutsceneState.IsActive || (menus && (menus.IsMenuOpen || menus.IsTransitioning)))
+            if (CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal ||
+                (menus && (menus.IsMenuOpen || menus.IsTransitioning)) || (dialogue && dialogue.IsOpen))
             {
                 hasWarmupSample = false;
-                if (markerRoot) markerRoot.gameObject.SetActive(false);
+                HideMarker();
                 if (hud) hud.HideTutorial();
-                return;
-            }
-
-            if (dialogue && dialogue.IsOpen)
-            {
-                hasWarmupSample = false;
-                if (markerRoot) markerRoot.gameObject.SetActive(false);
                 return;
             }
 
@@ -287,32 +289,22 @@ namespace ReefRescue.Story
             {
                 if (IsHidden)
                 {
-                    if (markerRoot) markerRoot.gameObject.SetActive(false);
+                    HideMarker();
                     if (hud) hud.HideTutorial();
                     return;
                 }
 
-                if (TryResolveChapterGuidance(out var chPos, out var chTitle, out var chHint, out var chKeys))
+                if (TryResolveChapterGuidance(out var target, out var chapterTitle, out var chapterHint, out var chapterKeys))
                 {
-                    Update3DWayfinder(chPos);
-                    if (hud && swim)
-                    {
-                        var chDist = Vector3.Distance(swim.transform.position, chPos);
-                        var chDir = chPos - swim.transform.position;
-                        chDir.y = 0f;
-                        var chAngle = chDir.sqrMagnitude > 0.01f
-                            ? Vector3.SignedAngle(swim.transform.forward, chDir.normalized, Vector3.up)
-                            : 0f;
-                        hud.ShowTutorial(chTitle, chHint, chKeys, chDist, chAngle, true);
-                    }
+                    ShowGuidance(target, chapterTitle, chapterHint, chapterKeys);
                     return;
                 }
 
-                if (markerRoot) markerRoot.gameObject.SetActive(false);
+                HideMarker();
                 if (completeHideTimer > 0f)
                 {
                     completeHideTimer -= Time.deltaTime;
-                    if (hud) hud.ShowTutorial("Tutorial Complete", "All zones restored — explore Pelangi Bay!", "", 0f, 0f, false);
+                    if (hud) hud.ShowTutorial("Tutorial Complete", "All zones restored — explore Pelangi Bay!", "");
                 }
                 else if (hud)
                 {
@@ -323,24 +315,59 @@ namespace ReefRescue.Story
 
             if (IsHidden)
             {
-                if (markerRoot) markerRoot.gameObject.SetActive(false);
+                HideMarker();
                 if (hud) hud.HideTutorial();
                 return;
             }
 
-            var targetPos = ResolveTargetPosition(out var title, out var hint, out var keyLabel);
-            Update3DMarker(targetPos);
+            var stageTarget = ResolveTarget(out var title, out var hint, out var keys);
+            ShowGuidance(stageTarget, title, hint, keys);
+        }
 
-            if (hud && swim)
+        void ShowGuidance(TutorialTarget target, string title, string hint, string keys)
+        {
+            if (hud) hud.ShowTutorial(title, hint, keys);
+
+            var camera = ActiveCameraResolver.Current;
+            if (!camera || !target.HasPosition)
             {
-                var dist = Vector3.Distance(swim.transform.position, targetPos);
-                var dir = targetPos - swim.transform.position;
-                dir.y = 0f;
-                var angle = dir.sqrMagnitude > 0.01f
-                    ? Vector3.SignedAngle(swim.transform.forward, dir.normalized, Vector3.up)
-                    : 0f;
-                hud.ShowTutorial(title, hint, keyLabel, dist, angle, true);
+                HideMarker();
+                return;
             }
+
+            var bounds = marker.Focus(target.SceneObject, target.Position);
+            var distance = Mathf.Sqrt(bounds.SqrDistance(camera.transform.position));
+            var opacity = Mathf.InverseLerp(hideWithinMeters, hideWithinMeters + fadeOverMeters, distance);
+            marker.Show(opacity);
+            if (hud)
+            {
+                var viewport = ProjectIndicator(camera.WorldToViewportPoint(bounds.center), out var offscreen);
+                if (offscreen && Mathf.Abs(viewport.x - 0.5f) > sidePanelColumn)
+                    viewport.y = Mathf.Min(viewport.y, sidePanelCeiling);
+                else if (!offscreen)
+                {
+                    var top = camera.WorldToViewportPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z));
+                    viewport.y = Mathf.Min(top.y, indicatorCeiling);
+                }
+                hud.ShowTutorialIndicator(viewport, offscreen, distance, opacity);
+            }
+        }
+
+        void HideMarker()
+        {
+            marker?.Hide();
+            if (hud) hud.HideTutorialIndicator();
+        }
+
+        public static Vector2 ProjectIndicator(Vector3 viewport, out bool offscreen)
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            var offset = (Vector2)viewport - center;
+            offscreen = viewport.z <= 0f || Mathf.Abs(offset.x) > 0.5f || Mathf.Abs(offset.y) > 0.5f;
+            if (!offscreen) return viewport;
+            if (viewport.z <= 0f) offset = -offset;
+            if (offset.sqrMagnitude < 0.000001f) offset = Vector2.down;
+            return center + offset * Mathf.Min(0.44f / Mathf.Abs(offset.x), 0.43f / Mathf.Abs(offset.y));
         }
 
         void CheckContextualProgression()
@@ -372,72 +399,71 @@ namespace ReefRescue.Story
             return false;
         }
 
-        Vector3 ResolveTargetPosition(out string title, out string hint, out string keys)
+        TutorialTarget ResolveTarget(out string title, out string hint, out string keys)
         {
-            var lagoonEntry = lagoonEntryTarget ? lagoonEntryTarget.position : new Vector3(0f, 0.8f, 3f);
             switch (Stage)
             {
                 case TutorialStage.LookAround:
                     title = "Step 1 · Look Around";
                     hint = "Move the mouse to look around the beach";
                     keys = "Mouse Look";
-                    return lagoonEntry;
+                    return default;
 
                 case TutorialStage.Walk:
                     title = "Step 2 · Take a Walk";
                     hint = "Walk a few steps along the sand";
                     keys = "WASD Move";
-                    return lagoonEntry;
+                    return default;
 
                 case TutorialStage.Jump:
                     title = "Step 3 · Jump";
                     hint = "Hop once to stretch your legs";
                     keys = "Space Jump";
-                    return lagoonEntry;
+                    return default;
 
                 case TutorialStage.Sprint:
                     title = "Step 4 · Sprint";
                     hint = "Hold Shift while you walk to run";
                     keys = "Shift + WASD Sprint";
-                    return lagoonEntry;
+                    return default;
 
                 case TutorialStage.HeadToWater:
                     title = "Step 5 · Reach the Lagoon";
                     hint = "Walk down the sandy shore or out along the dock into the sea";
                     keys = "WASD Move · Shift Sprint · Space Jump";
-                    return lagoonEntry;
+                    return new TutorialTarget(lagoonEntryTarget, new Vector3(0f, 0.8f, 3f));
 
                 case TutorialStage.DiveUnderwater:
                     title = "Step 6 · Dive Beneath the Surface";
                     hint = "Look down and swim forward or hold Crouch to dive down";
                     keys = "C / Ctrl Dive · Space Rise · Shift Swim Fast";
-                    return new Vector3(0f, -2.5f, 14f);
+                    return new TutorialTarget(null, new Vector3(0f, -2.5f, 14f));
 
                 case TutorialStage.CollectTrash:
                     title = "Step 7 · Collect Glowing Trash";
                     hint = "Aim at highlighted trash on the slope or seabed and pick it up";
                     keys = "[E] Collect · Tab Trash Log · [H] Hide Guide";
                     var bestTrash = FindNearestTrash();
-                    return bestTrash ? bestTrash.transform.position + Vector3.up * 0.85f : new Vector3(0f, -4f, 18f);
+                    return new TutorialTarget(bestTrash ? bestTrash.transform : null, new Vector3(0f, -4f, 18f));
 
                 case TutorialStage.SortAtBins:
                     title = "Step 8 · Recycle for Coins";
                     hint = "Return to the beach and sort your bag into the 4 colored bins";
                     keys = "[E] Use Recycling Bins (or Scrap Barge)";
-                    return (binsTarget ? binsTarget.position : new Vector3(0f, 0.8f, -14f)) + Vector3.up * 2.2f;
+                    return new TutorialTarget(binsTarget, new Vector3(0f, 0.8f, -14f));
 
                 case TutorialStage.CheckShop:
                     title = "Step 9 · Gear Shop Upgrade";
                     hint = "Visit the Shop Hut to check Tank, Bag, and Fins upgrades";
                     keys = "[E] Open Gear Shop";
-                    return (shopTarget ? shopTarget.position : new Vector3(-15f, 0.8f, -25f)) + Vector3.up * 2.4f;
+                    return new TutorialTarget(shopTarget, new Vector3(-15f, 0.8f, -25f));
 
                 default:
                     title = "Step 10 · Plant New Coral";
                     hint = "Dive into the lagoon reef and plant a coral fragment on a glowing marker";
                     keys = "[E] Plant Coral · [H] Hide Guide";
                     var spot = FindNearestPlantingSpot();
-                    return (spot ? spot.transform.position : new Vector3(0f, -7.5f, 47f)) + Vector3.up * 1.4f;
+                    return new TutorialTarget(spot ? spot.transform : null, new Vector3(0f, -7.5f, 47f));
             }
         }
 
@@ -446,18 +472,21 @@ namespace ReefRescue.Story
             if (!swim) return null;
             TrashItem best = null;
             var bestDist = float.MaxValue;
+            var heldDist = float.MaxValue;
             foreach (var item in TrashItem.Active)
             {
                 if (!item || !item.Type) continue;
                 if (zoneFilter.HasValue && item.Zone != zoneFilter.Value) continue;
                 var d = Vector3.Distance(swim.transform.position, item.transform.position);
+                if (item == guidedTrash) heldDist = d;
                 if (d < bestDist)
                 {
                     bestDist = d;
                     best = item;
                 }
             }
-            return best;
+            if (!best || heldDist > bestDist + retargetMarginMeters) guidedTrash = best;
+            return guidedTrash;
         }
 
         PlantingSpot FindNearestPlantingSpot(ZoneHealth zoneFilter = null)
@@ -484,7 +513,7 @@ namespace ReefRescue.Story
             for (var i = 0; i < spots.Count; i++)
             {
                 var spot = spots[i];
-                if (!spot || spot.IsPlanted) continue;
+                if (!spot || !spot.isActiveAndEnabled || spot.IsPlanted) continue;
                 var d = Vector3.Distance(swim.transform.position, spot.transform.position);
                 if (d < bestDist)
                 {
@@ -524,10 +553,10 @@ namespace ReefRescue.Story
             }
         }
 
-        bool TryResolveChapterGuidance(out Vector3 targetPos, out string title, out string hint, out string keys)
+        bool TryResolveChapterGuidance(out TutorialTarget target, out string title, out string hint, out string keys)
         {
             EnsureGuidanceRefs();
-            targetPos = Vector3.zero;
+            target = default;
             title = string.Empty;
             hint = string.Empty;
             keys = "[H] Hide Guide · [Tab] Trash Log";
@@ -537,7 +566,7 @@ namespace ReefRescue.Story
                 title = "Bag Full · Sort at Bins";
                 hint = "Return to the beach recycling bins to sort your bag and earn coins";
                 keys = "[E] Sort Trash at Bins · [H] Hide Guide";
-                targetPos = (binsTarget ? binsTarget.position : new Vector3(0f, 0.8f, -14f)) + Vector3.up * 2.2f;
+                target = new TutorialTarget(binsTarget, new Vector3(0f, 0.8f, -14f));
                 return true;
             }
 
@@ -549,40 +578,40 @@ namespace ReefRescue.Story
                 title = "Finale · Town Meeting";
                 hint = "Speak with Pak Hadi or Ivan near the Lifeguard Tower to decide Pelangi Bay's future";
                 keys = "[E] Start Town Meeting · [H] Hide Guide";
-                targetPos = (pakHadiTarget ? pakHadiTarget.position : new Vector3(-5f, 1.2f, -15f)) + Vector3.up * 2.0f;
+                target = new TutorialTarget(pakHadiTarget, new Vector3(-5f, 1.2f, -15f));
                 return true;
             }
 
             if (chapter == StoryChapter.Chapter3_TheGhostNet)
             {
-                if (trappedIvan && trappedIvan.IsActive && !trappedIvan.IsFreed)
+                if (trappedIvan && trappedIvan.isActiveAndEnabled && trappedIvan.IsActive && !trappedIvan.IsFreed)
                 {
                     if (diverTools && (!diverTools.Has(ToolKind.NetCutter) || !diverTools.Has(ToolKind.Torch)))
                     {
                         title = "Ch. 3 · Gear Up for Drop-Off";
                         hint = "Buy Torch (90) & Net Cutter (110) at the Shop Hut before rescuing Ivan";
                         keys = "[E] Open Shop Hut · [H] Hide Guide";
-                        targetPos = (shopTarget ? shopTarget.position : new Vector3(-15f, 0.8f, -25f)) + Vector3.up * 2.4f;
+                        target = new TutorialTarget(shopTarget, new Vector3(-15f, 0.8f, -25f));
                         return true;
                     }
                     title = "Ch. 3 · Rescue Ivan!";
-                    hint = "Follow the arrow north into Zone 3 Deep Drop-Off and cut Ivan out of the ghost net";
+                    hint = "Swim north into Zone 3 Deep Drop-Off and cut Ivan out of the ghost net";
                     keys = "Hold [E] Cut Ghost Net · [F] Toggle Torch";
-                    targetPos = trappedIvan.transform.position + Vector3.up * 1.4f;
+                    target = new TutorialTarget(trappedIvan.transform, trappedIvan.transform.position);
                     return true;
                 }
 
                 if (dropOffZone && dropOffZone.Value < 0.999f)
                 {
-                    if (trappedTurtle && !trappedTurtle.IsFreed)
+                    if (trappedTurtle && trappedTurtle.isActiveAndEnabled && !trappedTurtle.IsFreed)
                     {
                         title = "Ch. 3 · Free the Sea Turtle";
                         hint = "Swim to the trapped Sea Turtle at the Drop-Off and cut the ghost net";
                         keys = "Hold [E] Cut Ghost Net · [F] Toggle Torch";
-                        targetPos = trappedTurtle.transform.position + Vector3.up * 1.4f;
+                        target = new TutorialTarget(trappedTurtle.transform, trappedTurtle.transform.position);
                         return true;
                     }
-                    return ResolveZoneCleanupTarget(dropOffZone, ZoneId.DropOff, "Ch. 3 · Deep Drop-Off", new Vector3(0f, -19.5f, 232f), out targetPos, out title, out hint, out keys);
+                    return ResolveZoneCleanupTarget(dropOffZone, ZoneId.DropOff, "Ch. 3 · Deep Drop-Off", new Vector3(0f, -19.5f, 232f), out target, out title, out hint, out keys);
                 }
                 return false;
             }
@@ -594,8 +623,8 @@ namespace ReefRescue.Story
                     var drainTrash = FindNearestTrash(ZoneId.Lagoon);
                     title = "Ch. 2 · Clean Drain Spill";
                     hint = "Storm rain flushed trash from the western pipe — collect it to restore Zone 1";
-                    keys = "[E] Collect Trash · Follow Arrow";
-                    targetPos = (drainTrash ? drainTrash.transform.position : (stormDrainTarget ? stormDrainTarget.position : new Vector3(-16f, -6.5f, 58f))) + Vector3.up * 1.2f;
+                    keys = "[E] Collect Trash";
+                    target = new TutorialTarget(drainTrash ? drainTrash.transform : stormDrainTarget, new Vector3(-16f, -6.5f, 58f));
                     return true;
                 }
 
@@ -606,23 +635,30 @@ namespace ReefRescue.Story
                         title = "Ch. 2 · Dock Speedboat";
                         hint = "Board the speedboat at the end of the dock to ride straight out to Zone 2: Coral Garden";
                         keys = "[E] Ride Speedboat · [H] Hide Guide";
-                        targetPos = new Vector3(16f, 1.2f, 16.5f);
+                        Transform boat = null;
+                        foreach (var endpoint in SpeedboatEndpoint.Active)
+                        {
+                            if (endpoint.Zone != ZoneId.Lagoon || !endpoint.VisualRoot) continue;
+                            boat = endpoint.VisualRoot.transform;
+                            break;
+                        }
+                        target = new TutorialTarget(boat, new Vector3(16f, 0.8f, 16.5f));
                         return true;
                     }
                     if (swim && swim.transform.position.z < 108f)
                     {
                         title = "Ch. 2 · Swim to Coral Garden";
-                        hint = "Follow the arrow north past the Lagoon down the slope into Zone 2: Coral Garden";
-                        keys = "Follow Golden Arrow · Shift Swim Fast";
-                        targetPos = new Vector3(0f, -10.5f, 130f);
+                        hint = "Swim north past the Lagoon down the slope into Zone 2: Coral Garden";
+                        keys = "Shift Swim Fast";
+                        target = new TutorialTarget(null, new Vector3(0f, -10.5f, 130f));
                         return true;
                     }
-                    return ResolveZoneCleanupTarget(gardenZone, ZoneId.CoralGarden, "Ch. 2 · Coral Garden", new Vector3(0f, -12f, 143f), out targetPos, out title, out hint, out keys);
+                    return ResolveZoneCleanupTarget(gardenZone, ZoneId.CoralGarden, "Ch. 2 · Coral Garden", new Vector3(0f, -12f, 143f), out target, out title, out hint, out keys);
                 }
             }
 
             if (lagoonZone && lagoonZone.Value < 0.999f)
-                return ResolveZoneCleanupTarget(lagoonZone, ZoneId.Lagoon, "Ch. 1 · Shallow Lagoon", new Vector3(0f, -5.5f, 48f), out targetPos, out title, out hint, out keys);
+                return ResolveZoneCleanupTarget(lagoonZone, ZoneId.Lagoon, "Ch. 1 · Shallow Lagoon", new Vector3(0f, -5.5f, 48f), out target, out title, out hint, out keys);
 
             return false;
         }
@@ -632,7 +668,7 @@ namespace ReefRescue.Story
             ZoneId zoneId,
             string prefix,
             Vector3 zoneCenter,
-            out Vector3 targetPos,
+            out TutorialTarget target,
             out string title,
             out string hint,
             out string keys)
@@ -643,7 +679,7 @@ namespace ReefRescue.Story
                 title = $"{prefix} · Clean Trash";
                 hint = $"Collect highlighted trash ({zone.TrashCollectedCount}/{zone.TrashRequiredToHeal}) and sort at bins";
                 keys = "[E] Collect · [Tab] Trash Log · [H] Hide Guide";
-                targetPos = (item ? item.transform.position : zoneCenter) + Vector3.up * 0.9f;
+                target = new TutorialTarget(item ? item.transform : null, zoneCenter);
                 return true;
             }
 
@@ -651,119 +687,22 @@ namespace ReefRescue.Story
             title = $"{prefix} · Plant Coral";
             hint = $"Plant coral on glowing spots ({zone.PlantedCount}/{zone.TotalPlantSpots}) to heal the zone";
             keys = "[E] Plant Coral · [H] Hide Guide";
-            targetPos = (spot ? spot.transform.position : zoneCenter) + Vector3.up * 1.3f;
+            target = new TutorialTarget(spot ? spot.transform : null, zoneCenter);
             return true;
         }
 
-        void Update3DWayfinder(Vector3 targetPos)
+        readonly struct TutorialTarget
         {
-            if (!markerRoot) return;
-            if (!swim) { Update3DMarker(targetPos); return; }
+            public readonly Transform SceneObject;
+            public readonly Vector3 Position;
+            public readonly bool HasPosition;
 
-            var delta = targetPos - (swim.transform.position + Vector3.up * 0.9f);
-            var dist = delta.magnitude;
-            if (dist <= 20f)
+            public TutorialTarget(Transform sceneObject, Vector3 fallbackPosition)
             {
-                Update3DMarker(targetPos);
-                return;
+                SceneObject = sceneObject && sceneObject.gameObject.activeInHierarchy ? sceneObject : null;
+                Position = SceneObject ? SceneObject.position : fallbackPosition;
+                HasPosition = true;
             }
-
-            markerRoot.gameObject.SetActive(true);
-            var dir = delta / Mathf.Max(0.01f, dist);
-            var bob = Mathf.Sin(Time.time * 3.4f) * 0.18f;
-            markerRoot.position = swim.transform.position + Vector3.up * 0.9f + dir * 10.5f + Vector3.up * bob;
-            if (arrowMeshTf)
-                arrowMeshTf.rotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(90f, 0f, 0f);
-            if (ringMeshTf)
-            {
-                var pulse = 1.0f + 0.18f * Mathf.Sin(Time.time * 4f);
-                ringMeshTf.localScale = new Vector3(pulse, 0.04f, pulse);
-            }
-        }
-
-        void Update3DMarker(Vector3 targetPos)
-        {
-            if (!markerRoot) return;
-            markerRoot.gameObject.SetActive(true);
-            var bob = Mathf.Sin(Time.time * 3.2f) * 0.22f;
-            markerRoot.position = targetPos + Vector3.up * (0.4f + bob);
-
-            if (arrowMeshTf)
-                arrowMeshTf.localRotation = Quaternion.Euler(180f, Time.time * 95f, 0f);
-            if (ringMeshTf)
-            {
-                var pulse = 1f + 0.18f * Mathf.Sin(Time.time * 4f);
-                ringMeshTf.localScale = new Vector3(pulse, 0.04f, pulse);
-            }
-        }
-
-        void Build3DMarker()
-        {
-            var rootGo = new GameObject("TutorialBeaconArrow");
-            markerRoot = rootGo.transform;
-
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-            markerMat = new Material(shader);
-            var gold = new Color(1f, 0.78f, 0.22f, 0.95f);
-            if (markerMat.HasProperty("_BaseColor")) markerMat.SetColor("_BaseColor", gold);
-            if (markerMat.HasProperty("_Color")) markerMat.SetColor("_Color", gold);
-
-            ringMat = new Material(shader);
-            var cyan = new Color(0.31f, 0.92f, 0.90f, 0.85f);
-            if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", cyan);
-            if (ringMat.HasProperty("_Color")) ringMat.SetColor("_Color", cyan);
-
-            var arrowGo = new GameObject("Arrow");
-            arrowGo.transform.SetParent(markerRoot, false);
-            arrowMeshTf = arrowGo.transform;
-
-            var tip = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            tip.name = "Tip";
-            tip.transform.SetParent(arrowMeshTf, false);
-            tip.transform.localScale = new Vector3(0.45f, 0.35f, 0.45f);
-            Destroy(tip.GetComponent<Collider>());
-            var mfTip = tip.GetComponent<MeshFilter>();
-            mfTip.sharedMesh = BuildConeMesh();
-            tip.GetComponent<Renderer>().sharedMaterial = markerMat;
-
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "BeaconRing";
-            ring.transform.SetParent(markerRoot, false);
-            ring.transform.localPosition = new Vector3(0f, -0.55f, 0f);
-            ring.transform.localScale = new Vector3(1.1f, 0.04f, 1.1f);
-            Destroy(ring.GetComponent<Collider>());
-            ring.GetComponent<Renderer>().sharedMaterial = ringMat;
-            ringMeshTf = ring.transform;
-
-            rootGo.SetActive(false);
-        }
-
-        static Mesh BuildConeMesh()
-        {
-            const int segs = 12;
-            var verts = new Vector3[segs + 2];
-            verts[0] = new Vector3(0f, 0.7f, 0f);
-            verts[segs + 1] = new Vector3(0f, -0.4f, 0f);
-            for (var i = 0; i < segs; i++)
-            {
-                var a = i * Mathf.PI * 2f / segs;
-                verts[i + 1] = new Vector3(Mathf.Cos(a) * 0.55f, -0.4f, Mathf.Sin(a) * 0.55f);
-            }
-            var tris = new int[segs * 6];
-            for (var i = 0; i < segs; i++)
-            {
-                var next = (i + 1) % segs;
-                tris[i * 3 + 0] = 0;
-                tris[i * 3 + 1] = 1 + next;
-                tris[i * 3 + 2] = 1 + i;
-
-                tris[segs * 3 + i * 3 + 0] = segs + 1;
-                tris[segs * 3 + i * 3 + 1] = 1 + i;
-                tris[segs * 3 + i * 3 + 2] = 1 + next;
-            }
-            var m = new Mesh { name = "TutorialArrowCone", vertices = verts, triangles = tris };
-            m.RecalculateNormals();
-            return m;
         }
     }
 }

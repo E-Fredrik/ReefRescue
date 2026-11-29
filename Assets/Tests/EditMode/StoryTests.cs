@@ -11,6 +11,26 @@ namespace ReefRescue.Tests
 {
     public class StoryTests
     {
+        [Test]
+        public void TutorialTargetInsideViewportKeepsItsProjectedPosition()
+        {
+            var point = TutorialGuide.ProjectIndicator(new Vector3(0.22f, 0.73f, 4f), out var offscreen);
+            Assert.That(offscreen, Is.False);
+            Assert.That(point, Is.EqualTo(new Vector2(0.22f, 0.73f)));
+        }
+
+        [TestCase(2f, 0.5f, 1f, 0.94f, 0.5f)]
+        [TestCase(2f, 0.5f, -1f, 0.06f, 0.5f)]
+        [TestCase(0.5f, 3f, 1f, 0.5f, 0.93f)]
+        [TestCase(0.5f, 0.5f, -1f, 0.5f, 0.07f)]
+        public void OffscreenTutorialTargetPinsToTheCorrectEdge(float x, float y, float depth, float expectedX, float expectedY)
+        {
+            var point = TutorialGuide.ProjectIndicator(new Vector3(x, y, depth), out var offscreen);
+            Assert.That(offscreen, Is.True);
+            Assert.That(point.x, Is.EqualTo(expectedX).Within(0.001f));
+            Assert.That(point.y, Is.EqualTo(expectedY).Within(0.001f));
+        }
+
         [TearDown]
         public void TearDown()
         {
