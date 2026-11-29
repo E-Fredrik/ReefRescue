@@ -173,6 +173,7 @@ namespace ReefRescue.Core
             activeSlotId = created.slotId;
             activeSlotName = created.slotName;
             hasEnteredPlay = true;
+            TrashScanner.SetOwned(false);
             if (swim) swim.ForceGroundSnap();
             if (menus) menus.StartNewGameFromMainMenu();
             if (storyManager) storyManager.BeginNewGameOpening(story);

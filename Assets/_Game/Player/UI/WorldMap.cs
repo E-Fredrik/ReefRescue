@@ -237,6 +237,7 @@ namespace ReefRescue.Player
 
         void LateUpdate()
         {
+            if (IsOpen && CutsceneState.IsActive) Close();
             if (!player || miniWorld == null) return;
             var uv = ToMap(player.transform.position);
             var yaw = player.transform.eulerAngles.y;

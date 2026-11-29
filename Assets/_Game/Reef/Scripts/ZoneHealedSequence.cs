@@ -110,6 +110,7 @@ namespace ReefRescue.Reef
         {
             GameEvents.ZoneHealed -= OnZoneHealed;
             if (director) director.stopped -= OnFinished;
+            ShowGroundWave(false);
             ReleaseLocks();
         }
 

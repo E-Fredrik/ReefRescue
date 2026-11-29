@@ -305,7 +305,9 @@ namespace ReefRescue.Player
             if (!IsSwimming && IsCrouching && !wantsCrouch)
                 hasHeadroom = HasStandHeadroom();
             IsCrouching = ComputeCrouchState(IsSwimming, wantsCrouch, IsCrouching, hasHeadroom);
+            var wasDiving = IsDiving;
             IsDiving = ComputeDivingState(IsSwimming, IsDiving, bodyY, waterSurfaceY, diveEnterDepth, diveExitDepth);
+            if (wasDiving && !IsDiving && !HasStandHeadroom()) IsDiving = true;
 
             if (body)
             {
