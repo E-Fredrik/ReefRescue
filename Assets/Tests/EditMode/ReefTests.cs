@@ -82,6 +82,14 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void HealCameraHidesOnlyPlantsInsideItsClearance()
+        {
+            var plant = new UnityEngine.Bounds(UnityEngine.Vector3.zero, new UnityEngine.Vector3(2f, 6f, 2f));
+            Assert.IsTrue(ReefRescue.Reef.ZoneHealedSequence.BlocksCamera(plant, new UnityEngine.Vector3(2f, 0f, 0f), 2.5f));
+            Assert.IsFalse(ReefRescue.Reef.ZoneHealedSequence.BlocksCamera(plant, new UnityEngine.Vector3(6f, 0f, 0f), 2.5f));
+        }
+
+        [Test]
         public void FogGetsDenserWithDepth()
         {
             Assert.Less(Underwater.FogDensity(2f), Underwater.FogDensity(8f));
@@ -1084,6 +1092,17 @@ namespace ReefRescue.Tests
         {
             var uv = ReefRescue.Player.WorldMap.MapUv(new Vector3(x, 5f, z), new Vector2(x, z), 300f);
             Assert.AreEqual(Vector2.zero, uv);
+        }
+
+        [Test]
+        public void MapArtDrawsSeaInTheBayAndLandAroundIt()
+        {
+            Assert.IsTrue(ReefRescue.Player.MapArt.IsWater(0f, 40f));
+            Assert.IsFalse(ReefRescue.Player.MapArt.IsWater(0f, -20f));
+            Assert.IsFalse(ReefRescue.Player.MapArt.IsWater(95f, 40f));
+            Assert.IsTrue(ReefRescue.Player.MapArt.IsTown(110f, -55f));
+            Assert.IsFalse(ReefRescue.Player.MapArt.IsTown(110f, 40f));
+            Assert.Less(ReefRescue.Player.MapArt.WaterColor(230f).g, ReefRescue.Player.MapArt.WaterColor(40f).g);
         }
 
         [Test]

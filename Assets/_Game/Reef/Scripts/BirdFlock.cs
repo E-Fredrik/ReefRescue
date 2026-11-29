@@ -9,7 +9,7 @@ namespace ReefRescue.Reef
         [SerializeField] private float radius = 38f;
         [SerializeField] private float altitudeSpread = 5f;
         [SerializeField] private float lapSeconds = 46f;
-        [SerializeField] private float wingSpan = 2.4f;
+        [SerializeField] private float wingSpan = 3.4f;
         [SerializeField] private float flapsPerSecond = 2.6f;
         [SerializeField] private float glideShare = 0.45f;
         [SerializeField] private int seed = 3;
@@ -45,7 +45,7 @@ namespace ReefRescue.Reef
                 var scale = 0.8f + (float)random.NextDouble() * 0.45f;
                 bird.localScale = Vector3.one * scale;
                 birds[i] = bird;
-                offsets[i] = (float)random.NextDouble() * 0.22f + i * 0.035f;
+                offsets[i] = (float)random.NextDouble() * 0.05f + i * 0.012f;
                 lanes[i] = ((float)random.NextDouble() - 0.5f) * 7f;
                 heights[i] = ((float)random.NextDouble() - 0.5f) * altitudeSpread;
             }

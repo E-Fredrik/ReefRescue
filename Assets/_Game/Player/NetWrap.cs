@@ -7,17 +7,19 @@ namespace ReefRescue.Player
     public class NetWrap : MonoBehaviour
     {
         [SerializeField] Transform target;
-        [SerializeField] int meridians = 14;
-        [SerializeField] int parallels = 6;
+        [SerializeField] int meridians = 18;
+        [SerializeField] int parallels = 8;
         [SerializeField] float topCap = 0.25f;
         [SerializeField] float squash = 0.75f;
         [SerializeField] int samplesPerLine = 18;
-        [SerializeField] float padding = 0.18f;
-        [SerializeField] float ropeWidth = 0.035f;
-        [SerializeField] float jitter = 0.07f;
+        [SerializeField] float padding = 0.08f;
+        [SerializeField] float ropeWidth = 0.008f;
+        [SerializeField] float jitter = 0.02f;
         [SerializeField] float heaveAmount = 0.035f;
         [SerializeField] float heaveSpeed = 2.4f;
         [SerializeField] int seed = 5;
+        [SerializeField] int tails = 7;
+        [SerializeField] float tailReach = 0.9f;
 
         Vector3 baseScale;
 
@@ -62,7 +64,17 @@ namespace ReefRescue.Player
             for (var d = 0; d < meridians / 2; d++)
             {
                 var start = d * Mathf.PI * 4f / meridians;
-                lines.Add(Line(t => Hull(centre, radii, Mathf.Lerp(0.2f, Mathf.PI - 0.2f, t), start + t * 2.2f), floor, Jitter));
+                foreach (var twist in new[] { 2.2f, -2.2f })
+                    lines.Add(Line(t => Hull(centre, radii, Mathf.Lerp(0.2f, Mathf.PI - 0.2f, t), start + t * twist), floor, Jitter));
+            }
+
+            for (var a = 0; a < tails; a++)
+            {
+                var phi = a * Mathf.PI * 2f / tails + Jitter() * 4f;
+                var from = Hull(centre, radii, Mathf.PI * 0.55f, phi);
+                var outward = new Vector3(Mathf.Cos(phi), 0f, Mathf.Sin(phi));
+                var to = new Vector3(from.x, floor, from.z) + outward * tailReach;
+                lines.Add(Line(t => Vector3.Lerp(from, to, t) + Vector3.down * (Mathf.Sin(t * Mathf.PI) * 0.2f), floor, Jitter));
             }
 
             var vertices = new List<Vector3>();

@@ -68,15 +68,6 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement name="tutorial-card" class="panel hud-card tutorial-card hidden" picking-mode="Ignore">
-                <ui:VisualElement class="tutorial-head" picking-mode="Ignore">
-                    <ui:Label name="tutorial-arrow" text="^" class="display tutorial-arrow" picking-mode="Ignore" />
-                    <ui:Label name="tutorial-title" text="" class="display tutorial-title" picking-mode="Ignore" />
-                    <ui:Label name="tutorial-dist" text="" class="display tutorial-dist" picking-mode="Ignore" />
-                </ui:VisualElement>
-                <ui:Label name="tutorial-hint" text="" class="tutorial-hint" picking-mode="Ignore" />
-                <ui:Label name="tutorial-keys" text="" class="tutorial-keys" picking-mode="Ignore" />
-            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement class="hud-column hud-right" picking-mode="Ignore">
             <ui:VisualElement class="panel hud-card stash" picking-mode="Ignore">
@@ -119,6 +110,15 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
+            <ui:VisualElement name="tutorial-card" class="panel hud-card tutorial-card hidden" picking-mode="Ignore">
+                <ui:VisualElement class="tutorial-head" picking-mode="Ignore">
+                    <ui:Label name="tutorial-arrow" text="^" class="display tutorial-arrow" picking-mode="Ignore" />
+                    <ui:Label name="tutorial-title" text="" class="display tutorial-title" picking-mode="Ignore" />
+                    <ui:Label name="tutorial-dist" text="" class="display tutorial-dist" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="tutorial-hint" text="" class="tutorial-hint" picking-mode="Ignore" />
+                <ui:Label name="tutorial-keys" text="" class="tutorial-keys" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="chapter" class="panel chapter" picking-mode="Ignore">
             <ui:Label name="chapter-eyebrow" class="chapter-eyebrow" picking-mode="Ignore" />
@@ -156,6 +156,7 @@
                     <ui:Label text="[M] Close" class="bigmap-hint" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:VisualElement name="bigmap-world" class="bigmap-world" picking-mode="Ignore" />
+                <ui:VisualElement name="bigmap-legend" class="map-legend" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

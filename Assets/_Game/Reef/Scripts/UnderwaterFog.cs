@@ -12,6 +12,7 @@ namespace ReefRescue.Reef
         [SerializeField] private Light sun;
         [SerializeField] private bool enableSuspendedParticles = true;
         [SerializeField] private GameObject[] hideWhenUnderwater = new GameObject[0];
+        [SerializeField] private GameObject[] hideModelsWhenUnderwater = new GameObject[0];
 
         bool underwater;
         bool surfaceFog;
@@ -184,6 +185,12 @@ namespace ReefRescue.Reef
         {
             foreach (var go in hideWhenUnderwater)
                 if (go) go.SetActive(visible);
+            foreach (var go in hideModelsWhenUnderwater)
+            {
+                if (!go) continue;
+                foreach (var model in go.GetComponentsInChildren<Renderer>(true))
+                    model.forceRenderingOff = !visible;
+            }
         }
     }
 }

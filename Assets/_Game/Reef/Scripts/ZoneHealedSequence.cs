@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
@@ -21,6 +22,7 @@ namespace ReefRescue.Reef
         [SerializeField] private float growDistance = 3f;
         [SerializeField] private ParticleSystem sparkleRing;
         [SerializeField] private Color groundGlow = new Color(1f, 0.55f, 0.45f, 1f);
+        [SerializeField] private float cameraClearance = 2.5f;
 
         static readonly int HealWaveOriginId = Shader.PropertyToID("_HealWaveOrigin");
         static readonly int HealWaveRadiusId = Shader.PropertyToID("_HealWaveRadius");
@@ -36,6 +38,8 @@ namespace ReefRescue.Reef
         DiverArms diverArms;
         Camera rigCam;
         bool played;
+        SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
+        readonly HashSet<SkinnedMeshRenderer> cleared = new HashSet<SkinnedMeshRenderer>();
 
         public float WaveRadius => wave * waveMaxRadius;
         public bool IsPlaying => director && director.state == PlayState.Playing;
@@ -123,6 +127,8 @@ namespace ReefRescue.Reef
             if (swim) swim.SetLocked(this, true);
             if (diverArms) diverArms.SetArmsVisible(false);
             if (rigCam) ActiveCameraResolver.Push(rigCam);
+            CutsceneState.SetHudHidden(this, true);
+            swayers = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include);
             director.Play();
         }
 
@@ -155,6 +161,9 @@ namespace ReefRescue.Reef
         void ReleaseLocks()
         {
             CutsceneState.Exit(this);
+            CutsceneState.SetHudHidden(this, false);
+            ClearCameraView(false);
+            swayers = Array.Empty<SkinnedMeshRenderer>();
             if (swim) swim.SetLocked(this, false);
             if (diverArms) diverArms.SetArmsVisible(true);
             if (rigCam) ActiveCameraResolver.Pop(rigCam);
@@ -166,6 +175,22 @@ namespace ReefRescue.Reef
             Apply();
             ShowGroundWave(true);
             if (cameraRig && waveOrigin) cameraRig.LookAt(waveOrigin);
+            ClearCameraView(true);
+        }
+
+        public static bool BlocksCamera(Bounds bounds, Vector3 cameraPosition, float clearance) =>
+            bounds.SqrDistance(cameraPosition) < clearance * clearance;
+
+        void ClearCameraView(bool active)
+        {
+            var eye = rigCam ? rigCam.transform.position : Vector3.zero;
+            foreach (var swayer in swayers)
+            {
+                if (!swayer) continue;
+                var blocks = active && rigCam && BlocksCamera(swayer.bounds, eye, cameraClearance);
+                if (blocks && !swayer.forceRenderingOff && cleared.Add(swayer)) swayer.forceRenderingOff = true;
+                else if (!blocks && cleared.Remove(swayer)) swayer.forceRenderingOff = false;
+            }
         }
 
         public void Apply()
