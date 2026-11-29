@@ -563,5 +563,245 @@ namespace ReefRescue.Tests
                 Object.DestroyImmediate(zoneGo);
             }
         }
+
+        static string NewTempDir() => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ReefRescueSaveTest_" + System.Guid.NewGuid().ToString("N"));
+
+        static void RemoveDir(string dir)
+        {
+            if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+        }
+
+        [Test]
+        public void SaveKeepsABackupAndLoadsItWhenTheMainFileIsBroken()
+        {
+            var dir = NewTempDir();
+            try
+            {
+                var slot = GameSaveSystem.CreateSlot("Backup Dive", dir);
+                slot.coins = 10;
+                Assert.IsTrue(GameSaveSystem.Save(slot, dir));
+                slot.coins = 20;
+                Assert.IsTrue(GameSaveSystem.Save(slot, dir));
+                var main = System.IO.Path.Combine(dir, slot.slotId + ".json");
+                Assert.IsTrue(System.IO.File.Exists(main + ".bak"));
+                Assert.IsFalse(System.IO.File.Exists(main + ".tmp"));
+                Assert.AreEqual(20, GameSaveSystem.Load(slot.slotId, dir).coins);
+
+                System.IO.File.WriteAllText(main, "{half-written");
+                var recovered = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.IsNotNull(recovered);
+                Assert.AreEqual(10, recovered.coins);
+                Assert.AreEqual(1, GameSaveSystem.ListSlots(dir).Count);
+
+                System.IO.File.Delete(main);
+                Assert.AreEqual(1, GameSaveSystem.ListSlots(dir).Count);
+                Assert.IsTrue(GameSaveSystem.Delete(slot.slotId, dir));
+                Assert.AreEqual(0, GameSaveSystem.ListSlots(dir).Count);
+            }
+            finally
+            {
+                RemoveDir(dir);
+            }
+        }
+
+        [Test]
+        public void SaveReportsFailureInsteadOfThrowing()
+        {
+            var dir = NewTempDir();
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                var blocked = System.IO.Path.Combine(dir, "not_a_folder");
+                System.IO.File.WriteAllText(blocked, "file in the way");
+                var slot = GameSaveSystem.NewSlot("Blocked");
+                var saved = true;
+                Assert.DoesNotThrow(() => saved = GameSaveSystem.Save(slot, blocked));
+                Assert.IsFalse(saved);
+                Assert.DoesNotThrow(() => GameSaveSystem.ListSlots(blocked));
+                Assert.IsFalse(GameSaveSystem.Delete(slot.slotId, blocked));
+            }
+            finally
+            {
+                RemoveDir(dir);
+            }
+        }
+
+        [Test]
+        public void CopiedOrRenamedSaveFileIsItsOwnSlotAndCanBeDeleted()
+        {
+            var dir = NewTempDir();
+            try
+            {
+                var slot = GameSaveSystem.CreateSlot("Original", dir);
+                var main = System.IO.Path.Combine(dir, slot.slotId + ".json");
+                System.IO.File.Copy(main, System.IO.Path.Combine(dir, slot.slotId + " - Copy (2).json"));
+                System.IO.File.Move(main, System.IO.Path.Combine(dir, "renamed dive.json"));
+
+                var listed = GameSaveSystem.ListSlots(dir);
+                Assert.AreEqual(2, listed.Count);
+                Assert.AreNotEqual(listed[0].slotId, listed[1].slotId);
+                foreach (var entry in listed)
+                    Assert.IsTrue(GameSaveSystem.Delete(entry.slotId, dir), entry.slotId);
+                Assert.AreEqual(0, GameSaveSystem.ListSlots(dir).Count);
+                Assert.AreEqual(0, System.IO.Directory.GetFiles(dir).Length);
+            }
+            finally
+            {
+                RemoveDir(dir);
+            }
+        }
+
+        [Test]
+        public void OldSaveWithoutNewFieldsStillLoads()
+        {
+            var dir = NewTempDir();
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "slot_old.json"),
+                    "{\"slotId\":\"slot_old\",\"slotName\":\"Dive 1\",\"coins\":55,\"zone1Health\":0.3,\"discoveredTrashNames\":[\"SO_TrashType_Cup\"]}");
+                var loaded = GameSaveSystem.Load("slot_old", dir);
+                Assert.IsNotNull(loaded);
+                Assert.AreEqual(55, loaded.coins);
+                Assert.AreEqual(0f, loaded.playerHealth);
+                Assert.AreEqual(0f, loaded.ivanAir);
+                Assert.IsEmpty(loaded.spilledTrash);
+                Assert.IsEmpty(loaded.discoveredTrashCounts);
+                Assert.AreEqual(0.3f, SaveSlotRules.EffectiveZoneHealth(loaded.zone1Health, ZoneId.Lagoon, loaded.spilledTrash), 0.0001f);
+            }
+            finally
+            {
+                RemoveDir(dir);
+            }
+        }
+
+        [Test]
+        public void SpilledTrashRoundTripsThroughTheSaveFile()
+        {
+            var dir = NewTempDir();
+            try
+            {
+                var slot = GameSaveSystem.CreateSlot("Spill", dir);
+                slot.zone1Health = 0.7f;
+                slot.spilledTrash.Add(new SpilledTrashSave { typeName = "SO_TrashType_Cup", zone = ZoneId.Lagoon, position = new Vector3(1f, -3f, 40f), rotation = Quaternion.Euler(0f, 90f, 0f), zoneHealthTaken = 0.05f });
+                slot.spilledTrash.Add(new SpilledTrashSave { typeName = "SO_TrashType_Straw", zone = ZoneId.CoralGarden, position = new Vector3(2f, -6f, 150f), zoneHealthTaken = 0.04f });
+                slot.discoveredTrashNames.Add("SO_TrashType_Cup");
+                slot.discoveredTrashCounts.Add(7);
+                slot.playerHealth = 42f;
+                slot.ivanAir = 33f;
+                GameSaveSystem.Save(slot, dir);
+
+                var loaded = GameSaveSystem.Load(slot.slotId, dir);
+                Assert.AreEqual(2, loaded.spilledTrash.Count);
+                Assert.AreEqual("SO_TrashType_Cup", loaded.spilledTrash[0].typeName);
+                Assert.AreEqual(ZoneId.CoralGarden, loaded.spilledTrash[1].zone);
+                Assert.AreEqual(40f, loaded.spilledTrash[0].position.z, 0.001f);
+                Assert.AreEqual(90f, loaded.spilledTrash[0].rotation.eulerAngles.y, 0.01f);
+                Assert.AreEqual(7, loaded.discoveredTrashCounts[0]);
+                Assert.AreEqual(42f, loaded.playerHealth, 0.001f);
+                Assert.AreEqual(33f, loaded.ivanAir, 0.001f);
+                Assert.AreEqual(0.75f, SaveSlotRules.EffectiveZoneHealth(loaded.zone1Health, ZoneId.Lagoon, loaded.spilledTrash), 0.0001f);
+                Assert.AreEqual(1f, SaveSlotRules.EffectiveZoneHealth(0.98f, ZoneId.CoralGarden, loaded.spilledTrash), 0.0001f);
+            }
+            finally
+            {
+                RemoveDir(dir);
+            }
+        }
+
+        [Test]
+        public void TrashLogCountsSurviveALoad()
+        {
+            var host = new GameObject("Log");
+            try
+            {
+                var log = host.AddComponent<ReefRescue.TrashBeach.TrashLog>();
+                var cup = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.TrashType>("Assets/_Game/TrashBeach/Data/SO_TrashType_Cup.asset");
+                log.RestoreFound(cup, 6);
+                Assert.IsTrue(log.IsFound(cup));
+                Assert.AreEqual(6, log.GetCollectedCount(cup));
+                log.RestoreFound(cup, 0);
+                Assert.AreEqual(1, log.GetCollectedCount(cup));
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void ContinueSummaryStaysShort()
+        {
+            var slot = new SaveSlotData { slotName = "Dive 2", storyChapter = 3, coins = 12345, zone1Health = 1f, zone2Health = 0.5f, zone3Health = 0f, beachRating = 40f };
+            Assert.AreEqual("Dive 2 · Chapter 3 · 50% reef", SaveSlotRules.ContinueSummary(slot));
+        }
+
+        [Test]
+        public void SpillRestoredFromASaveHoldsTheZoneBackWithoutFreeHealth()
+        {
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var zoneGo = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            var first = new GameObject("Diver");
+            var second = new GameObject("Diver After Load");
+            first.transform.position = new Vector3(0f, -4f, 30f);
+            try
+            {
+                var zone = zoneGo.GetComponent<ReefRescue.Reef.ZoneHealth>();
+                zone.Init(UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.Reef.ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+                foreach (var spot in zone.Spots) zone.Plant(spot);
+                var before = zone.Value;
+
+                ReefRescue.TrashBeach.TrashSpill MakeSpill(GameObject host)
+                {
+                    var spill = host.AddComponent<ReefRescue.TrashBeach.TrashSpill>();
+                    var collector = host.GetComponent<ReefRescue.TrashBeach.TrashCollector>();
+                    var soCollector = new UnityEditor.SerializedObject(collector);
+                    soCollector.FindProperty("settings").objectReferenceValue = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.BagSettings>("Assets/_Game/TrashBeach/Data/SO_Bag.asset");
+                    soCollector.ApplyModifiedPropertiesWithoutUndo();
+                    var soSpill = new UnityEditor.SerializedObject(spill);
+                    soSpill.FindProperty("settings").objectReferenceValue = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.SpillSettings>("Assets/_Game/TrashBeach/Data/SO_Spill.asset");
+                    soSpill.ApplyModifiedPropertiesWithoutUndo();
+                    typeof(ReefRescue.TrashBeach.TrashCollector).GetMethod("Awake", flags).Invoke(collector, null);
+                    typeof(ReefRescue.TrashBeach.TrashSpill).GetMethod("Awake", flags).Invoke(spill, null);
+                    spill.RegisterZone(zone);
+                    return spill;
+                }
+
+                var original = MakeSpill(first);
+                var bag = UnityEditor.AssetDatabase.LoadAssetAtPath<ReefRescue.TrashBeach.TrashType>("Assets/_Game/TrashBeach/Data/SO_TrashType_PlasticBag.asset");
+                first.GetComponent<ReefRescue.TrashBeach.TrashCollector>().RestoreBagItems(new[] { bag, bag });
+                original.Spill(first.transform.position);
+                var heldBack = original.ZoneHealthHeldBack(ZoneId.Lagoon);
+                var afterSpill = zone.Value;
+                var saved = original.Snapshot();
+                Assert.AreEqual(2, saved.Count);
+                foreach (var item in Object.FindObjectsByType<ReefRescue.TrashBeach.TrashItem>(FindObjectsInactive.Include))
+                    if (item.IsSpilled) Object.DestroyImmediate(item.gameObject);
+
+                var restored = MakeSpill(second);
+                restored.Restore(saved, new System.Collections.Generic.Dictionary<string, ReefRescue.TrashBeach.TrashType> { { bag.name, bag } });
+                Assert.AreEqual(2, restored.SpilledCount);
+                Assert.AreEqual(afterSpill, zone.Value, 0.0001f, "Loading must not give the held-back health for free");
+                Assert.AreEqual(heldBack, restored.ZoneHealthHeldBack(ZoneId.Lagoon), 0.0001f);
+
+                var recover = typeof(ReefRescue.TrashBeach.TrashSpill).GetMethod("OnRecovered", flags);
+                foreach (var item in Object.FindObjectsByType<ReefRescue.TrashBeach.TrashItem>(FindObjectsInactive.Include))
+                {
+                    if (!item.IsSpilled) continue;
+                    Assert.AreEqual(saved[0].position.y, item.transform.position.y, 1f);
+                    recover.Invoke(restored, new object[] { item });
+                    Object.DestroyImmediate(item.gameObject);
+                }
+                Assert.AreEqual(before, zone.Value, 0.0001f);
+            }
+            finally
+            {
+                foreach (var item in Object.FindObjectsByType<ReefRescue.TrashBeach.TrashItem>(FindObjectsInactive.Include))
+                    if (item.IsSpilled) Object.DestroyImmediate(item.gameObject);
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+                Object.DestroyImmediate(zoneGo);
+            }
+        }
     }
 }

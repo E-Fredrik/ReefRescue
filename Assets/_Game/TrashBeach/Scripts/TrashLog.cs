@@ -32,12 +32,11 @@ namespace ReefRescue.TrashBeach
 
         public IEnumerable<TrashType> FoundTypes => found;
 
-        public void RestoreFound(TrashType type)
+        public void RestoreFound(TrashType type, int count = 1)
         {
             if (!type) return;
             found.Add(type);
-            if (!collectedCounts.ContainsKey(type))
-                collectedCounts[type] = 1;
+            collectedCounts[type] = Mathf.Max(1, count);
             Changed?.Invoke();
         }
 

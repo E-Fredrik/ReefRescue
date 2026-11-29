@@ -68,9 +68,11 @@ namespace ReefRescue.TrashBeach
             if (card != null) card.RemoveFromClassList("show");
         }
 
-        public static void HideActive()
+        public static bool ShowActive(string heading, string body, float seconds, bool warning)
         {
-            if (active) active.Hide();
+            if (!active) return false;
+            active.Show(heading, body, seconds, null, warning);
+            return true;
         }
 
         public static void SetDiscoveryVisible(bool visible)

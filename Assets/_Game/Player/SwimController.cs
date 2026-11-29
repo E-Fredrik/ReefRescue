@@ -16,6 +16,7 @@ namespace ReefRescue.Player
         [SerializeField] float swimSpeed = 3.2f;
         [SerializeField] float verticalSwimSpeed = 2.6f;
         [SerializeField] float lookSensitivity = 0.1f;
+        [SerializeField] float stickLookDegreesPerSecond = 150f;
         [SerializeField] float gravity = -24f;
         [SerializeField] float maxPitch = 85f;
         [SerializeField] LayerMask groundMask = 1;
@@ -261,7 +262,8 @@ namespace ReefRescue.Player
             if (swimToggleCooldown > 0f) swimToggleCooldown = Mathf.Max(0f, swimToggleCooldown - dt);
             if (splashEventCooldown > 0f) splashEventCooldown = Mathf.Max(0f, splashEventCooldown - dt);
 
-            if (hasControl && look != null) Look(look.ReadValue<Vector2>() * lookSensitivity);
+            if (hasControl && look != null)
+                Look(LookDelta(look.ReadValue<Vector2>(), look.activeControl?.device is Pointer, lookSensitivity, stickLookDegreesPerSecond, dt));
 
             var input = MoveInput = hasControl && move != null ? move.ReadValue<Vector2>() : Vector2.zero;
             var upPressed = hasControl && up != null && up.IsPressed();
@@ -525,6 +527,9 @@ namespace ReefRescue.Player
             }
             UnderwaterChanged?.Invoke(underwater);
         }
+
+        public static Vector2 LookDelta(Vector2 raw, bool fromPointer, float pointerSensitivity, float stickDegreesPerSecond, float dt) =>
+            fromPointer ? raw * pointerSensitivity : raw * stickDegreesPerSecond * dt;
 
         public static bool IsBelowSurface(float y, float surfaceY) => y < surfaceY;
 
