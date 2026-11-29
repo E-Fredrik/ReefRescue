@@ -683,5 +683,20 @@ namespace ReefRescue.Tests
                 Assert.IsFalse(rig.Story.IsSequenceRunning);
             }
         }
+
+        [Test]
+        public void CardLettersPopPastFullSizeThenSettle()
+        {
+            Assert.AreEqual(0f, StoryOverlaysUi.LetterPopScale(0f));
+            Assert.Greater(StoryOverlaysUi.LetterPopScale(0.4f), 1.5f);
+            Assert.AreEqual(1f, StoryOverlaysUi.LetterPopScale(1f));
+            var previous = 0f;
+            for (var u = 0.02f; u < 0.4f; u += 0.02f)
+            {
+                var size = StoryOverlaysUi.LetterPopScale(u);
+                Assert.Greater(size, previous);
+                previous = size;
+            }
+        }
     }
 }

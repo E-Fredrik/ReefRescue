@@ -22,7 +22,7 @@ namespace ReefRescue.Reef
         [SerializeField, Range(0f, 2f)] private float shaftBrightness = 0.35f;
         [SerializeField] private Transform growthRoot;
         [SerializeField] private float growDistance = 3f;
-        [SerializeField] private float growSeconds = 2.4f;
+        [SerializeField] private float growSeconds = 4f;
         [SerializeField] private ParticleSystem sparkleRing;
         [SerializeField] private Color groundGlow = new Color(1f, 0.55f, 0.45f, 1f);
         [SerializeField] private float cameraClearance = 2.5f;
@@ -48,6 +48,7 @@ namespace ReefRescue.Reef
         Transform[] growth = Array.Empty<Transform>();
         Vector3[] growthScales = Array.Empty<Vector3>();
         Vector3[] growthRestPos = Array.Empty<Vector3>();
+        Quaternion[] growthRestRot = Array.Empty<Quaternion>();
         bool[] growthIsFlora = Array.Empty<bool>();
         CoralHealth[] growthCorals = Array.Empty<CoralHealth>();
         Renderer[][] growthRenderers = Array.Empty<Renderer[]>();
@@ -87,6 +88,7 @@ namespace ReefRescue.Reef
                 growth = new Transform[growthRoot.childCount];
                 growthScales = new Vector3[growth.Length];
                 growthRestPos = new Vector3[growth.Length];
+                growthRestRot = new Quaternion[growth.Length];
                 growthIsFlora = new bool[growth.Length];
                 growthCorals = new CoralHealth[growth.Length];
                 growthRenderers = new Renderer[growth.Length][];
@@ -96,6 +98,7 @@ namespace ReefRescue.Reef
                     growth[i] = child;
                     growthScales[i] = child.localScale;
                     growthRestPos[i] = child.localPosition;
+                    growthRestRot[i] = child.localRotation;
                     growthCorals[i] = child.GetComponentInChildren<CoralHealth>(true);
                     var n = child.name.ToLowerInvariant();
                     growthIsFlora[i] = growthCorals[i] == null && (n.Contains("kelp") || n.Contains("grass") || child.GetComponentInChildren<SwayOffset>(true) != null);
@@ -120,8 +123,22 @@ namespace ReefRescue.Reef
             }
             growthStart = NotStarted(growth.Length);
             forestStart = NotStarted(forestStalks.Length);
+            if (Application.isPlaying)
+            {
+                foreach (var piece in growth) KeepAnimatingWhileTiny(piece);
+                foreach (var stalk in forestStalks) KeepAnimatingWhileTiny(stalk);
+            }
             waveReach = ReachToCover(waveOrigin ? waveOrigin.position : transform.position, corals, growth, Mathf.Max(waveEdgeSoftness, growDistance, 7.5f));
             ApplyGrowth();
+        }
+
+        static void KeepAnimatingWhileTiny(Transform piece)
+        {
+            if (!piece) return;
+            foreach (var animator in piece.GetComponentsInChildren<Animator>(true))
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            foreach (var skinned in piece.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                skinned.updateWhenOffscreen = true;
         }
 
         public static float ReachToCover(Vector3 origin, IReadOnlyList<Component> first, IReadOnlyList<Component> second, float margin)
@@ -149,8 +166,21 @@ namespace ReefRescue.Reef
             return startTime < 0f ? 0f : Mathf.Clamp01((now - startTime) / Mathf.Max(0.01f, seconds));
         }
 
-        float Growth(float reached, float[] starts, int i) =>
-            IsPlaying && i < starts.Length ? TimedGrowth(reached, ref starts[i], (float)director.time, growSeconds) : reached;
+        float Growth(float reached, float[] starts, int i)
+        {
+            if (!IsPlaying || i >= starts.Length) return reached;
+            var now = (float)director.time;
+            if (reached > 0f && starts[i] < 0f) starts[i] = now;
+            var seconds = Mathf.Min(growSeconds, Mathf.Max(1f, (float)director.duration - 0.15f - starts[i]));
+            return TimedGrowth(reached, ref starts[i], now, seconds);
+        }
+
+        public static Quaternion GrowthSway(float t, int seed)
+        {
+            var settle = 1f - Mathf.Clamp01(t);
+            var phase = seed * 1.7f;
+            return Quaternion.Euler(Mathf.Sin(t * Mathf.PI * 3f + phase) * 9f * settle, 0f, Mathf.Cos(t * Mathf.PI * 2.4f + phase) * 7f * settle);
+        }
 
         public static float GrowAmount(float distance, float waveRadius, float growDistance) =>
             Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((waveRadius - distance) / Mathf.Max(0.01f, growDistance)));
@@ -159,9 +189,8 @@ namespace ReefRescue.Reef
         {
             t = Mathf.Clamp01(t);
             if (t <= 0.001f) return Vector3.zero;
-            var inv = 1f - t;
-            var easeY = 1f - inv * inv * inv;
-            var easeXZ = Mathf.Lerp(0.22f, 1f, Mathf.SmoothStep(0f, 1f, t));
+            var easeY = Mathf.SmoothStep(0f, 1f, t);
+            var easeXZ = Mathf.Lerp(0.2f, 1f, t * t);
             return new Vector3(fullScale.x * easeXZ, fullScale.y * easeY, fullScale.z * easeXZ);
         }
 
@@ -180,9 +209,7 @@ namespace ReefRescue.Reef
                 localPos = restLocalPos - Vector3.up * sinkDepth;
                 return;
             }
-            var inv = 1f - t;
-            var rise = 1f - inv * inv * inv;
-            // Gentle 5% organic bloom overshoot that settles cleanly at 1.0
+            var rise = Mathf.SmoothStep(0f, 1f, t);
             var overshoot = t + Mathf.Sin(t * Mathf.PI) * 0.06f * (1f - t * 0.5f);
             var xzScale = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(overshoot));
             var yScale = Mathf.Lerp(0.15f, 1f, rise);
@@ -223,6 +250,7 @@ namespace ReefRescue.Reef
                 if (growthIsFlora != null && i < growthIsFlora.Length && growthIsFlora[i])
                 {
                     growth[i].localPosition = growthRestPos[i];
+                    growth[i].localRotation = growthRestRot[i] * GrowthSway(amount, i);
                     growth[i].localScale = EvaluateKelpGrowthScale(growthScales[i], amount);
                     growth[i].gameObject.SetActive(amount > 0.001f);
                     if (amount > 0.001f && growthRenderers != null && i < growthRenderers.Length)
@@ -245,7 +273,7 @@ namespace ReefRescue.Reef
                 var flat = forestStalks[i].position - origin;
                 flat.y = 0f;
                 var amount = Growth(wave >= 0.999f && !IsPlaying ? 1f : GrowAmount(flat.magnitude, activeRadius, effectiveGrow), forestStart, i);
-                var heightFactor = Mathf.Lerp(0.18f, 1.0f, 1f - Mathf.Pow(1f - amount, 3f));
+                var heightFactor = Mathf.Lerp(0.18f, 1.0f, Mathf.SmoothStep(0f, 1f, amount));
                 var widthFactor = Mathf.Lerp(0.55f, 1.0f, Mathf.SmoothStep(0f, 1f, amount));
                 var baseScale = forestScales[i];
                 forestStalks[i].localScale = new Vector3(baseScale.x * widthFactor, baseScale.y * heightFactor, baseScale.z * widthFactor);

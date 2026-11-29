@@ -485,6 +485,11 @@ namespace ReefRescue.Story
             if (seconds > 0f) yield return new WaitForSeconds(seconds);
         }
 
+        IEnumerator CardWait(float tunedSeconds) =>
+            Wait(Mathf.Max(tunedSeconds, overlays ? overlays.CardSpellSecondsLeft + CardReadSeconds : 0f));
+
+        const float CardReadSeconds = 1.6f;
+
         static IEnumerator WaitForHealAnimation(ZoneHealedSequence sequence)
         {
             if (!sequence) yield break;
@@ -541,14 +546,14 @@ namespace ReefRescue.Story
                     EnterStep(StoryStep.RainCard);
                     if (audioManager) audioManager.PlayRainStorm(1f);
                     if (script) ShowCard(script.RainCard);
-                    yield return Wait(tuning ? tuning.RainCardSeconds : 0f);
+                    yield return CardWait(tuning ? tuning.RainCardSeconds : 0f);
                     ApplyRainNightOutcome();
                 }
                 PlacePlayerAtTower(ivanTransform);
                 EnterStep(StoryStep.MorningCard);
                 if (audioManager) audioManager.PlayRainStorm(0f);
                 if (script) ShowCard(script.MorningCard);
-                yield return Wait(tuning ? tuning.MorningCardSeconds : 0f);
+                yield return CardWait(tuning ? tuning.MorningCardSeconds : 0f);
                 if (overlays) overlays.HideCard();
                 if (script) ShowBanner(script.Chapter2Banner);
                 EnterStep(StoryStep.Chapter2Lines);
@@ -599,7 +604,7 @@ namespace ReefRescue.Story
                 if (script) ShowCard(script.RadioWakeCard);
                 if (overlays) overlays.SetFade(0f);
                 if (audioManager) audioManager.PlayOneShot(CreatureSounds.RadioBeep, 0.75f);
-                yield return Wait(tuning ? tuning.RadioWakeCardSeconds : 0f);
+                yield return CardWait(tuning ? tuning.RadioWakeCardSeconds : 0f);
                 if (overlays) overlays.HideCard();
                 ApplyChapter3Outcome();
                 if (script) ShowBanner(script.Chapter3Banner);
@@ -781,7 +786,7 @@ namespace ReefRescue.Story
                 {
                     EnterStep(StoryStep.SeasonLaterCard);
                     ShowCard(script.SeasonLaterCard);
-                    yield return Wait(tuning ? tuning.SeasonLaterCardSeconds : 0f);
+                    yield return CardWait(tuning ? tuning.SeasonLaterCardSeconds : 0f);
                     if (overlays) overlays.HideCard();
                 }
                 EnterStep(StoryStep.EndingFlyover);

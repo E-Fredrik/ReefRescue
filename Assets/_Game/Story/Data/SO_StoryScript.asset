@@ -26,12 +26,12 @@ MonoBehaviour:
     sub: ""
   rainCard:
     eyebrow: "NIGHTFALL \xB7 PELANGI BAY"
-    title: "Heavy rain sweeps down from the hills..."
-    sub: "Town runoff floods through the storm drain into the lagoon."
+    title: "That night, heavy rain pours down from the hills..."
+    sub: "Runoff from the town rushes through the storm drain, carrying cups and wrappers back into the lagoon."
   morningCard:
     eyebrow: "NEXT MORNING"
     title: "The storm has passed."
-    sub: "Ivan is waiting at the lifeguard tower."
+    sub: "Fresh trash has washed into the lagoon overnight. Ivan is waiting at the lifeguard tower."
   radioWakeCard:
     eyebrow: "THAT NIGHT \xB7 LIFEGUARD STATION"
     title: "Your radio crackles you awake..."

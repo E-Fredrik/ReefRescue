@@ -35,7 +35,7 @@
     right: 0;
     top: 0;
     bottom: 0;
-    background-color: rgba(8, 16, 28, 0.94);
+    background-color: rgb(0, 0, 0);
     align-items: center;
     justify-content: center;
     padding: 60px;
@@ -394,4 +394,34 @@
     translate: 0 18px;
     transition-delay: 0s;
     transition-duration: 0.4s;
+}
+
+.spell-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 1300px;
+}
+
+.spell-word {
+    flex-direction: row;
+}
+
+.rain-eyebrow .spell-word {
+    margin-right: 10px;
+}
+
+.rain-title .spell-word {
+    margin-right: 16px;
+}
+
+.rain-sub .spell-word {
+    margin-right: 7px;
+}
+
+.spell-row .spell-letter {
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    scale: 0 0;
 }
