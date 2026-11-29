@@ -437,6 +437,7 @@ namespace ReefRescue.Player
             {
                 targetPos += surfRootOff * surfaceSwimBlend;
                 targetRotEuler += surfRootEuler * surfaceSwimBlend;
+                ApplySurfaceLookUpCompensation(swim.Pitch, surfaceSwimBlend, ref targetPos, ref targetRotEuler);
             }
 
             EvaluateSeatedPose(
@@ -814,6 +815,19 @@ namespace ReefRescue.Player
         public static bool IsStroking(bool swimming, Vector2 moveInput) => swimming && moveInput.sqrMagnitude > 0.01f;
 
         public static bool IsSurfaceSwimming(bool swimming, bool underwater) => swimming && !underwater;
+
+        public static void ApplySurfaceLookUpCompensation(
+            float pitchDegrees,
+            float surfaceBlend,
+            ref Vector3 rootOffset,
+            ref Vector3 rootEuler)
+        {
+            if (surfaceBlend <= 0.005f || pitchDegrees >= -8f) return;
+            var lookUp01 = Mathf.InverseLerp(-8f, -65f, pitchDegrees);
+            rootEuler.x += lookUp01 * 38f * surfaceBlend;
+            rootOffset.y -= lookUp01 * 0.14f * surfaceBlend;
+            rootOffset.z -= lookUp01 * 0.03f * surfaceBlend;
+        }
 
         public static bool IsStrokingUnderwater(bool swimming, bool underwater, Vector2 moveInput) =>
             swimming && underwater && moveInput.sqrMagnitude > 0.01f;

@@ -14,6 +14,8 @@ namespace ReefRescue.Player
         static AudioClip jump;
         static AudioClip land;
         static AudioClip swimStroke;
+        static AudioClip surfaceStroke;
+        static AudioClip waterWade;
         static AudioClip diveSplash;
         static AudioClip surfaceBreach;
         static AudioClip regulatorBubble;
@@ -28,7 +30,9 @@ namespace ReefRescue.Player
         public static AudioClip WoodStep => woodStep ? woodStep : woodStep = BuildNoiseToneClip("WoodStep", 0.08f, 190f, 110f, 0.025f, 0.10f);
         public static AudioClip Jump => jump ? jump : jump = BuildNoiseToneClip("PlayerJump", 0.14f, 220f, 420f, 0.06f, 0.08f);
         public static AudioClip Land => land ? land : land = BuildNoiseToneClip("PlayerLand", 0.15f, 130f, 55f, 0.05f, 0.20f);
-        public static AudioClip SwimStroke => swimStroke ? swimStroke : swimStroke = BuildFilteredNoiseClip("SwimStroke", 0.28f, 0.18f, 520f);
+        public static AudioClip SwimStroke => swimStroke ? swimStroke : swimStroke = BuildUnderwaterGlideClip("SwimStroke", 0.48f);
+        public static AudioClip SurfaceStroke => surfaceStroke ? surfaceStroke : surfaceStroke = BuildSurfaceStrokeClip("SurfaceStroke", 0.34f);
+        public static AudioClip WaterWade => waterWade ? waterWade : waterWade = BuildWaterWadeClip("WaterWade", 0.24f);
         public static AudioClip DiveSplash => diveSplash ? diveSplash : diveSplash = BuildSplashClip("DiveSplash", 0.42f, true);
         public static AudioClip SurfaceBreach => surfaceBreach ? surfaceBreach : surfaceBreach = BuildSplashClip("SurfaceBreach", 0.36f, false);
         public static AudioClip RegulatorBubble => regulatorBubble ? regulatorBubble : regulatorBubble = RescueClip("RegulatorBubble",
@@ -113,6 +117,96 @@ namespace ReefRescue.Player
                 var env = Mathf.Clamp01(t / 0.01f) * Mathf.Exp(-t / (seconds * 0.42f));
                 samples[i] = Mathf.Clamp((lp * 0.42f + Mathf.Sin(phase) * 0.14f) * env, -0.8f, 0.8f);
             }
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        static AudioClip BuildUnderwaterGlideClip(string name, float seconds)
+        {
+            var len = Mathf.Max(1, (int)(seconds * SampleRate));
+            var samples = new float[len];
+            var seed = (uint)(name.GetHashCode() ^ 0x6B4E913Du);
+            var lp1 = 0f;
+            var lp2 = 0f;
+            var swirlPhase = 0f;
+            var bubblePhase = 0f;
+
+            for (var i = 0; i < len; i++)
+            {
+                var p = (float)i / len;
+                var cutoffHz = Mathf.Lerp(175f, 88f, p);
+                var alpha = Mathf.Clamp01((2f * Mathf.PI * cutoffHz / SampleRate) / (1f + 2f * Mathf.PI * cutoffHz / SampleRate));
+                seed = seed * 1664525u + 1013904223u;
+                var white = ((seed >> 8) / 16777216f) * 2f - 1f;
+                lp1 += alpha * (white - lp1);
+                lp2 += alpha * (lp1 - lp2);
+
+                swirlPhase += 2f * Mathf.PI * Mathf.Lerp(68f, 42f, p) / SampleRate;
+                var swirl = Mathf.Sin(swirlPhase) * 0.09f;
+
+                var bubbleHz = p < 0.55f ? Mathf.Lerp(280f, 420f, p / 0.55f) : Mathf.Lerp(320f, 490f, (p - 0.55f) / 0.45f);
+                bubblePhase += 2f * Mathf.PI * bubbleHz / SampleRate;
+                var bubbleEnv = Mathf.Exp(-Mathf.Pow((p - 0.36f) / 0.09f, 2f)) + 0.65f * Mathf.Exp(-Mathf.Pow((p - 0.68f) / 0.08f, 2f));
+                var bubble = Mathf.Sin(bubblePhase) * bubbleEnv * 0.055f;
+
+                var bell = Mathf.Sin(Mathf.PI * p);
+                var env = bell * bell;
+                samples[i] = Mathf.Clamp((lp2 * 2.4f + swirl + bubble) * env * 0.52f, -0.7f, 0.7f);
+            }
+
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        static AudioClip BuildSurfaceStrokeClip(string name, float seconds)
+        {
+            var len = Mathf.Max(1, (int)(seconds * SampleRate));
+            var samples = new float[len];
+            var seed = (uint)(name.GetHashCode() ^ 0x4A91E2F3u);
+            var lp = 0f;
+            var phase = 0f;
+
+            for (var i = 0; i < len; i++)
+            {
+                var p = (float)i / len;
+                var cutoffHz = p < 0.4f ? Mathf.Lerp(260f, 680f, p / 0.4f) : Mathf.Lerp(680f, 220f, (p - 0.4f) / 0.6f);
+                var alpha = Mathf.Clamp01((2f * Mathf.PI * cutoffHz / SampleRate) / (1f + 2f * Mathf.PI * cutoffHz / SampleRate));
+                seed = seed * 1664525u + 1013904223u;
+                var white = ((seed >> 8) / 16777216f) * 2f - 1f;
+                lp += alpha * (white - lp);
+
+                phase += 2f * Mathf.PI * Mathf.Lerp(210f, 340f, p) / SampleRate;
+                var env = Mathf.Sin(Mathf.PI * p) * Mathf.Exp(-p * 0.85f);
+                samples[i] = Mathf.Clamp((lp * 0.85f + Mathf.Sin(phase) * 0.05f) * env * 0.55f, -0.7f, 0.7f);
+            }
+
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        static AudioClip BuildWaterWadeClip(string name, float seconds)
+        {
+            var len = Mathf.Max(1, (int)(seconds * SampleRate));
+            var samples = new float[len];
+            var seed = (uint)(name.GetHashCode() ^ 0x1F83D9ABu);
+            var lp = 0f;
+
+            for (var i = 0; i < len; i++)
+            {
+                var p = (float)i / len;
+                var cutoffHz = Mathf.Lerp(420f, 180f, p);
+                var alpha = Mathf.Clamp01((2f * Mathf.PI * cutoffHz / SampleRate) / (1f + 2f * Mathf.PI * cutoffHz / SampleRate));
+                seed = seed * 1664525u + 1013904223u;
+                var white = ((seed >> 8) / 16777216f) * 2f - 1f;
+                lp += alpha * (white - lp);
+
+                var env = Mathf.Sin(Mathf.PI * p) * Mathf.Exp(-p * 1.1f);
+                samples[i] = Mathf.Clamp(lp * env * 0.58f, -0.7f, 0.7f);
+            }
+
             var clip = AudioClip.Create(name, len, 1, SampleRate, false);
             clip.SetData(samples, 0);
             return clip;

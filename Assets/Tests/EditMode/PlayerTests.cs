@@ -1134,5 +1134,58 @@ namespace ReefRescue.Tests
         [TestCase(800f, 400f, 240f)]
         public void BigMapShrinksToFitShortScreens(float width, float height, float expected) =>
             Assert.AreEqual(expected, WorldMap.BigMapSize(width, height, 176f, 32f, 240f, 760f), 0.01f);
+
+        [Test]
+        public void MinimapUsesSquareStyleInsteadOfCircle()
+        {
+            var uss = System.IO.File.ReadAllText("Assets/_Game/Player/UI/Ui.uss");
+            Assert.IsFalse(uss.Contains("border-radius: 106px"), "Minimap must not use circular border-radius");
+            Assert.IsTrue(uss.Contains("width: 236px;"), "Minimap card should be square");
+            Assert.IsTrue(uss.Contains("border-radius: 8px;"), "Minimap should use subtle square corner radius");
+        }
+
+        [Test]
+        public void LookingUpAtSurfaceStaysCalmlyOnSurfaceUntilDeliberateDive()
+        {
+            Assert.IsFalse(SwimController.WantsDiveFromSurface(false, -65f, 1f), "Looking up and pressing W must keep player on surface");
+            Assert.IsTrue(SwimController.WantsDiveFromSurface(true, -65f, 0f), "Crouch/Dive key dives intentionally");
+            Assert.IsTrue(SwimController.WantsDiveFromSurface(false, 35f, 1f), "Looking steeply down + forward dives intentionally");
+
+            Assert.IsFalse(SwimController.CanExitWaterToGround(true, -8.0f, 1.8f, 0f), "Deep seabed must never exit swimming into walking gravity");
+            Assert.IsTrue(SwimController.CanExitWaterToGround(true, -0.5f, 1.8f, 0f), "Shallow shore/ledge allows exiting water onto feet");
+
+            var velAtSurface = SwimController.ComputeSurfaceVerticalVelocity(-0.12f, -0.18f, 1.5f, 5.5f, false, 2.5f);
+            Assert.LessOrEqual(velAtSurface, 0f, "Looking up at surface never launches diver out of water");
+
+            var velDive = SwimController.ComputeSurfaceVerticalVelocity(-0.18f, -0.18f, 0f, 5.5f, true, -2.0f);
+            Assert.Less(velDive, 0f, "Deliberate dive accelerates cleanly underwater");
+
+            var off = Vector3.zero;
+            var euler = new Vector3(17f, 0f, 0f);
+            DiverArms.ApplySurfaceLookUpCompensation(-55f, 1f, ref off, ref euler);
+            Assert.Greater(euler.x, 25f, "Looking up pitches surface arms down toward waterline");
+            Assert.Less(off.y, -0.05f);
+        }
+
+        [Test]
+        public void UnderwaterOceanFloorNeverPlaysLandFootsteps()
+        {
+            Assert.AreEqual(
+                GameAudioManager.MovementSoundKind.UnderwaterSwim,
+                GameAudioManager.ResolveMovementSoundKind(isSwimming: true, isUnderwater: true, isGrounded: true, isMoving: true, feetY: -8f, waterSurfaceY: 0f));
+            Assert.AreEqual(
+                GameAudioManager.MovementSoundKind.SurfaceSwim,
+                GameAudioManager.ResolveMovementSoundKind(isSwimming: true, isUnderwater: false, isGrounded: false, isMoving: true, feetY: -1.1f, waterSurfaceY: 0f));
+            Assert.AreEqual(
+                GameAudioManager.MovementSoundKind.WaterWade,
+                GameAudioManager.ResolveMovementSoundKind(isSwimming: false, isUnderwater: false, isGrounded: true, isMoving: true, feetY: -0.4f, waterSurfaceY: 0f));
+            Assert.AreEqual(
+                GameAudioManager.MovementSoundKind.LandStep,
+                GameAudioManager.ResolveMovementSoundKind(isSwimming: false, isUnderwater: false, isGrounded: true, isMoving: true, feetY: 0.5f, waterSurfaceY: 0f));
+
+            Assert.IsNotNull(PlayerSounds.SwimStroke);
+            Assert.IsNotNull(PlayerSounds.SurfaceStroke);
+            Assert.IsNotNull(PlayerSounds.WaterWade);
+        }
     }
 }

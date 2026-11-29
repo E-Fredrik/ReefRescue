@@ -14,9 +14,12 @@ namespace ReefRescue.Editor
         const string MainScenePath = "Assets/Scenes/Main.unity";
         const string SlopeMeshPath = "Assets/_Game/Reef/Meshes/SM_LagoonSlope.asset";
         const string SlopeMatPath = "Assets/_Game/Reef/Materials/M_LagoonSlope.mat";
-        const string SlopeShaderName = "Reef Rescue/Beach Sand Slope";
+        const string SeabedBlendMatPath = "Assets/_Game/Reef/Materials/M_SeabedBlend.mat";
         const string CausticsMatPath = "Assets/_Game/Reef/Materials/M_Caustics.mat";
         const float SlopeLength = 27.0f;
+        const float MainDescentLength = 24.5f;
+        const float OverlapEndLength = 31.0f;
+        const int XSubdiv = 4;
 
         [MenuItem("Reef Rescue/Rebuild Lagoon Slope")]
         public static void BuildAndApply()
@@ -29,16 +32,21 @@ namespace ReefRescue.Editor
                 if (shorePoints.Count < 10)
                     throw new InvalidOperationException($"Expected at least 10 shoreline vertices on SM_BeachSand, found {shorePoints.Count}.");
 
-                var seabedFloorY = SampleSeabedHeights(shorePoints, out var seabedNormals, out var seabedCols);
+                SubdivideShoreProfile(
+                    shorePoints, beachSlopes, shoreUVs,
+                    out var subShorePoints, out var subSlopes, out var subUVs);
+
+                var seabedFloorY = SampleSeabedHeights(subShorePoints, out var seabedNormals, out var seabedCols);
                 var seabedUvY = SampleSeabedSandUvY();
-                var minShoreUvY = shoreUVs.Min(u => u.y);
-                var maxShoreUvY = shoreUVs.Max(u => u.y);
+                var minShoreUvY = subUVs.Min(u => u.y);
+                var maxShoreUvY = subUVs.Max(u => u.y);
                 Debug.Log($"[LagoonSlopeBuilder] Sampled sand palette UVs: shoreUV.y=[{minShoreUvY:F4}, {maxShoreUvY:F4}], seabedUV.y={seabedUvY:F4}");
 
-                var slopeMesh = BuildSlopeMesh(shorePoints, beachSlopes, shoreUVs, seabedUvY, seabedFloorY, seabedNormals, seabedCols);
+                var slopeMesh = BuildSlopeMesh(subShorePoints, subSlopes, subUVs, seabedUvY, seabedFloorY, seabedNormals, seabedCols);
                 var savedMesh = SaveMeshAsset(slopeMesh);
-                var slopeMat = EnsureSlopeMaterial();
-                ApplyToSceneSlope(savedMesh, slopeMat);
+                EnsureSlopeMaterial();
+                var seabedBlendMat = AssetDatabase.LoadAssetAtPath<Material>(SeabedBlendMatPath);
+                ApplyToSceneSlope(savedMesh, seabedBlendMat ? seabedBlendMat : EnsureSlopeMaterial());
 
                 SeatSlopeTrash(savedMesh);
                 CheckTrashClearance(savedMesh);
@@ -49,13 +57,41 @@ namespace ReefRescue.Editor
 
                 var minShoreY = shorePoints.Min(p => p.y);
                 var maxShoreY = shorePoints.Max(p => p.y);
-                Debug.Log($"[LagoonSlopeBuilder] Built smooth SM_LagoonSlope: shorePoints={shorePoints.Count}, verts={savedMesh.vertexCount}, shoreY=[{minShoreY:F3}, {maxShoreY:F3}], bounds={savedMesh.bounds}");
+                Debug.Log($"[LagoonSlopeBuilder] Built seamless SM_LagoonSlope: cols={subShorePoints.Count}, verts={savedMesh.vertexCount}, shoreY=[{minShoreY:F3}, {maxShoreY:F3}], bounds={savedMesh.bounds}");
             }
             catch (Exception ex)
             {
                 Debug.LogError($"[LagoonSlopeBuilder] Failed: {ex}");
                 throw;
             }
+        }
+
+        static void SubdivideShoreProfile(
+            List<Vector3> points,
+            List<float> slopes,
+            List<Vector2> uvs,
+            out List<Vector3> outPoints,
+            out List<float> outSlopes,
+            out List<Vector2> outUVs)
+        {
+            var cap = (points.Count - 1) * XSubdiv + 1;
+            outPoints = new List<Vector3>(cap);
+            outSlopes = new List<float>(cap);
+            outUVs = new List<Vector2>(cap);
+
+            for (var i = 0; i < points.Count - 1; i++)
+            {
+                for (var s = 0; s < XSubdiv; s++)
+                {
+                    var t = s / (float)XSubdiv;
+                    outPoints.Add(Vector3.Lerp(points[i], points[i + 1], t));
+                    outSlopes.Add(Mathf.Lerp(slopes[i], slopes[i + 1], t));
+                    outUVs.Add(Vector2.Lerp(uvs[i], uvs[i + 1], t));
+                }
+            }
+            outPoints.Add(points[points.Count - 1]);
+            outSlopes.Add(slopes[slopes.Count - 1]);
+            outUVs.Add(uvs[uvs.Count - 1]);
         }
 
         static MeshFilter FindBeachSand()
@@ -163,16 +199,38 @@ namespace ReefRescue.Editor
             return result;
         }
 
+        static GameObject FindZone1SeabedLagoon()
+        {
+            GameObject best = null;
+            var bestDist = float.MaxValue;
+            foreach (var tf in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                if (tf.name != "P_Seabed_Lagoon") continue;
+                var d = Mathf.Abs(tf.position.z - 55f);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = tf.gameObject;
+                }
+            }
+            return best;
+        }
+
         static float SampleSeabedSurface(Collider[] seabedCols, float x, float z, float fallbackY, out Vector3 hitNormal)
         {
-            var ray = new Ray(new Vector3(x, 5f, z), Vector3.down);
-            foreach (var c in seabedCols)
+            if (seabedCols != null && seabedCols.Length > 0)
             {
-                if (!c || !c.enabled) continue;
-                if (c.Raycast(ray, out var hit, 30f))
+                var sampleX = Mathf.Clamp(x, -35.0f, 35.0f);
+                var sampleZ = Mathf.Max(z, 25.05f);
+                var ray = new Ray(new Vector3(sampleX, 5f, sampleZ), Vector3.down);
+                foreach (var c in seabedCols)
                 {
-                    hitNormal = hit.normal.sqrMagnitude > 1e-4f ? hit.normal.normalized : Vector3.up;
-                    return hit.point.y;
+                    if (!c || !c.enabled) continue;
+                    if (c.Raycast(ray, out var hit, 30f))
+                    {
+                        hitNormal = hit.normal.sqrMagnitude > 1e-4f ? hit.normal.normalized : Vector3.up;
+                        return hit.point.y;
+                    }
                 }
             }
             hitNormal = Vector3.up;
@@ -184,18 +242,18 @@ namespace ReefRescue.Editor
             var heights = new float[shorePoints.Count];
             normals = new Vector3[shorePoints.Count];
             var shoreZ = shorePoints[0].z;
-            var seabed = GameObject.Find("P_Seabed_Lagoon");
+            var seabed = FindZone1SeabedLagoon();
             cols = seabed ? seabed.GetComponentsInChildren<Collider>(true) : Array.Empty<Collider>();
             Physics.SyncTransforms();
 
             for (var i = 0; i < shorePoints.Count; i++)
-                heights[i] = SampleSeabedSurface(cols, shorePoints[i].x, shoreZ + SlopeLength, -7.86f, out normals[i]);
+                heights[i] = SampleSeabedSurface(cols, shorePoints[i].x, shoreZ + 25.1f, -7.86f, out normals[i]);
             return heights;
         }
 
         static float SampleSeabedSandUvY()
         {
-            var seabed = GameObject.Find("P_Seabed_Lagoon");
+            var seabed = FindZone1SeabedLagoon();
             if (seabed)
             {
                 var mf = seabed.GetComponentInChildren<MeshFilter>(true);
@@ -233,38 +291,53 @@ namespace ReefRescue.Editor
             var nx = shorePoints.Count;
             var shoreZ = shorePoints[0].z;
 
-            // Smooth dense Z profile:
+            // Seamless profile:
             // row 0: tucked skirt under beach (-0.85m)
-            // row 1: exact shoreZ (t = 0)
-            // rows 2..53: 52 dense samples across shoreZ .. shoreZ + SlopeLength (denser at crest and toe)
-            // rows 54..55: gentle flat seabed skirt under P_Seabed_Lagoon
-            var zList = new List<float>(60);
+            // row 1: exact shoreZ
+            // rows 2..47: smooth asymptotic descent reaching sea floor height before z=25.0 P_Seabed_Lagoon border
+            // rows 48..63: dense undulating toe overlapping z=[24.5..31.0] & matching exact P_Seabed_Lagoon relief + normals
+            // row 64: gentle buried tuck past z=31.0 (w.z > 27 && w.y < -8.0)
+            var zList = new List<float>(70);
             zList.Add(shoreZ - 0.85f);
             zList.Add(shoreZ);
-            const int spanSamples = 52;
-            for (var k = 1; k <= spanSamples; k++)
+            const int mainDescentSamples = 46;
+            for (var k = 1; k <= mainDescentSamples; k++)
             {
-                var u = k / (float)spanSamples;
-                var warped = u - 0.055f * Mathf.Sin(2f * Mathf.PI * u);
-                zList.Add(shoreZ + Mathf.Clamp01(warped) * SlopeLength);
+                var u = k / (float)mainDescentSamples;
+                var warped = u - 0.045f * Mathf.Sin(2f * Mathf.PI * u);
+                zList.Add(shoreZ + Mathf.Clamp01(warped) * MainDescentLength);
             }
-            zList.Add(shoreZ + SlopeLength + 0.9f);
-            zList.Add(shoreZ + SlopeLength + 2.2f);
+            var overlapStartIdx = 1 + mainDescentSamples; // row at z = shoreZ + MainDescentLength
+            const int overlapSamples = 16;
+            for (var k = 1; k <= overlapSamples; k++)
+            {
+                var u = k / (float)overlapSamples;
+                zList.Add(shoreZ + Mathf.Lerp(MainDescentLength, OverlapEndLength, u));
+            }
+            var overlapEndIdx = overlapStartIdx + overlapSamples;
+            zList.Add(shoreZ + OverlapEndLength + 1.1f);
 
             var nz = zList.Count;
             var gridPos = new Vector3[nx, nz];
+            var sampledSeabedNormals = new Vector3[nx, nz];
             for (var ix = 0; ix < nx; ix++)
             {
                 var x = shorePoints[ix].x;
                 var yShore = shorePoints[ix].y;
                 var yFloor = seabedFloorY[ix];
-                var m0 = Mathf.Clamp(beachSlopes[ix] * SlopeLength, -1.6f, 0.2f);
+                var m0 = Mathf.Clamp(beachSlopes[ix] * MainDescentLength, -1.5f, 0.2f);
                 var m1 = 0f;
+                var zCross = shoreZ + 27.6f + 1.2f * Mathf.Sin(x * 0.19f) + 0.7f * Mathf.Cos(x * 0.43f);
+                var overlapSpan = Mathf.Max(2.5f, (zCross - (shoreZ + MainDescentLength)) / 0.28f);
 
                 for (var iz = 0; iz < nz; iz++)
                 {
                     var z = zList[iz];
                     float y;
+                    sampledSeabedNormals[ix, iz] = (seabedNormals != null && ix < seabedNormals.Length && seabedNormals[ix].sqrMagnitude > 1e-4f)
+                        ? seabedNormals[ix]
+                        : Vector3.up;
+
                     if (iz == 0)
                     {
                         y = yShore - 0.14f;
@@ -273,48 +346,55 @@ namespace ReefRescue.Editor
                     {
                         y = yShore;
                     }
-                    else if (iz <= spanSamples + 1)
+                    else if (iz <= overlapStartIdx)
                     {
-                        var t = Mathf.Clamp01((z - shoreZ) / SlopeLength);
+                        var t = Mathf.Clamp01((z - shoreZ) / MainDescentLength);
                         var t2 = t * t;
                         var t3 = t2 * t;
                         var h00 = 2f * t3 - 3f * t2 + 1f;
                         var h10 = t3 - 2f * t2 + t;
                         var h01 = -2f * t3 + 3f * t2;
                         var h11 = t3 - t2;
-                        var yBase = h00 * yShore + h10 * m0 + h01 * yFloor + h11 * m1;
+                        var yEndDescent = yFloor + 0.045f;
+                        var yBase = h00 * yShore + h10 * m0 + h01 * yEndDescent + h11 * m1;
 
                         var env = Mathf.Sin(Mathf.PI * t);
                         env *= env;
-                        var sandbar = 0.06f * env * Mathf.Sin(x * 0.14f + z * 0.11f)
-                                    + 0.025f * env * Mathf.Cos(x * 0.39f - z * 0.31f);
+                        var sandbar = 0.055f * env * Mathf.Sin(x * 0.14f + z * 0.11f)
+                                    + 0.022f * env * Mathf.Cos(x * 0.39f - z * 0.31f);
                         y = yBase + sandbar;
 
-                        // Smoothly conform the toe onto actual P_Seabed_Lagoon relief (Z >= 25.0)
-                        if (z >= shoreZ + SlopeLength - 2.4f && seabedCols != null && seabedCols.Length > 0)
+                        if (z >= shoreZ + MainDescentLength - 4.0f)
                         {
-                            var exactSeabedY = SampleSeabedSurface(seabedCols, x, z, yFloor, out _);
-                            var w = Mathf.SmoothStep(shoreZ + SlopeLength - 2.4f, shoreZ + SlopeLength, z);
-                            y = Mathf.Lerp(y, exactSeabedY + 0.008f * (1f - w), w);
+                            var exactY = SampleSeabedSurface(seabedCols, x, z, yFloor, out var exactN);
+                            sampledSeabedNormals[ix, iz] = exactN;
+                            var w = Mathf.SmoothStep(shoreZ + MainDescentLength - 4.0f, shoreZ + MainDescentLength, z);
+                            y = Mathf.Lerp(y, exactY + 0.045f, w);
                         }
                     }
-                    else if (iz == nz - 2)
+                    else if (iz <= overlapEndIdx)
                     {
-                        y = yFloor - 0.20f;
+                        var exactY = SampleSeabedSurface(seabedCols, x, z, yFloor, out var exactN);
+                        sampledSeabedNormals[ix, iz] = exactN;
+                        var uOverlap = Mathf.Clamp01((z - (shoreZ + MainDescentLength)) / overlapSpan);
+                        var offset = Mathf.Lerp(0.045f, -0.22f, Mathf.SmoothStep(0f, 1f, uOverlap));
+                        y = exactY + offset;
                     }
                     else
                     {
-                        y = yFloor - 0.45f;
+                        var exactY = SampleSeabedSurface(seabedCols, x, z, yFloor, out var exactN);
+                        sampledSeabedNormals[ix, iz] = exactN;
+                        y = Mathf.Min(exactY - 0.32f, -8.35f);
                     }
                     gridPos[ix, iz] = new Vector3(x, y, z);
                 }
             }
 
-            // Compute smooth shared vertex normals ONLY across visible main slope rows (exclude buried skirts!)
+            // Compute smooth shared vertex normals across visible surface rows
             var gridNormals = new Vector3[nx, nz];
             for (var ix = 0; ix < nx - 1; ix++)
             {
-                for (var iz = 1; iz < spanSamples + 1; iz++)
+                for (var iz = 1; iz < overlapEndIdx; iz++)
                 {
                     var p00 = gridPos[ix, iz];
                     var p10 = gridPos[ix + 1, iz];
@@ -345,9 +425,6 @@ namespace ReefRescue.Editor
             for (var ix = 0; ix < nx; ix++)
             {
                 var vShore = Mathf.Clamp(shoreUVs[ix].y < 0.248f ? shoreUVs[ix].y : 0.225f, SandUvMin, SandUvMax);
-                var nFloor = (seabedNormals != null && ix < seabedNormals.Length && seabedNormals[ix].sqrMagnitude > 1e-4f)
-                    ? seabedNormals[ix]
-                    : Vector3.up;
 
                 for (var iz = 0; iz < nz; iz++)
                 {
@@ -355,25 +432,26 @@ namespace ReefRescue.Editor
                     var p = gridPos[ix, iz];
                     vertices[idx] = p;
 
+                    var exactN = sampledSeabedNormals[ix, iz];
                     Vector3 n;
                     if (iz == 0)
                         n = gridNormals[ix, 1].sqrMagnitude > 1e-6f ? gridNormals[ix, 1].normalized : Vector3.up;
-                    else if (iz > spanSamples + 1)
-                        n = nFloor;
+                    else if (iz > overlapEndIdx)
+                        n = exactN;
                     else
                         n = gridNormals[ix, iz].sqrMagnitude > 1e-6f ? gridNormals[ix, iz].normalized : Vector3.up;
 
                     if (iz <= 1)
                         n = Vector3.Slerp(n, Vector3.up, 0.55f).normalized;
 
-                    var tSpan = iz <= 1 ? 0f : (iz <= spanSamples + 1 ? Mathf.Clamp01((zList[iz] - shoreZ) / SlopeLength) : 1f);
-                    if (tSpan >= 0.78f && iz <= spanSamples + 1)
+                    if (p.z >= shoreZ + MainDescentLength - 4.0f)
                     {
-                        var toeBlend = Mathf.SmoothStep(0.78f, 1.0f, tSpan);
-                        n = Vector3.Slerp(n, nFloor, toeBlend).normalized;
+                        var toeBlend = Mathf.SmoothStep(shoreZ + MainDescentLength - 4.0f, shoreZ + MainDescentLength, p.z);
+                        n = Vector3.Slerp(n, exactN, toeBlend).normalized;
                     }
                     normals[idx] = n;
 
+                    var tSpan = iz <= 1 ? 0f : Mathf.Clamp01((p.z - shoreZ) / MainDescentLength);
                     var v = Mathf.Clamp(Mathf.Lerp(vShore, vSeabed, tSpan), SandUvMin, SandUvMax);
                     var u = 0.06f + 0.88f * Mathf.PingPong(p.x * 0.035f + p.z * 0.025f, 1f);
                     uvs[idx] = new Vector2(u, v);

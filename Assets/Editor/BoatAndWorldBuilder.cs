@@ -106,9 +106,114 @@ namespace ReefRescue.Editor
             }
         }
 
+        [MenuItem("Reef Rescue/Apply Targeted Polish Updates")]
+        public static void ApplyAllTargetedPolishUpdates()
+        {
+            ApplyCoralBlendShader();
+            LagoonSlopeBuilder.BuildAndApply();
+            RebuildWaterAndSandWings();
+            FinalProjectBuilder.RebuildZone1To2Bridge();
+        }
+
+        [MenuItem("Reef Rescue/Apply Coral Blend Shader")]
+        public static void ApplyCoralBlendShader()
+        {
+            var coralShader = Shader.Find("Reef Rescue/Coral Blend");
+            if (!coralShader)
+                throw new InvalidOperationException("Could not find shader: Reef Rescue/Coral Blend");
+
+            string[] paths =
+            {
+                "Assets/_Game/Reef/Materials/M_Coral_Brain.mat",
+                "Assets/_Game/Reef/Materials/M_Coral_Branching.mat",
+                "Assets/_Game/Reef/Materials/M_Coral_Fan.mat",
+                "Assets/_Game/Reef/Materials/M_Coral_Table.mat"
+            };
+
+            foreach (var path in paths)
+            {
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (!mat) continue;
+                var bleached = mat.HasProperty("_BleachedMap") ? mat.GetTexture("_BleachedMap") : null;
+                var healthy = mat.HasProperty("_HealthyMap") ? mat.GetTexture("_HealthyMap") : null;
+                var smooth = mat.HasProperty("_Smoothness") ? mat.GetFloat("_Smoothness") : 0.2f;
+                var softness = mat.HasProperty("_WaveSoftness") ? mat.GetFloat("_WaveSoftness") : 3f;
+
+                mat.shader = coralShader;
+                if (bleached) mat.SetTexture("_BleachedMap", bleached);
+                if (healthy) mat.SetTexture("_HealthyMap", healthy);
+                mat.SetFloat("_Smoothness", smooth);
+                mat.SetFloat("_WaveSoftness", softness);
+                mat.SetColor("_HealthyTint", Color.white);
+                mat.SetFloat("_HueShift", 0f);
+                EditorUtility.SetDirty(mat);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[BoatAndWorldBuilder] Updated M_Coral_* materials to Reef Rescue/Coral Blend.");
+        }
+
+        [MenuItem("Reef Rescue/Rebuild Water & Sand Wings")]
+        public static void RebuildWaterAndSandWings()
+        {
+            var waterMesh = BuildWaterSurfaceMesh();
+            UpdateWaterSurfacePrefab(waterMesh);
+            var seabedMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat");
+            var causticsMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_Caustics.mat");
+            var wingMats = seabedMat && causticsMat ? new[] { seabedMat, causticsMat } : seabedMat ? new[] { seabedMat } : Array.Empty<Material>();
+
+            var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+            try
+            {
+                ApplyWaterSurfaceInScene(waterMesh);
+
+                var westWingMesh = BuildBeachWingMesh("SM_BeachWing_West", "Assets/_Game/Reef/Meshes/SM_BeachWing_West.asset", -39.5f, -130f, sampleWestEdge: true, SampleBeachSandEdgeProfile(true));
+                var eastWingMesh = BuildBeachWingMesh("SM_BeachWing_East", "Assets/_Game/Reef/Meshes/SM_BeachWing_East.asset", 39.5f, 130f, sampleWestEdge: false, SampleBeachSandEdgeProfile(false));
+                var flankWestMesh = BuildSeabedFlankMesh("SM_SeabedFlank_West", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_West.asset", -64f, -39f);
+                var flankEastMesh = BuildSeabedFlankMesh("SM_SeabedFlank_East", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_East.asset", 39f, 64f);
+
+                UpdateMeshChild("WorldBackdrop/CoastalTownAndHills/BeachSandWing_West", westWingMesh, wingMats);
+                UpdateMeshChild("WorldBackdrop/CoastalTownAndHills/BeachSandWing_East", eastWingMesh, wingMats);
+                UpdateMeshChild("WorldBackdrop/CoastalTownAndHills/SeabedFlank_West", flankWestMesh, wingMats);
+                UpdateMeshChild("WorldBackdrop/CoastalTownAndHills/SeabedFlank_East", flankEastMesh, wingMats);
+
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException($"Failed saving {MainScenePath}");
+
+                Debug.Log($"[BoatAndWorldBuilder] Rebuilt SM_WaterSurface ({waterMesh.vertexCount} verts) + M_SeabedBlend wings/flanks.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[BoatAndWorldBuilder] RebuildWaterAndSandWings failed: {ex}");
+                throw;
+            }
+        }
+
+        static void UpdateMeshChild(string hierarchyPath, Mesh mesh, Material[] materials)
+        {
+            var go = GameObject.Find(hierarchyPath);
+            if (!go) return;
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf) mf.sharedMesh = mesh;
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr && materials != null && materials.Length > 0)
+            {
+                mr.sharedMaterials = materials;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            var mc = go.GetComponent<MeshCollider>();
+            if (mc)
+            {
+                mc.sharedMesh = mesh;
+                mc.convex = false;
+                mc.isTrigger = false;
+            }
+            EditorUtility.SetDirty(go);
+        }
+
         static Mesh BuildWaterSurfaceMesh()
         {
-            var xCoords = BuildAxisCoords(-280f, -44f, 44f, 280f, 1.5f, 20.0f);
+            var xCoords = BuildAxisCoords(-280f, -120f, 120f, 280f, 1.75f, 20.0f);
             var zList = new List<float>();
             for (var z = -4.5f; z <= 12.01f; z += 0.35f) zList.Add(z);
             for (var z = 13.0f; z <= 42.01f; z += 2.0f) zList.Add(z);
@@ -247,6 +352,7 @@ namespace ReefRescue.Editor
             public Material pastelCream;
             public Material redBuoy;
             public Material slopeSand;
+            public Material caustics;
             public Material rockDropOff;
         }
 
@@ -269,7 +375,8 @@ namespace ReefRescue.Editor
                 grassHill = MakeLitMat("M_World_GrassHill", new Color(0.32f, 0.62f, 0.36f, 1f), 0.05f),
                 pastelCream = MakeLitMat("M_World_TownCream", new Color(0.94f, 0.89f, 0.78f, 1f), 0.08f),
                 redBuoy = MakeLitMat("M_World_RedBuoy", new Color(0.92f, 0.22f, 0.20f, 1f), 0.3f),
-                slopeSand = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_LagoonSlope.mat"),
+                slopeSand = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat"),
+                caustics = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_Caustics.mat"),
                 rockDropOff = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/World/M_World_CliffRock.mat")
             };
         }
@@ -869,10 +976,11 @@ namespace ReefRescue.Editor
             var zList = new List<float>();
             for (var z = -44f; z < 0f; z += 4f) zList.Add(z);
             zList.Add(0f);
-            for (var z = 1.5f; z <= 27f; z += 1.5f) zList.Add(z);
+            for (var z = 1.0f; z <= 27f; z += 1.0f) zList.Add(z);
             zList.Add(28.5f);
+            zList.Add(30.5f);
 
-            const int nx = 10;
+            const int nx = 24;
             var nz = zList.Count;
             var verts = new Vector3[nx * nz];
             var uvs = new Vector2[nx * nz];
@@ -885,7 +993,7 @@ namespace ReefRescue.Editor
             {
                 var ux = ix / (float)(nx - 1);
                 var x = Mathf.Lerp(minX, maxX, ux);
-                var seamDist = sampleWestEdge ? Mathf.Abs(x - xInner) : Mathf.Abs(x - xInner);
+                var seamDist = Mathf.Abs(x - xInner);
                 var inlandBlend = Mathf.Clamp01(seamDist / 20f);
 
                 for (var iz = 0; iz < nz; iz++)
@@ -906,7 +1014,8 @@ namespace ReefRescue.Editor
                     }
                     else
                     {
-                        y = -7.95f;
+                        var tailT = Mathf.Clamp01((z - 27f) / 3.5f);
+                        y = Mathf.Lerp(-7.86f, -8.12f, tailT * tailT);
                     }
                     var idx = ix * nz + iz;
                     verts[idx] = new Vector3(x, y, z);
@@ -932,7 +1041,9 @@ namespace ReefRescue.Editor
             var mesh = new Mesh { name = meshName };
             mesh.vertices = verts;
             mesh.uv = uvs;
-            mesh.triangles = tris;
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(tris, 0);
+            mesh.SetTriangles(tris, 1);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return SaveOrUpdateMeshAsset(mesh, assetPath);
@@ -941,7 +1052,7 @@ namespace ReefRescue.Editor
         static Dictionary<float, float> SampleBeachSandEdgeProfile(bool westEdge)
         {
             var result = new Dictionary<float, float>();
-            var sandGo = GameObject.Find("SM_BeachSand");
+            var sandGo = GameObject.Find("BeachDockHut/P_Beach/SM_BeachSand") ?? GameObject.Find("SM_BeachSand");
             var mf = sandGo ? sandGo.GetComponentInChildren<MeshFilter>(true) : null;
             if (!mf || !mf.sharedMesh) return result;
             var verts = mf.sharedMesh.vertices;
@@ -969,8 +1080,8 @@ namespace ReefRescue.Editor
                 return -22.5f;
             }
 
-            const int nx = 6;
-            const int nz = 32;
+            const int nx = 10;
+            const int nz = 40;
             var verts = new Vector3[nx * nz];
             var uvs = new Vector2[nx * nz];
             for (var ix = 0; ix < nx; ix++)
@@ -1002,7 +1113,9 @@ namespace ReefRescue.Editor
             var mesh = new Mesh { name = meshName };
             mesh.vertices = verts;
             mesh.uv = uvs;
-            mesh.triangles = tris;
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(tris, 0);
+            mesh.SetTriangles(tris, 1);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return SaveOrUpdateMeshAsset(mesh, assetPath);
@@ -1071,27 +1184,28 @@ namespace ReefRescue.Editor
             var westWingMesh = BuildBeachWingMesh("SM_BeachWing_West", "Assets/_Game/Reef/Meshes/SM_BeachWing_West.asset", -39.5f, -130f, sampleWestEdge: true, SampleBeachSandEdgeProfile(true));
             var eastWingMesh = BuildBeachWingMesh("SM_BeachWing_East", "Assets/_Game/Reef/Meshes/SM_BeachWing_East.asset", 39.5f, 130f, sampleWestEdge: false, SampleBeachSandEdgeProfile(false));
             var sandWingMat = mats.slopeSand ? mats.slopeSand : mats.pastelCream;
-            void AddSolidMeshChild(string childName, Mesh m, Material mat, Transform parent)
+            void AddSolidMeshChild(string childName, Mesh m, Material[] meshMats, Transform parent)
             {
                 var go = new GameObject(childName);
                 go.transform.SetParent(parent, false);
                 var mf = go.AddComponent<MeshFilter>();
                 mf.sharedMesh = m;
                 var mr = go.AddComponent<MeshRenderer>();
-                if (mat) mr.sharedMaterial = mat;
+                if (meshMats != null && meshMats.Length > 0) mr.sharedMaterials = meshMats;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 var mc = go.AddComponent<MeshCollider>();
                 mc.sharedMesh = m;
                 mc.convex = false;
                 mc.isTrigger = false;
             }
-            AddSolidMeshChild("BeachSandWing_West", westWingMesh, sandWingMat, townRoot.transform);
-            AddSolidMeshChild("BeachSandWing_East", eastWingMesh, sandWingMat, townRoot.transform);
+            var wingMats = sandWingMat && mats.caustics ? new[] { sandWingMat, mats.caustics } : sandWingMat ? new[] { sandWingMat } : Array.Empty<Material>();
+            AddSolidMeshChild("BeachSandWing_West", westWingMesh, wingMats, townRoot.transform);
+            AddSolidMeshChild("BeachSandWing_East", eastWingMesh, wingMats, townRoot.transform);
 
             var flankWestMesh = BuildSeabedFlankMesh("SM_SeabedFlank_West", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_West.asset", -64f, -39f);
             var flankEastMesh = BuildSeabedFlankMesh("SM_SeabedFlank_East", "Assets/_Game/Reef/Meshes/SM_SeabedFlank_East.asset", 39f, 64f);
-            AddSolidMeshChild("SeabedFlank_West", flankWestMesh, sandWingMat, townRoot.transform);
-            AddSolidMeshChild("SeabedFlank_East", flankEastMesh, sandWingMat, townRoot.transform);
+            AddSolidMeshChild("SeabedFlank_West", flankWestMesh, wingMats, townRoot.transform);
+            AddSolidMeshChild("SeabedFlank_East", flankEastMesh, wingMats, townRoot.transform);
 
             const float groundTopY = 0.5f;
 

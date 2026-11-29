@@ -1395,5 +1395,30 @@ namespace ReefRescue.Tests
             Assert.Less(stats.PufferfishBackAwaySpeed, stats.PufferfishPatrolSpeed);
             Assert.Greater(stats.PufferfishWaryRadius, stats.PufferfishPuffRadius);
         }
+
+        [Test]
+        public void HealedFishStageOutsideCameraFrustumAndHaveColorVariety()
+        {
+            var bounds = LagoonBox();
+            var reefCenter = new Vector3(0f, -5f, 50f);
+            var camPos = new Vector3(0f, -2.5f, 35f);
+            for (var school = 0; school < 3; school++)
+            {
+                var entry = FishSchool.ComputeOffscreenEntryPosition(camPos, Vector3.forward, Vector3.right, reefCenter, bounds, school, 28f);
+                Assert.IsFalse(bounds.Contains(entry), $"School {school} entry {entry} must stage outside reef zone bounds");
+                Assert.Less(entry.y, -1.0f, $"School {school} entry {entry} must stay underwater");
+                Assert.Greater(Vector3.Distance(entry, reefCenter), 20f);
+            }
+
+            var clownColors = new System.Collections.Generic.HashSet<Color>();
+            var tangColors = new System.Collections.Generic.HashSet<Color>();
+            for (var i = 0; i < 6; i++)
+            {
+                clownColors.Add(FishSchool.ComputeFishTint("P_Fish_Clownfish", 1, i));
+                tangColors.Add(FishSchool.ComputeFishTint("P_Fish_BlueTang", 2, i));
+            }
+            Assert.GreaterOrEqual(clownColors.Count, 3);
+            Assert.GreaterOrEqual(tangColors.Count, 3);
+        }
     }
 }
