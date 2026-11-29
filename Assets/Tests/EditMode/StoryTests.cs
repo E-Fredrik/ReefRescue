@@ -698,5 +698,19 @@ namespace ReefRescue.Tests
                 previous = size;
             }
         }
+
+        [Test]
+        public void PlayerStaysOnTheBeachUntilTheShopAndOutOfZonesNotYetUnlocked()
+        {
+            Assert.AreEqual(StoryAccessGate.Gate.Shop, StoryAccessGate.ActiveGate(TutorialStage.CheckShop, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.Lagoon, StoryAccessGate.ActiveGate(TutorialStage.SortAtBins, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.Lagoon, StoryAccessGate.ActiveGate(TutorialStage.Completed, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.Garden, StoryAccessGate.ActiveGate(TutorialStage.Completed, true, false));
+            Assert.AreEqual(StoryAccessGate.Gate.None, StoryAccessGate.ActiveGate(TutorialStage.Completed, true, true));
+            Assert.AreEqual(0f, StoryAccessGate.PushBack(80f, 86f, 3f));
+            Assert.Less(StoryAccessGate.PushBack(85f, 86f, 3f), 0f);
+            Assert.AreEqual(-1f, StoryAccessGate.PushBack(90f, 86f, 3f));
+            Assert.AreEqual(0f, StoryAccessGate.PushBack(500f, float.PositiveInfinity, 3f));
+        }
     }
 }
