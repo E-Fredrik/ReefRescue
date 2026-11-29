@@ -14,7 +14,8 @@ namespace ReefRescue.TrashBeach
             new ShopUpgrade(UpgradeKind.Torch, "Dive torch", new[] { 0f, 1f }, new[] { 90 }),
             new ShopUpgrade(UpgradeKind.NetCutter, "Net cutter", new[] { 0f, 1f }, new[] { 110 }),
             new ShopUpgrade(UpgradeKind.Armor, "Dive armor", new[] { 0f, 60f }, new[] { 100 }),
-            new ShopUpgrade(UpgradeKind.DangerGoggles, "Danger goggles", new[] { 0f, 1f }, new[] { 130 })
+            new ShopUpgrade(UpgradeKind.DangerGoggles, "Danger goggles", new[] { 0f, 1f }, new[] { 130 }),
+            new ShopUpgrade(UpgradeKind.TrashScanner, "Trash scanner", new[] { 0f, 1f }, new[] { 150 })
         };
 
         [Header("Armor Repair")]

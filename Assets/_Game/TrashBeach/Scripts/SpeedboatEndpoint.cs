@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ReefRescue.Core;
 using UnityEngine;
 
 namespace ReefRescue.TrashBeach
@@ -8,6 +9,8 @@ namespace ReefRescue.TrashBeach
         static readonly List<SpeedboatEndpoint> active = new List<SpeedboatEndpoint>();
 
         [SerializeField] private bool isZone2Endpoint;
+        [SerializeField] private ZoneId zone;
+        [SerializeField] private bool hasZone;
         [SerializeField] private float interactReach = 4.8f;
         [SerializeField] private float aimDegrees = 54f;
         [SerializeField] private Transform disembarkPoint;
@@ -17,7 +20,8 @@ namespace ReefRescue.TrashBeach
 
         public static IReadOnlyList<SpeedboatEndpoint> Active => active;
 
-        public bool IsZone2Endpoint => isZone2Endpoint;
+        public bool IsZone2Endpoint => Zone == ZoneId.CoralGarden;
+        public ZoneId Zone => hasZone ? zone : isZone2Endpoint ? ZoneId.CoralGarden : ZoneId.Lagoon;
         public float InteractReach => interactReach;
         public float AimDegrees => aimDegrees;
         public Transform DisembarkPoint => disembarkPoint;

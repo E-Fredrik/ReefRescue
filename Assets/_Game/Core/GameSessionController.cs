@@ -173,6 +173,7 @@ namespace ReefRescue.Core
             activeSlotId = created.slotId;
             activeSlotName = created.slotName;
             hasEnteredPlay = true;
+            TrashScanner.SetOwned(false);
             if (swim) swim.ForceGroundSnap();
             if (menus) menus.StartNewGameFromMainMenu();
             if (storyManager) storyManager.BeginNewGameOpening(story);
@@ -232,6 +233,7 @@ namespace ReefRescue.Core
                 hasArmor = armor && armor.IsOwned,
                 armorDurability = armor ? armor.Durability : 0f,
                 hasDangerGoggles = goggles && goggles.IsEquipped,
+                hasTrashScanner = shop && shop.Level(UpgradeKind.TrashScanner) > 0,
                 zone1Health = SavedZoneHealth(lagoonZone),
                 zone2Health = SavedZoneHealth(gardenZone),
                 zone3Health = SavedZoneHealth(dropOffZone),
@@ -316,6 +318,7 @@ namespace ReefRescue.Core
                 shop.RestoreLevel(UpgradeKind.Torch, slot.hasTorch ? 1 : 0);
                 shop.RestoreLevel(UpgradeKind.NetCutter, slot.hasNetCutter ? 1 : 0);
                 shop.RestoreLevel(UpgradeKind.DangerGoggles, slot.hasDangerGoggles ? 1 : 0);
+                shop.RestoreLevel(UpgradeKind.TrashScanner, slot.hasTrashScanner ? 1 : 0);
                 shop.RestoreArmorDurability(slot.hasArmor, slot.armorDurability);
             }
 

@@ -17,6 +17,17 @@ namespace ReefRescue.Reef
         [SerializeField, Range(0f, 1f)] private float healedLook;
         [SerializeField] private LightShafts shafts;
         [SerializeField, Range(0f, 2f)] private float shaftBrightness = 0.35f;
+        [SerializeField] private Transform growthRoot;
+        [SerializeField] private float growDistance = 3f;
+        [SerializeField] private ParticleSystem sparkleRing;
+        [SerializeField] private Color groundGlow = new Color(1f, 0.55f, 0.45f, 1f);
+
+        static readonly int HealWaveOriginId = Shader.PropertyToID("_HealWaveOrigin");
+        static readonly int HealWaveRadiusId = Shader.PropertyToID("_HealWaveRadius");
+        static readonly int HealWaveColorId = Shader.PropertyToID("_HealWaveColor");
+
+        Transform[] growth = Array.Empty<Transform>();
+        Vector3[] growthScales = Array.Empty<Vector3>();
 
         PlayableDirector director;
         CoralHealth[] corals;
@@ -37,6 +48,45 @@ namespace ReefRescue.Reef
             director = GetComponent<PlayableDirector>();
             corals = zone ? zone.GetComponentsInChildren<CoralHealth>() : Array.Empty<CoralHealth>();
             rigCam = cameraRig ? cameraRig.GetComponentInChildren<Camera>(true) : null;
+            if (!growthRoot || growth.Length > 0) return;
+            growth = new Transform[growthRoot.childCount];
+            growthScales = new Vector3[growth.Length];
+            for (var i = 0; i < growth.Length; i++)
+            {
+                growth[i] = growthRoot.GetChild(i);
+                growthScales[i] = growth[i].localScale;
+            }
+            ApplyGrowth();
+        }
+
+        public static float GrowAmount(float distance, float waveRadius, float growDistance) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((waveRadius - distance) / Mathf.Max(0.01f, growDistance)));
+
+        void ApplyGrowth()
+        {
+            var origin = waveOrigin ? waveOrigin.position : transform.position;
+            for (var i = 0; i < growth.Length; i++)
+            {
+                if (!growth[i]) continue;
+                var flat = growth[i].position - origin;
+                flat.y = 0f;
+                var amount = GrowAmount(flat.magnitude, WaveRadius, growDistance);
+                growth[i].localScale = growthScales[i] * amount;
+                growth[i].gameObject.SetActive(amount > 0.001f);
+            }
+        }
+
+        void ShowGroundWave(bool playing)
+        {
+            Shader.SetGlobalVector(HealWaveOriginId, waveOrigin ? waveOrigin.position : transform.position);
+            Shader.SetGlobalFloat(HealWaveRadiusId, playing ? WaveRadius : -100f);
+            Shader.SetGlobalColor(HealWaveColorId, groundGlow);
+            if (!sparkleRing) return;
+            var shape = sparkleRing.shape;
+            shape.radius = Mathf.Max(0.1f, WaveRadius);
+            var emission = sparkleRing.emission;
+            emission.enabled = playing && wave > 0.01f && wave < 0.99f;
+            if (playing && !sparkleRing.isPlaying) sparkleRing.Play();
         }
 
         void Start()
@@ -60,6 +110,7 @@ namespace ReefRescue.Reef
         {
             GameEvents.ZoneHealed -= OnZoneHealed;
             if (director) director.stopped -= OnFinished;
+            ShowGroundWave(false);
             ReleaseLocks();
         }
 
@@ -96,6 +147,7 @@ namespace ReefRescue.Reef
             healedLook = 1f;
             shaftBrightness = 1f;
             Apply();
+            ShowGroundWave(false);
             ReleaseLocks();
             Finished?.Invoke();
         }
@@ -112,6 +164,7 @@ namespace ReefRescue.Reef
         {
             if (!director || director.state != PlayState.Playing) return;
             Apply();
+            ShowGroundWave(true);
             if (cameraRig && waveOrigin) cameraRig.LookAt(waveOrigin);
         }
 
@@ -122,6 +175,7 @@ namespace ReefRescue.Reef
                     if (coral) coral.SetWave(waveOrigin.position, WaveRadius);
             if (atmosphere) atmosphere.SetHealed(healedLook);
             if (shafts) shafts.SetBrightness(shaftBrightness);
+            ApplyGrowth();
         }
     }
 }

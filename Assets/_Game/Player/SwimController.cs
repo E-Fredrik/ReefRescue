@@ -33,6 +33,12 @@ namespace ReefRescue.Player
         [SerializeField] float crouchCameraY = 0.85f;
         [SerializeField] float crouchSpeedMultiplier = 0.58f;
 
+        [Header("Diving Posture")]
+        [SerializeField] float diveHeight = 1.0f;
+        [SerializeField] float diveCameraY = 0.72f;
+        [SerializeField] float diveEnterDepth = 0.75f;
+        [SerializeField] float diveExitDepth = 0.45f;
+
         [Header("Buoyancy & Camera Feel")]
         [SerializeField] float swimAcceleration = 7.2f;
         [SerializeField] float waterDrag = 2.4f;
@@ -50,6 +56,7 @@ namespace ReefRescue.Player
         public bool IsUnderwater { get; private set; }
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
+        public bool IsDiving { get; private set; }
         public bool IsExhausted => staminaExhausted;
         public bool IsGrounded => body && body.isGrounded;
         public float SpeedMultiplier { get; private set; } = 1f;
@@ -298,10 +305,13 @@ namespace ReefRescue.Player
             if (!IsSwimming && IsCrouching && !wantsCrouch)
                 hasHeadroom = HasStandHeadroom();
             IsCrouching = ComputeCrouchState(IsSwimming, wantsCrouch, IsCrouching, hasHeadroom);
+            var wasDiving = IsDiving;
+            IsDiving = ComputeDivingState(IsSwimming, IsDiving, bodyY, waterSurfaceY, diveEnterDepth, diveExitDepth);
+            if (wasDiving && !IsDiving && !HasStandHeadroom()) IsDiving = true;
 
             if (body)
             {
-                var targetHeight = IsCrouching ? crouchHeight : standHeight;
+                var targetHeight = IsCrouching ? crouchHeight : IsDiving ? diveHeight : standHeight;
                 if (Mathf.Abs(body.height - targetHeight) > 0.005f)
                 {
                     body.height = Mathf.MoveTowards(body.height, targetHeight, dt * 8f);
@@ -342,6 +352,9 @@ namespace ReefRescue.Player
             }
             return true;
         }
+
+        public static bool ComputeDivingState(bool isSwimming, bool wasDiving, float bodyY, float surfaceY, float enterDepth, float exitDepth) =>
+            isSwimming && bodyY < surfaceY - (wasDiving ? exitDepth : enterDepth);
 
         public static bool ComputeCrouchState(bool isSwimming, bool wantsCrouch, bool wasCrouching, bool hasStandHeadroom) =>
             !isSwimming && (wantsCrouch || (wasCrouching && !hasStandHeadroom));
@@ -441,7 +454,7 @@ namespace ReefRescue.Player
         {
             if (!cameraPivot) return;
             var standCamY = hasBaseCameraPos ? baseCameraLocalPos.y : 1.6f;
-            var targetCamY = IsCrouching ? crouchCameraY : standCamY;
+            var targetCamY = IsCrouching ? crouchCameraY : IsDiving ? diveCameraY : standCamY;
             currentCameraHeight = Mathf.Lerp(currentCameraHeight, targetCamY, 1f - Mathf.Exp(-12f * dt));
             var localPos = hasBaseCameraPos ? new Vector3(baseCameraLocalPos.x, currentCameraHeight, baseCameraLocalPos.z) : new Vector3(0f, currentCameraHeight, 0f);
             var targetRoll = 0f;

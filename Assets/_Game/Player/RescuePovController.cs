@@ -11,6 +11,12 @@ namespace ReefRescue.Player
         Transform rescueFloat;
         Transform rescueBoat;
         Transform towRope;
+        Animator ivanAnimator;
+        Transform ivanUpperArm;
+        Transform ivanForearm;
+        Transform ivanHand;
+        static readonly int TalkingHash = Animator.StringToHash("Talking");
+        static readonly int TangledHash = Animator.StringToHash("Tangled");
         AudioSource audioSource;
         Vector3 startPos;
         Vector3 endPos;
@@ -32,6 +38,13 @@ namespace ReefRescue.Player
                 rescueBoat = rig.Find("RescueBoat");
                 towRope = rig.Find("TowRope");
             }
+            if (ivan)
+            {
+                ivanAnimator = ivan.GetComponent<Animator>();
+                ivanUpperArm = FindDeep(ivan, "DEF-upper_arm.R");
+                ivanForearm = FindDeep(ivan, "DEF-forearm.R");
+                ivanHand = FindDeep(ivan, "DEF-hand.R");
+            }
             audioSource = GetComponent<AudioSource>();
             if (!audioSource) audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
@@ -43,6 +56,12 @@ namespace ReefRescue.Player
             elapsed = 0f;
             strokeTimer = 0.25f;
             duration = Mathf.Max(0.01f, towSeconds);
+            if (ivanAnimator && ivanAnimator.runtimeAnimatorController)
+            {
+                ivanAnimator.SetBool(TalkingHash, false);
+                ivanAnimator.SetBool(TangledHash, false);
+                ivanAnimator.Play("Idle", 0, 0f);
+            }
             startPos = fromWorld;
             endPos = toWorld;
             ApplyPose(0f);
@@ -87,8 +106,9 @@ namespace ReefRescue.Player
 
                 if (ivan)
                 {
-                    ivan.position = rescueBoat.TransformPoint(new Vector3(0f, 0.43f, -2.2f));
-                    ivan.rotation = rescueBoat.rotation * Quaternion.Euler(4f, 180f, 0f);
+                    ivan.position = rescueBoat.TransformPoint(new Vector3(0f, 0.43f, -1.7f));
+                    var level = Quaternion.Euler(0f, rescueBoat.eulerAngles.y, 0f);
+                    ivan.rotation = level * Quaternion.Euler(0f, Mathf.Sin(elapsed * 0.7f) * 4f, 0f);
                 }
             }
 
@@ -101,16 +121,39 @@ namespace ReefRescue.Player
             UpdateTowRope();
         }
 
+        static Transform FindDeep(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+
+        void HoldRope(Vector3 ropeEnd)
+        {
+            if (!ivanUpperArm || !ivanForearm || !ivanHand) return;
+            Aim(ivanUpperArm, ivanForearm, ropeEnd);
+            Aim(ivanForearm, ivanHand, ropeEnd);
+        }
+
+        static void Aim(Transform bone, Transform child, Vector3 target)
+        {
+            var current = child.position - bone.position;
+            var wanted = target - bone.position;
+            if (current.sqrMagnitude < 1e-6f || wanted.sqrMagnitude < 1e-6f) return;
+            bone.rotation = Quaternion.FromToRotation(current, wanted) * bone.rotation;
+        }
+
         void UpdateTowRope()
         {
             if (!towRope) return;
             var a = rescueFloat ? rescueFloat.localPosition + new Vector3(0f, 0.08f, 0.08f) : new Vector3(0f, -0.18f, 0.58f);
-            var b = rescueBoat ? rig.InverseTransformPoint(rescueBoat.TransformPoint(new Vector3(0f, 0.55f, -3.2f))) : new Vector3(0f, 0.35f, 2.10f);
+            if (ivanHand) HoldRope(rig.TransformPoint(a));
+            var b = ivanHand ? rig.InverseTransformPoint(ivanHand.position) : rescueBoat ? rig.InverseTransformPoint(rescueBoat.TransformPoint(new Vector3(0f, 0.55f, -3.2f))) : new Vector3(0f, 0.35f, 2.10f);
             var dir = b - a;
             var dist = Mathf.Max(0.1f, dir.magnitude);
             towRope.localPosition = (a + b) * 0.5f;
             towRope.localRotation = Quaternion.FromToRotation(Vector3.up, dir / dist);
-            towRope.localScale = new Vector3(0.04f, dist * 0.5f, 0.04f);
+            towRope.localScale = new Vector3(0.022f, dist * 0.5f, 0.022f);
         }
     }
 }

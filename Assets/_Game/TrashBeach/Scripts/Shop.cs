@@ -127,6 +127,9 @@ namespace ReefRescue.TrashBeach
                 case UpgradeKind.Armor:
                     if (armor && value > 0.5f) armor.Equip();
                     break;
+                case UpgradeKind.TrashScanner:
+                    TrashScanner.SetOwned(value > 0.5f);
+                    break;
                 case UpgradeKind.DangerGoggles:
                     if (goggles && value > 0.5f) goggles.Equip();
                     break;

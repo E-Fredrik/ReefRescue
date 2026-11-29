@@ -1,0 +1,125 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ReefRescue.Player
+{
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    public class NetWrap : MonoBehaviour
+    {
+        [SerializeField] Transform target;
+        [SerializeField] int meridians = 14;
+        [SerializeField] int parallels = 6;
+        [SerializeField] float topCap = 0.25f;
+        [SerializeField] float squash = 0.75f;
+        [SerializeField] int samplesPerLine = 18;
+        [SerializeField] float padding = 0.18f;
+        [SerializeField] float ropeWidth = 0.035f;
+        [SerializeField] float jitter = 0.07f;
+        [SerializeField] float heaveAmount = 0.035f;
+        [SerializeField] float heaveSpeed = 2.4f;
+        [SerializeField] int seed = 5;
+
+        Vector3 baseScale;
+
+        void Start()
+        {
+            baseScale = transform.localScale;
+            Build();
+        }
+
+        void Update()
+        {
+            var k = 1f + Mathf.Sin(Time.time * heaveSpeed) * heaveAmount;
+            transform.localScale = new Vector3(baseScale.x * (2f - k), baseScale.y * k, baseScale.z * (2f - k));
+        }
+
+        public void Build()
+        {
+            if (!target) return;
+            var renderers = target.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            var centre = bounds.center;
+            var radii = bounds.extents + Vector3.one * padding;
+            radii.y *= squash;
+            centre.y = bounds.min.y + radii.y * 0.9f;
+            var floor = bounds.min.y - 0.04f;
+            var random = new System.Random(seed);
+            float Jitter() => ((float)random.NextDouble() - 0.5f) * 2f * jitter;
+
+            var lines = new List<Vector3[]>();
+            for (var m = 0; m < meridians; m++)
+            {
+                var phi = m * Mathf.PI * 2f / meridians + Jitter();
+                lines.Add(Line(t => Hull(centre, radii, Mathf.Lerp(topCap, Mathf.PI - 0.15f, t), phi + Mathf.Sin(t * 5f) * 0.12f), floor, Jitter));
+            }
+            for (var p = 1; p <= parallels; p++)
+            {
+                var theta = Mathf.Lerp(topCap, Mathf.PI - 0.15f, p / (parallels + 1f));
+                lines.Add(Line(t => Hull(centre, radii, theta + Mathf.Sin(t * 9f) * 0.08f, t * Mathf.PI * 2f), floor, Jitter));
+            }
+            for (var d = 0; d < meridians / 2; d++)
+            {
+                var start = d * Mathf.PI * 4f / meridians;
+                lines.Add(Line(t => Hull(centre, radii, Mathf.Lerp(0.2f, Mathf.PI - 0.2f, t), start + t * 2.2f), floor, Jitter));
+            }
+
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var triangles = new List<int>();
+            foreach (var line in lines) AddRope(line, vertices, normals, triangles);
+            var mesh = new Mesh { name = "NetWrap" };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
+
+        static Vector3 Hull(Vector3 centre, Vector3 radii, float theta, float phi) => centre + new Vector3(
+            radii.x * Mathf.Sin(theta) * Mathf.Cos(phi),
+            radii.y * Mathf.Cos(theta),
+            radii.z * Mathf.Sin(theta) * Mathf.Sin(phi));
+
+        Vector3[] Line(System.Func<float, Vector3> along, float floor, System.Func<float> jitterFn)
+        {
+            var points = new Vector3[samplesPerLine];
+            for (var i = 0; i < samplesPerLine; i++)
+            {
+                var world = along(i / (samplesPerLine - 1f)) + new Vector3(jitterFn(), jitterFn(), jitterFn());
+                world.y = Mathf.Max(floor, world.y);
+                points[i] = transform.InverseTransformPoint(world);
+            }
+            return points;
+        }
+
+        void AddRope(Vector3[] points, List<Vector3> vertices, List<Vector3> normals, List<int> triangles)
+        {
+            var scale = transform.lossyScale;
+            var width = ropeWidth / Mathf.Max(0.01f, (scale.x + scale.y + scale.z) / 3f);
+            for (var i = 0; i < points.Length - 1; i++)
+            {
+                var a = points[i];
+                var b = points[i + 1];
+                var dir = (b - a).normalized;
+                var side = Vector3.Cross(dir, Vector3.up);
+                if (side.sqrMagnitude < 1e-4f) side = Vector3.Cross(dir, Vector3.right);
+                side = side.normalized * width;
+                var up = Vector3.Cross(side, dir).normalized * width;
+                foreach (var offset in new[] { side, up })
+                {
+                    var n = Vector3.Cross(dir, offset).normalized;
+                    var start = vertices.Count;
+                    vertices.Add(a - offset);
+                    vertices.Add(a + offset);
+                    vertices.Add(b + offset);
+                    vertices.Add(b - offset);
+                    for (var k = 0; k < 4; k++) normals.Add(n);
+                    triangles.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+                    triangles.AddRange(new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
+                }
+            }
+        }
+    }
+}

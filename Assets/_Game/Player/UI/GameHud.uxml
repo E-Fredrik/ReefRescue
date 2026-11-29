@@ -4,6 +4,13 @@
         <ui:VisualElement name="drown-overlay" class="drown-overlay" picking-mode="Ignore" />
         <ui:VisualElement name="water-drip-overlay" class="water-drip-overlay" picking-mode="Ignore" />
         <ui:VisualElement class="hud-column hud-left" picking-mode="Ignore">
+            <ui:VisualElement name="minimap-card" class="panel hud-card minimap-card" picking-mode="Ignore">
+                <ui:VisualElement name="minimap" class="minimap" picking-mode="Ignore">
+                    <ui:VisualElement name="minimap-world" class="minimap-world" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label text="N" class="display minimap-north" picking-mode="Ignore" />
+                <ui:Label text="[M] Map" class="minimap-hint" picking-mode="Ignore" />
+            </ui:VisualElement>
             <ui:VisualElement name="vitals" class="panel hud-card vitals" picking-mode="Ignore">
                 <ui:VisualElement class="vital" picking-mode="Ignore">
                     <ui:VisualElement class="vital-head" picking-mode="Ignore">
@@ -139,6 +146,16 @@
             <ui:VisualElement name="prompt" class="panel prompt" picking-mode="Ignore">
                 <ui:Label name="prompt-key" text="E" class="key" picking-mode="Ignore" />
                 <ui:Label name="prompt-text" class="prompt-text" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="bigmap-screen" class="bigmap-screen hidden" picking-mode="Ignore">
+            <ui:VisualElement class="bigmap-shade" picking-mode="Ignore" />
+            <ui:VisualElement class="panel bigmap-card" picking-mode="Ignore">
+                <ui:VisualElement class="bigmap-head" picking-mode="Ignore">
+                    <ui:Label text="PELANGI BAY" class="display bigmap-title" picking-mode="Ignore" />
+                    <ui:Label text="[M] Close" class="bigmap-hint" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="bigmap-world" class="bigmap-world" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

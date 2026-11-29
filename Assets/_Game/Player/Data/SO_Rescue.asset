@@ -15,7 +15,7 @@ MonoBehaviour:
   oxygenFee: 50
   healthFee: 80
   fadeSeconds: 0.6
-  towSeconds: 4.5
+  towSeconds: 7.5
   firstRescueLines:
   - {fileID: 11400000, guid: 0b76b27e04e3448a2953e2756d3098c8, type: 2}
   - {fileID: 11400000, guid: 104425bfe4f484bea91078d114e52881, type: 2}

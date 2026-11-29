@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
 using ReefRescue.Reef;
@@ -12,6 +13,9 @@ namespace ReefRescue.TrashBeach
     {
         [SerializeField] private SpeedboatEndpoint mainlandEndpoint;
         [SerializeField] private SpeedboatEndpoint zone2Endpoint;
+        [SerializeField] private SpeedboatEndpoint zone3Endpoint;
+        [SerializeField] private ZoneHealth gardenZone;
+        [SerializeField] private SpeedboatDestinationPanel destinationPanel;
         [SerializeField] private GameObject transitBoat;
         [SerializeField] private Camera transitCamera;
         [SerializeField] private ParticleSystem wakeParticles;
@@ -103,7 +107,12 @@ namespace ReefRescue.TrashBeach
                 storyManager && storyManager.RainNightDone,
                 (storyManager && storyManager.IsLagoonHealed) || (lagoonZone && lagoonZone.Value >= 0.999f));
 
-            PromptCoordinator.Set(this, PromptCoordinator.PrioritySpeedboat, settings.PromptFor(unlocked, endpoint.IsZone2Endpoint));
+            if (destinationPanel && destinationPanel.IsOpen)
+            {
+                PromptCoordinator.Clear(this);
+                return;
+            }
+            PromptCoordinator.Set(this, PromptCoordinator.PrioritySpeedboat, unlocked ? settings.OpenPrompt : settings.PromptFor(false, endpoint.IsZone2Endpoint));
 
             var pressed = interact != null
                 ? (interact.enabled && interact.WasPressedThisFrame())
@@ -121,7 +130,37 @@ namespace ReefRescue.TrashBeach
                 return;
             }
 
-            rideCoroutine = StartCoroutine(RideRoutine(endpoint.IsZone2Endpoint));
+            OpenDestinations(endpoint);
+        }
+
+        bool LagoonHealed => (storyManager && storyManager.IsLagoonHealed) || (lagoonZone && lagoonZone.Value >= 0.999f);
+
+        bool GardenHealed => (storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter3_TheGhostNet) || (gardenZone && gardenZone.Value >= 0.999f);
+
+        SpeedboatEndpoint EndpointFor(ZoneId zone) => zone switch
+        {
+            ZoneId.Lagoon => mainlandEndpoint,
+            ZoneId.CoralGarden => zone2Endpoint,
+            _ => zone3Endpoint,
+        };
+
+        void OpenDestinations(SpeedboatEndpoint from)
+        {
+            var options = new List<SpeedboatDestinationPanel.Option>();
+            foreach (ZoneId zone in System.Enum.GetValues(typeof(ZoneId)))
+            {
+                if (zone == from.Zone || !EndpointFor(zone)) continue;
+                var open = SpeedboatSettings.IsDestinationUnlocked(zone, LagoonHealed, GardenHealed);
+                options.Add(new SpeedboatDestinationPanel.Option(zone, settings.TitleFor(zone), settings.DetailFor(zone, open), open));
+            }
+            if (options.Count == 0) return;
+            var departure = from.Zone;
+            if (!destinationPanel)
+            {
+                rideCoroutine = StartCoroutine(RideRoutine(departure, options[0].Zone));
+                return;
+            }
+            destinationPanel.Open(options, to => rideCoroutine = StartCoroutine(RideRoutine(departure, to)));
         }
 
         SpeedboatEndpoint FindTargetEndpoint(Transform eye)
@@ -131,6 +170,7 @@ namespace ReefRescue.TrashBeach
 
             Consider(mainlandEndpoint);
             Consider(zone2Endpoint);
+            Consider(zone3Endpoint);
             for (var i = 0; i < SpeedboatEndpoint.Active.Count; i++)
                 Consider(SpeedboatEndpoint.Active[i]);
 
@@ -159,7 +199,7 @@ namespace ReefRescue.TrashBeach
             FinishAndCleanup();
         }
 
-        IEnumerator RideRoutine(bool toMainland)
+        IEnumerator RideRoutine(ZoneId from, ZoneId to)
         {
             isRiding = true;
             PromptCoordinator.Clear(this);
@@ -173,18 +213,18 @@ namespace ReefRescue.TrashBeach
                 var fade = settings.FadeSeconds;
                 if (overlays) yield return overlays.FadeRoutine(0f, 1f, fade);
 
-                if (overlays) overlays.ShowCutsceneLetterbox(true, settings.CaptionFor(toMainland), settings.SkipHint, true);
-
-                var departure = toMainland ? zone2Endpoint : mainlandEndpoint;
-                if (departure && departure.VisualRoot) departure.VisualRoot.SetActive(false);
-
+                if (overlays) overlays.ShowCutsceneLetterbox(true, settings.CaptionFor(to), settings.SkipHint, true);
+                var departure = EndpointFor(from);
+                var arrival = EndpointFor(to);
+                SetDockedBoatsVisible(false);
                 settings.Route(
-                    toMainland,
-                    mainlandEndpoint ? mainlandEndpoint.transform : null,
-                    zone2Endpoint ? zone2Endpoint.transform : null,
+                    to == ZoneId.Lagoon,
+                    to == ZoneId.Lagoon ? (arrival ? arrival.transform : null) : (departure ? departure.transform : null),
+                    to == ZoneId.Lagoon ? (departure ? departure.transform : null) : (arrival ? arrival.transform : null),
                     out var start,
                     out var control,
                     out var end);
+                control = settings.RouteControl(from, to, start, end);
 
                 if (transitBoat)
                 {
@@ -234,9 +274,8 @@ namespace ReefRescue.TrashBeach
 
                 if (overlays) yield return overlays.FadeRoutine(0f, 1f, fade);
 
-                var arrival = toMainland ? mainlandEndpoint : zone2Endpoint;
-                var destPos = settings.ArrivalPosition(toMainland, arrival ? arrival.DisembarkPoint : null);
-                if (swim) swim.Teleport(destPos, settings.ArrivalRotation(toMainland));
+                var destPos = settings.ArrivalPosition(to == ZoneId.Lagoon, arrival ? arrival.DisembarkPoint : null);
+                if (swim) swim.Teleport(destPos, settings.ArrivalRotation(to));
 
                 RestoreRideVisuals();
                 if (overlays) yield return overlays.FadeRoutine(1f, 0f, fade);
@@ -256,8 +295,7 @@ namespace ReefRescue.TrashBeach
 
         void RestoreRideVisuals()
         {
-            if (mainlandEndpoint && mainlandEndpoint.VisualRoot) mainlandEndpoint.VisualRoot.SetActive(true);
-            if (zone2Endpoint && zone2Endpoint.VisualRoot) zone2Endpoint.VisualRoot.SetActive(true);
+            SetDockedBoatsVisible(true);
 
             if (wakeParticles) wakeParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (audioManager) audioManager.PlaySpeedboatLoop(false);
@@ -271,6 +309,12 @@ namespace ReefRescue.TrashBeach
             if (transitBoat) transitBoat.SetActive(false);
             if (overlays) overlays.ShowCutsceneLetterbox(false);
             if (diverArms) diverArms.SetArmsVisible(true);
+        }
+
+        void SetDockedBoatsVisible(bool visible)
+        {
+            foreach (var endpoint in new[] { mainlandEndpoint, zone2Endpoint, zone3Endpoint })
+                if (endpoint && endpoint.VisualRoot) endpoint.VisualRoot.SetActive(visible);
         }
 
         void FinishAndCleanup()

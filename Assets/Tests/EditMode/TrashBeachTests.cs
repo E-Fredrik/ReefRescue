@@ -869,13 +869,13 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void GearShopHasAllSevenUpgradesAndSupportsArmorRepair()
+        public void GearShopHasAllEightUpgradesAndSupportsArmorRepair()
         {
             var settings = AssetDatabase.LoadAssetAtPath<ShopSettings>("Assets/_Game/TrashBeach/Data/SO_Shop.asset");
             var stats = AssetDatabase.LoadAssetAtPath<ReefRescue.Creatures.CreatureStats>("Assets/_Game/Creatures/Data/SO_CreatureStats.asset");
             Assert.IsNotNull(settings);
             Assert.IsNotNull(stats);
-            Assert.AreEqual(7, settings.Upgrades.Count);
+            Assert.AreEqual(8, settings.Upgrades.Count);
 
             var go = new GameObject("ShopTestGo");
             try
@@ -1139,7 +1139,7 @@ namespace ReefRescue.Tests
                 var townRoot = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills");
                 Assert.IsNotNull(townRoot, "CoastalTownAndHills missing");
                 var cityCount = 0;
-                foreach (Transform child in townRoot.transform)
+                foreach (var child in townRoot.GetComponentsInChildren<Transform>(true))
                     if (child.name.StartsWith("CityRow")) cityCount++;
                 Assert.GreaterOrEqual(cityCount, 30, "Expected dense multi-row city behind shops");
 

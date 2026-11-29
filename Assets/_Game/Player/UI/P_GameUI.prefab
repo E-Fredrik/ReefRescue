@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 810998166869390429}
   - component: {fileID: 8689477233204867746}
   - component: {fileID: 4301771615041892746}
+  - component: {fileID: 4268011031891238757}
   m_Layer: 0
   m_Name: Hud
   m_TagString: Untagged
@@ -76,6 +77,31 @@ MonoBehaviour:
   countUpSeconds: 0.5
   objectiveSwapMs: 220
   chapterHoldMs: 3800
+--- !u!114 &4268011031891238757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1060856099741693814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 806cad3dff8acf441b1e8894cab76585, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.WorldMap
+  player: {fileID: 0}
+  worldMin: {x: -70, y: -55}
+  worldMax: {x: 70, y: 275}
+  textureSize: 1024
+  minimapMeters: 80
+  captureHeight: 260
+  backgroundColor: {r: 0.043, g: 0.235, b: 0.365, a: 1}
+  trashRefreshSeconds: 0.25
+  zoneOneLabel: "Zone 1 \xB7 Lagoon"
+  zoneTwoLabel: "Zone 2 \xB7 Coral Garden"
+  zoneThreeLabel: "Zone 3 \xB7 Drop-Off"
+  beachLabel: Pelangi Beach
+  beachLabelPosition: {x: 0, y: 0, z: -20}
 --- !u!1 &3584708710311657765
 GameObject:
   m_ObjectHideFlags: 0

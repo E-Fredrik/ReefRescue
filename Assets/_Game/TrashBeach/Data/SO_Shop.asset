@@ -130,6 +130,22 @@ MonoBehaviour:
     - 0
     - 1
     costs: 82000000i
+  - kind: 7
+    title: Trash scanner
+    tagline: Find trash faster
+    description: Makes every piece of trash glow brighter and marks it on your minimap and map. Works on its own, nothing to carry.
+    statLabel: STATUS
+    statFormat: '{0}'
+    buyLabel: BUY TRASH SCANNER
+    boughtTitle: SCANNER ONLINE
+    boughtDetail: Trash marked on your map
+    ownedStatText: Scanning
+    unownedStatText: Not owned
+    icon: {fileID: 2800000, guid: 19d65f93a1f1405da5e78427ab8cd959, type: 3}
+    values:
+    - 0
+    - 1
+    costs: 96000000i
   armorRepairCost: 40
   armorRepairLabel: REPAIR ARMOR
   armorRepairedTitle: ARMOR REPAIRED

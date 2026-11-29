@@ -27,6 +27,9 @@ Shader "Reef Rescue/Caustics"
             TEXTURE2D(_CausticsB);
             SAMPLER(sampler_CausticsA);
             float _CausticsBlend;
+            float4 _HealWaveOrigin;
+            float _HealWaveRadius;
+            half4 _HealWaveColor;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -59,6 +62,11 @@ Shader "Reef Rescue/Caustics"
                 half underwater = saturate((-input.positionWS.y) * 2.0);
                 half viewUnderwater = lerp(0.0, 1.0, smoothstep(0.05, -0.20, _WorldSpaceCameraPos.y));
                 half3 light = _Color.rgb * lerp(a, b, _CausticsBlend) * _Strength * facingUp * underwater * viewUnderwater;
+                float waveDistance = distance(input.positionWS.xz, _HealWaveOrigin.xz);
+                float front = (waveDistance - _HealWaveRadius) / 2.2;
+                half ring = _HealWaveRadius > 0 ? exp(-front * front) : 0;
+                half inside = _HealWaveRadius > 0 ? saturate(-front) * 0.18 : 0;
+                light += _HealWaveColor.rgb * (ring * 0.9 + inside) * facingUp * underwater;
                 float distanceToEye = -TransformWorldToView(input.positionWS).z;
                 light = MixFogColor(light, half3(0, 0, 0), ComputeFogFactorZ0ToFar(distanceToEye));
                 return half4(light, 1);
