@@ -11,6 +11,7 @@ namespace ReefRescue.Story
 {
     public enum TutorialStage
     {
+        HudTour = -1,
         LookAround = 0,
         Walk = 1,
         Jump = 2,
@@ -48,7 +49,7 @@ namespace ReefRescue.Story
         [SerializeField] Transform pakHadiTarget;
         [SerializeField] StoryTuning tuning;
 
-        public TutorialStage Stage { get; private set; } = TutorialStage.LookAround;
+        public TutorialStage Stage { get; private set; } = TutorialStage.HudTour;
         public bool IsHidden { get; private set; }
 
         [Header("Target Marker")]
@@ -102,6 +103,7 @@ namespace ReefRescue.Story
 
         void OnDisable()
         {
+            if (swim) swim.SetLocked(this, false);
             toggleHintKey.Disable();
             HideMarker();
             GameEvents.BagChanged -= OnBagChanged;
@@ -128,6 +130,7 @@ namespace ReefRescue.Story
 
         public void Skip()
         {
+            if (hud && hud.IsTouring) hud.EndHudTour();
             Stage = TutorialStage.Completed;
             completeHideTimer = 0f;
             HideMarker();
@@ -284,6 +287,12 @@ namespace ReefRescue.Story
                 return;
             }
 
+            if (Stage == TutorialStage.HudTour)
+            {
+                RunHudTour();
+                return;
+            }
+
             TrackWarmup();
             CheckContextualProgression();
 
@@ -298,7 +307,7 @@ namespace ReefRescue.Story
 
                 if (TryResolveChapterGuidance(out var target, out var chapterTitle, out var chapterHint, out var chapterKeys))
                 {
-                    ShowGuidance(target, chapterTitle, chapterHint, chapterKeys);
+                    ShowGuidance(target, chapterTitle, chapterHint, chapterKeys, "WHAT'S NEXT");
                     return;
                 }
 
@@ -326,9 +335,29 @@ namespace ReefRescue.Story
             ShowGuidance(stageTarget, title, hint, keys);
         }
 
-        void ShowGuidance(TutorialTarget target, string title, string hint, string keys)
+        void RunHudTour()
         {
-            if (hud) hud.ShowTutorial(title, hint, keys);
+            HideMarker();
+            if (storyManager && storyManager.IsSequenceRunning) return;
+            if (!hud)
+            {
+                AdvanceTo(TutorialStage.LookAround);
+                return;
+            }
+            if (hud.IsTouring) return;
+            if (swim) swim.SetLocked(this, true);
+            hud.PlayHudTour(FinishHudTour);
+        }
+
+        void FinishHudTour()
+        {
+            if (swim) swim.SetLocked(this, false);
+            AdvanceTo(TutorialStage.LookAround);
+        }
+
+        void ShowGuidance(TutorialTarget target, string title, string hint, string keys, string eyebrow = null)
+        {
+            if (hud) hud.ShowTutorial(title, hint, keys, eyebrow);
 
             var camera = ActiveCameraResolver.Current;
             if (!camera || !target.HasPosition)

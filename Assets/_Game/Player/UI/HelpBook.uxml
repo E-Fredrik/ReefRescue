@@ -1,0 +1,35 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="project://database/Assets/_Game/Player/UI/Ui.uss" />
+    <ui:Style src="project://database/Assets/_Game/Player/UI/HelpBook.uss" />
+    <ui:VisualElement name="help-screen" class="root help-screen hidden">
+        <ui:VisualElement class="help-shade" />
+        <ui:VisualElement class="panel help-panel">
+            <ui:VisualElement class="help-head">
+                <ui:VisualElement class="help-head-text">
+                    <ui:Label text="PELANGI BAY" class="display help-eyebrow" />
+                    <ui:Label text="Help Book" class="display help-title" />
+                </ui:VisualElement>
+                <ui:VisualElement class="help-head-right">
+                    <ui:Label text="A / D Chapter · W / S Topic · I / Esc Close" class="help-hint" />
+                    <ui:Button name="help-close" text="Close" class="help-close" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="help-tabs" class="help-tabs" />
+            <ui:VisualElement class="help-body">
+                <ui:ScrollView name="help-list" mode="Vertical" horizontal-scroller-visibility="Hidden" class="help-list" />
+                <ui:VisualElement name="help-page" class="help-page">
+                    <ui:VisualElement class="help-page-head">
+                        <ui:Label name="help-page-eyebrow" class="display help-page-eyebrow" />
+                        <ui:Label name="help-page-count" class="display help-page-count" />
+                    </ui:VisualElement>
+                    <ui:Label name="help-page-title" class="display help-page-title" />
+                    <ui:VisualElement class="help-page-rule" />
+                    <ui:ScrollView name="help-page-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="help-page-scroll">
+                        <ui:Label name="help-page-text" class="help-page-text" />
+                    </ui:ScrollView>
+                    <ui:Label name="help-page-keys" class="display help-page-keys" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

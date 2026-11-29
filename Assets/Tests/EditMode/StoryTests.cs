@@ -712,5 +712,23 @@ namespace ReefRescue.Tests
             Assert.AreEqual(-1f, StoryAccessGate.PushBack(90f, 86f, 3f));
             Assert.AreEqual(0f, StoryAccessGate.PushBack(500f, float.PositiveInfinity, 3f));
         }
+
+        [Test]
+        public void NewGamesStartWithTheHudGuideAndShotsCanBeFinishedEarly()
+        {
+            var go = new GameObject("Guide");
+            try
+            {
+                Assert.AreEqual(TutorialStage.HudTour, go.AddComponent<TutorialGuide>().Stage);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+            Assert.AreEqual(TutorialStage.LookAround, TutorialGuide.StageFromSave(null, 0, false));
+            Assert.AreEqual(0f, StoryCutsceneCamera.ShotProgress(0f, 3f));
+            Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(3f, 3f));
+            Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(9f, 3f));
+        }
     }
 }

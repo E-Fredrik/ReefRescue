@@ -98,6 +98,13 @@
                 </ui:VisualElement>
                 <ui:Label name="trash-index-count" text="0/15" class="display index-btn-count" picking-mode="Ignore" />
             </ui:Button>
+            <ui:Button name="help-btn" class="panel hud-card index-btn help-btn" picking-mode="Position">
+                <ui:Label text="I" class="key index-key" picking-mode="Ignore" />
+                <ui:VisualElement class="index-btn-body" picking-mode="Ignore">
+                    <ui:Label text="Help Book" class="display index-btn-title" picking-mode="Ignore" />
+                    <ui:Label text="Controls and game guide" class="index-btn-sub" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:Button>
             <ui:VisualElement name="gear" class="panel hud-card gear hidden" picking-mode="Ignore">
                 <ui:VisualElement class="gear-row" picking-mode="Ignore">
                     <ui:VisualElement class="gear-icon armor-icon" picking-mode="Ignore" />
@@ -110,13 +117,17 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement name="tutorial-card" class="panel hud-card tutorial-card hidden" picking-mode="Ignore">
-                <ui:VisualElement class="tutorial-head" picking-mode="Ignore">
-                    <ui:Label name="tutorial-title" text="" class="display tutorial-title" picking-mode="Ignore" />
-                </ui:VisualElement>
-                <ui:Label name="tutorial-hint" text="" class="tutorial-hint" picking-mode="Ignore" />
-                <ui:Label name="tutorial-keys" text="" class="tutorial-keys" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="tutorial-card" class="panel tutorial-card hidden" picking-mode="Ignore">
+            <ui:VisualElement class="tutorial-eyebrow-row" picking-mode="Ignore">
+                <ui:Label name="tutorial-eyebrow" text="TUTORIAL" class="display tutorial-eyebrow" picking-mode="Ignore" />
+                <ui:Label text="[H] Hide tips · [I] Help Book" class="tutorial-hide-hint" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:VisualElement class="tutorial-head" picking-mode="Ignore">
+                <ui:Label name="tutorial-title" text="" class="display tutorial-title" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="tutorial-hint" text="" class="tutorial-hint" picking-mode="Ignore" />
+            <ui:Label name="tutorial-keys" text="" class="tutorial-keys" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="tutorial-indicator" class="tutorial-indicator hidden" picking-mode="Ignore">
             <ui:Label name="tutorial-indicator-arrow" text="↑" class="display tutorial-indicator-arrow hidden" picking-mode="Ignore" />
@@ -159,6 +170,27 @@
                 </ui:VisualElement>
                 <ui:VisualElement name="bigmap-world" class="bigmap-world" picking-mode="Ignore" />
                 <ui:VisualElement name="bigmap-legend" class="map-legend" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="hud-tour" class="hud-tour hidden" picking-mode="Ignore">
+            <ui:VisualElement name="tour-shade-top" class="tour-shade" picking-mode="Ignore" />
+            <ui:VisualElement name="tour-shade-bottom" class="tour-shade" picking-mode="Ignore" />
+            <ui:VisualElement name="tour-shade-left" class="tour-shade" picking-mode="Ignore" />
+            <ui:VisualElement name="tour-shade-right" class="tour-shade" picking-mode="Ignore" />
+            <ui:VisualElement name="tour-ring" class="tour-ring" picking-mode="Ignore" />
+            <ui:VisualElement name="tour-card" class="panel tour-card" picking-mode="Ignore">
+                <ui:VisualElement class="tour-card-head" picking-mode="Ignore">
+                    <ui:Label text="HUD GUIDE" class="display tour-eyebrow" picking-mode="Ignore" />
+                    <ui:Label name="tour-step" text="1 / 8" class="display tour-step" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="tour-title" text="" class="display tour-title" picking-mode="Ignore" />
+                <ui:Label name="tour-body" text="" class="tour-body" picking-mode="Ignore" />
+                <ui:VisualElement class="tour-foot" picking-mode="Ignore">
+                    <ui:Label text="Space" class="key tour-key" picking-mode="Ignore" />
+                    <ui:Label text="Next" class="tour-foot-text" picking-mode="Ignore" />
+                    <ui:Label text="Backspace" class="key tour-key" picking-mode="Ignore" />
+                    <ui:Label text="Skip guide" class="tour-foot-text" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
