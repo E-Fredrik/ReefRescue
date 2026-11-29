@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
 using UnityEngine;
@@ -22,6 +23,15 @@ namespace ReefRescue.Story
         Label rainEyebrow;
         Label rainTitle;
         Label rainSub;
+        VisualElement rainEyebrowRow;
+        VisualElement rainTitleRow;
+        VisualElement rainSubRow;
+        readonly List<(VisualElement letter, float start)> spelling = new List<(VisualElement, float)>();
+        IVisualElementScheduledItem spellTicker;
+        float spellEnd;
+
+        public const float LetterPopSeconds = 0.42f;
+        public const float LetterPopPeak = 1.65f;
 
         Label cutsceneEyebrow;
         Label cutsceneCaption;
@@ -62,6 +72,9 @@ namespace ReefRescue.Story
             rainEyebrow = root.Q<Label>("rain-eyebrow");
             rainTitle = root.Q<Label>("rain-title");
             rainSub = root.Q<Label>("rain-sub");
+            rainEyebrowRow = SpellRowFor(rainEyebrow);
+            rainTitleRow = SpellRowFor(rainTitle);
+            rainSubRow = SpellRowFor(rainSub);
 
             cutsceneLetterbox = root.Q("cutscene-letterbox");
             cutsceneEyebrow = root.Q<Label>("cutscene-eyebrow");
@@ -114,6 +127,7 @@ namespace ReefRescue.Story
             if (rainScreen == null) return;
             if (!string.IsNullOrEmpty(title) && rainTitle != null) rainTitle.text = title;
             if (!string.IsNullOrEmpty(sub) && rainSub != null) rainSub.text = sub;
+            if (visible) SpellCard(rainEyebrow?.text, rainTitle?.text, rainSub?.text);
             Reveal(rainScreen, visible);
         }
 
@@ -123,7 +137,86 @@ namespace ReefRescue.Story
             if (rainEyebrow != null) rainEyebrow.text = card.eyebrow ?? string.Empty;
             if (rainTitle != null) rainTitle.text = card.title ?? string.Empty;
             if (rainSub != null) rainSub.text = card.sub ?? string.Empty;
+            SpellCard(card.eyebrow, card.title, card.sub);
             Reveal(rainScreen, true);
+        }
+
+        public float CardSpellSecondsLeft => Mathf.Max(0f, spellEnd - Time.realtimeSinceStartup);
+
+        public static float LetterPopScale(float u)
+        {
+            if (u <= 0f) return 0f;
+            if (u >= 1f) return 1f;
+            const float rise = 0.4f;
+            if (u < rise)
+            {
+                var x = 1f - u / rise;
+                return LetterPopPeak * (1f - x * x);
+            }
+            return Mathf.Lerp(LetterPopPeak, 1f, Mathf.SmoothStep(0f, 1f, (u - rise) / (1f - rise)));
+        }
+
+        static VisualElement SpellRowFor(Label source)
+        {
+            if (source == null || source.parent == null) return null;
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            foreach (var cls in source.GetClasses()) row.AddToClassList(cls);
+            row.AddToClassList("spell-row");
+            source.parent.Insert(source.parent.IndexOf(source) + 1, row);
+            source.style.display = DisplayStyle.None;
+            return row;
+        }
+
+        void SpellCard(string eyebrow, string title, string sub)
+        {
+            spelling.Clear();
+            var at = Time.realtimeSinceStartup + 0.55f;
+            at = Spell(rainEyebrowRow, eyebrow, at, 0.03f);
+            at = Spell(rainTitleRow, title, at + 0.1f, 0.042f);
+            at = Spell(rainSubRow, sub, at + 0.1f, 0.022f);
+            spellEnd = at + LetterPopSeconds;
+            TickSpelling();
+            if (rainScreen == null) return;
+            spellTicker ??= rainScreen.schedule.Execute(TickSpelling).Every(16);
+            spellTicker.Resume();
+        }
+
+        float Spell(VisualElement row, string text, float at, float perLetter)
+        {
+            if (row == null) return at;
+            row.Clear();
+            text ??= string.Empty;
+            row.EnableInClassList("hidden", text.Length == 0);
+            foreach (var word in text.Split(' '))
+            {
+                if (word.Length == 0) continue;
+                var wordBox = new VisualElement { pickingMode = PickingMode.Ignore };
+                wordBox.AddToClassList("spell-word");
+                foreach (var ch in word)
+                {
+                    var letter = new Label(ch.ToString()) { pickingMode = PickingMode.Ignore };
+                    letter.AddToClassList("spell-letter");
+                    wordBox.Add(letter);
+                    spelling.Add((letter, at));
+                    at += perLetter;
+                }
+                row.Add(wordBox);
+                at += perLetter;
+            }
+            return at;
+        }
+
+        void TickSpelling()
+        {
+            var now = Time.realtimeSinceStartup;
+            foreach (var (letter, start) in spelling)
+            {
+                var u = (now - start) / LetterPopSeconds;
+                var size = LetterPopScale(u);
+                letter.style.scale = new Scale(new Vector3(size, size, 1f));
+                letter.style.opacity = Mathf.Clamp01(u * 3f);
+            }
+            if (now > spellEnd) spellTicker?.Pause();
         }
 
         public void HideCard() => ShowRainNight(false);

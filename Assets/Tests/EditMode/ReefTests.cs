@@ -1384,5 +1384,14 @@ namespace ReefRescue.Tests
                 CloseIfOpened(scene, openedByTest);
             }
         }
+
+        [Test]
+        public void GrowingKelpStartsSmallAndSwaysUntilItSettles()
+        {
+            var full = new Vector3(1f, 2f, 1f);
+            Assert.Less(ZoneHealedSequence.EvaluateKelpGrowthScale(full, 0.1f).y, 0.2f * full.y);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, ZoneHealedSequence.GrowthSway(0.3f, 2)), 1f);
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, ZoneHealedSequence.GrowthSway(1f, 2)), 0.01f);
+        }
     }
 }
