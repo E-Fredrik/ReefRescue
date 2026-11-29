@@ -237,7 +237,8 @@ namespace ReefRescue.Tests
             Assert.AreEqual(TutorialStage.Jump, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Jump, 200f, 10f, false, 5f, 90f, 4f, 1.5f));
             Assert.AreEqual(TutorialStage.Sprint, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Jump, 0f, 0f, true, 0f, 90f, 4f, 1.5f));
             Assert.AreEqual(TutorialStage.Sprint, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Sprint, 0f, 0f, false, 1f, 90f, 4f, 1.5f));
-            Assert.AreEqual(TutorialStage.HeadToWater, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Sprint, 0f, 0f, false, 1.5f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.OpenMap, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.Sprint, 0f, 0f, false, 1.5f, 90f, 4f, 1.5f));
+            Assert.AreEqual(TutorialStage.OpenMap, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.OpenMap, 999f, 999f, true, 999f, 90f, 4f, 1.5f));
             Assert.AreEqual(TutorialStage.HeadToWater, TutorialGuide.EvaluateWarmupAdvance(TutorialStage.HeadToWater, 999f, 999f, true, 999f, 90f, 4f, 1.5f));
         }
 

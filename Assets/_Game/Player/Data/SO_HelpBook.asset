@@ -16,63 +16,69 @@ MonoBehaviour:
   - name: Getting Started
     entries:
     - title: Your Goal
-      body: 'You are a lifeguard in training at Pelangi Bay. The town lives from its beach and its reef, and both are buried in trash.
+      body: 'You are a lifeguard in training at Pelangi Bay, and the sea is full of trash.
 
 
-        Dive into the sea, collect the trash, sort it at the beach bins for coins, and plant coral. When a zone is clean and full of coral again, it heals and the story moves on.'
+        Dive in, collect the trash, sort it at the beach bins for coins, and plant coral to help the reef recover.'
       keys: 
     - title: Following Tips
       body: 'While you learn, a tips card at the bottom of the screen tells you what to do next. A glowing marker in the world and a distance tag show where to go.
 
 
-        After the tutorial the same card shows your next story step.'
+        After the tutorial the same card shows what to do next.'
       keys: '[H] Hide or show tips'
     - title: Where to Go Next
-      body: Your Objective on the left of the screen always shows your current goal. If you are lost, open the full map to see the zones, the town and the beach.
+      body: The Objective card on the left of the screen always shows your current goal. If you are lost, open the full map.
       keys: '[M] Full map'
     - title: Saving
-      body: The game saves your progress on its own at important moments, such as when a story scene ends. You can continue from the main menu.
+      body: The game saves your progress on its own at important moments. You can continue from the main menu.
       keys: 
   - name: Controls
     entries:
     - title: Moving on Land
       body: Walk with W, A, S and D and look around with the mouse. Hold Shift to sprint and press Space to jump. Sprinting uses stamina.
-      keys: WASD Move   Mouse Look   Shift Sprint   Space Jump
+      keys: "WASD Move \xB7 Mouse Look \xB7 Shift Sprint \xB7 Space Jump"
     - title: Swimming and Diving
       body: In the water, swim in the direction you look. Hold C or Ctrl to dive down and hold Space to rise. Hold Shift to swim fast, which uses stamina.
-      keys: C / Ctrl Dive   Space Rise   Shift Swim fast
+      keys: "C / Ctrl Dive \xB7 Space Rise \xB7 Shift Swim fast"
     - title: Interacting
-      body: Look at something you can use and a prompt appears in the middle of the screen. Press E to pick up trash, plant coral, use the bins, open the shop, talk to people or cut a net.
+      body: Look at something you can use and a prompt appears in the middle of the screen. Press E to pick up trash, plant coral, use the bins, open the shop or talk to people.
       keys: '[E] Interact'
     - title: Menus and Screens
       body: Open the Trash Log with Tab, the full map with M and this Help Book with I. Press Esc to pause or to close any open screen.
-      keys: Tab Trash Log   M Map   I Help Book   Esc Pause / Close
+      keys: "Tab Trash Log \xB7 M Map \xB7 I Help Book \xB7 Esc Pause / Close"
     - title: Torch
-      body: Once you buy the dive torch, press F underwater to switch it on or off. It lights up dark water so you can spot hidden trash.
+      body: Once you own a dive torch, press F underwater to switch it on or off.
       keys: '[F] Torch'
   - name: The HUD
     entries:
     - title: Minimap
-      body: The round map in the top left shows the area around you and which way you face. Press M to open the full map of Pelangi Bay with every zone and place marked.
+      body: The map in the top left shows the area around you and which way you face. Press M to open the full map.
       keys: '[M] Full map'
     - title: Oxygen
-      body: Oxygen drains while you are underwater and refills when you reach the surface. When it runs low a warning appears. If it runs out you black out and Ivan has to rescue you, which costs coins. A bigger tank lets you stay down longer.
+      body: Oxygen drains while you are underwater and refills when you reach the surface. A warning appears when it runs low. If it runs out you black out and are brought back to the beach, which costs coins.
       keys: 
     - title: Health
-      body: Health drops when jellyfish sting you or pufferfish spikes hit you. If it reaches zero you black out and need a rescue. Dive armour blocks creature damage.
+      body: Health drops when stinging or spiky sea creatures hurt you. If it reaches zero you black out and are brought back to the beach, which costs coins.
       keys: 
     - title: Stamina
       body: Stamina is used when you sprint on land or swim fast. It refills when you slow down.
       keys: 
     - title: Zone Cleanliness
-      body: Shows how clean the zone you are in is. Removing trash and planting coral both raise it. At 100% the zone heals.
+      body: Shows how clean the zone you are in is. Removing trash and planting coral both raise it.
       keys: 
     - title: Coins, Bag and Beach Rating
-      body: Coins are earned by recycling trash and are spent in the shop. The bag counter shows how much trash you carry and how much fits. Beach Rating shows how happy the town and its visitors are with the beach.
+      body: Coins are earned by recycling trash and are spent in the shop. The bag counter shows how much trash you carry and how much fits. Beach Rating shows how happy the town is with the beach.
       keys: 
     - title: Objective and Checklist
       body: Your current goal sits under the cleanliness bar. In a zone it also lists how much trash is left and how many coral spots still need planting.
       keys: 
+    - title: Tips Card
+      body: The card at the bottom of the screen shows your next step and the keys to use. Press H to hide or show it.
+      keys: '[H] Hide or show tips'
+    - title: Trash Log Button
+      body: The Trash Log button in the top right shows how many kinds of trash you have found. Press Tab to open it.
+      keys: '[Tab] Trash Log'
   - name: Trash and Recycling
     entries:
     - title: Collecting Trash
@@ -85,7 +91,7 @@ MonoBehaviour:
       body: In a hurry? The scrap barge takes your whole bag at once, but you only get part of the coins.
       keys: 
     - title: Trash Log
-      body: Every new kind of trash you find goes into the Trash Log with its rarity, its bin and where it came from. Some clues in the Log matter later in the story.
+      body: Every new kind of trash you find goes into the Trash Log with its rarity and its bin.
       keys: '[Tab] Trash Log'
     - title: Rarity
       body: 'Trash comes in four rarities: Common, Uncommon, Rare and Legendary. Rarer finds are worth more coins.'
@@ -98,14 +104,8 @@ MonoBehaviour:
     - title: Planting Coral
       body: Glowing markers on the seabed show where coral can grow. Swim to one and press E to plant a coral fragment.
       keys: '[E] Plant coral'
-    - title: Healing a Zone
-      body: When a zone reaches full health a wave of colour spreads across the reef, new coral and kelp grow and fish swim back in.
-      keys: 
-    - title: The Three Zones
-      body: The Lagoon is shallow and close to the beach. The Coral Garden lies further out and opens once the Lagoon is healed. The Deep Drop-Off is the deepest zone and opens once the Coral Garden is healed.
-      keys: 
-    - title: Speedboat
-      body: Once a zone is open you can take the speedboat from the dock to reach it quickly.
+    - title: A Healthy Zone
+      body: Keep cleaning and planting until the Zone Cleanliness bar is full to bring the reef back to life.
       keys: 
   - name: Shop and Gear
     entries:
@@ -113,7 +113,7 @@ MonoBehaviour:
       body: The shop hut on the beach sells upgrades for your coins. Walk up to it and press E to browse.
       keys: '[E] Open shop'
     - title: Oxygen Tank
-      body: Lets you stay underwater longer, which you need for the deeper zones.
+      body: Lets you stay underwater longer.
       keys: 
     - title: Dive Bag
       body: Carries more trash on each dive before you have to swim back.
@@ -125,10 +125,10 @@ MonoBehaviour:
       body: Lights up dark water and hidden trash.
       keys: '[F] Torch'
     - title: Dive Armour
-      body: Blocks jellyfish stings and pufferfish spikes until it wears out. You can repair it at the shop.
+      body: Blocks damage from sea creatures until it wears out. You can repair it at the shop.
       keys: 
     - title: Danger Goggles
-      body: Show dangerous jellyfish and pufferfish with a glowing outline, even through murky water.
+      body: Show dangerous sea creatures with a glowing outline, even through murky water.
       keys: 
     - title: Trash Scanner
       body: Makes trash glow brighter and marks it on your minimap and full map.
@@ -136,28 +136,11 @@ MonoBehaviour:
   - name: Sea Creatures
     entries:
     - title: Reef Fish
-      body: Clownfish, blue tangs and butterflyfish are harmless. More of them return as a zone heals.
+      body: Small colourful reef fish are harmless and more of them appear as a zone gets healthier.
       keys: 
     - title: Jellyfish
-      body: Their trailing tentacles sting and hurt you. Keep your distance. Jellyfish blooms thin out as a zone gets healthier.
+      body: Their trailing tentacles sting and hurt you. Keep your distance.
       keys: 
     - title: Pufferfish
-      body: A pufferfish puffs up when you swim close and its spikes hurt. Give it space and it calms down.
-      keys: 
-    - title: Sea Turtle
-      body: A sea turtle is caught in a ghost net in the deep. Cut the net to set it free.
-      keys: '[E] Cut the net'
-  - name: Pelangi Bay
-    entries:
-    - title: Ivan
-      body: Ivan is the lifeguard who trains you. He talks to you over the radio and rescues you if you black out.
-      keys: 
-    - title: Townsfolk
-      body: Bu Sari, Pak Darto and Pak Hadi live in town. Talk to them to learn where the trash comes from. They get friendlier as your Beach Rating rises.
-      keys: '[E] Talk'
-    - title: Rescues
-      body: If your oxygen or health runs out you black out and are brought back to the beach. Each rescue costs coins, so surface in time.
-      keys: 
-    - title: The Town Meeting
-      body: At the end of the story the town meets to decide the future of the bay. What you found and how well you cared for the beach shape the ending.
+      body: A pufferfish puffs up when you swim close and its spikes hurt. Give it space.
       keys: 

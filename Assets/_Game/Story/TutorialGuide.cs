@@ -16,13 +16,14 @@ namespace ReefRescue.Story
         Walk = 1,
         Jump = 2,
         Sprint = 3,
-        HeadToWater = 4,
-        DiveUnderwater = 5,
-        CollectTrash = 6,
-        SortAtBins = 7,
-        CheckShop = 8,
-        PlantCoral = 9,
-        Completed = 10
+        OpenMap = 4,
+        HeadToWater = 5,
+        DiveUnderwater = 6,
+        CollectTrash = 7,
+        SortAtBins = 8,
+        CheckShop = 9,
+        PlantCoral = 10,
+        Completed = 11
     }
 
     public class TutorialGuide : MonoBehaviour
@@ -48,6 +49,8 @@ namespace ReefRescue.Story
         [SerializeField] Transform stormDrainTarget;
         [SerializeField] Transform pakHadiTarget;
         [SerializeField] StoryTuning tuning;
+        [SerializeField] WorldMap worldMap;
+        [SerializeField, Min(0f)] float completeMessageSeconds = 7f;
 
         public TutorialStage Stage { get; private set; } = TutorialStage.HudTour;
         public bool IsHidden { get; private set; }
@@ -160,7 +163,7 @@ namespace ReefRescue.Story
                 TutorialStage.LookAround => lookDegrees >= lookGoal ? TutorialStage.Walk : current,
                 TutorialStage.Walk => walkMeters >= walkGoal ? TutorialStage.Jump : current,
                 TutorialStage.Jump => jumped ? TutorialStage.Sprint : current,
-                TutorialStage.Sprint => sprintSeconds >= sprintGoal ? TutorialStage.HeadToWater : current,
+                TutorialStage.Sprint => sprintSeconds >= sprintGoal ? TutorialStage.OpenMap : current,
                 _ => current
             };
         }
@@ -226,7 +229,7 @@ namespace ReefRescue.Story
             Stage = next;
             ResetWarmup();
             if (Stage == TutorialStage.Completed)
-                completeHideTimer = 3.5f;
+                completeHideTimer = completeMessageSeconds;
         }
 
         void ResetWarmup()
@@ -293,6 +296,9 @@ namespace ReefRescue.Story
                 return;
             }
 
+            if (Stage == TutorialStage.OpenMap && worldMap && worldMap.IsOpen)
+                AdvanceTo(TutorialStage.HeadToWater);
+
             TrackWarmup();
             CheckContextualProgression();
 
@@ -315,7 +321,7 @@ namespace ReefRescue.Story
                 if (completeHideTimer > 0f)
                 {
                     completeHideTimer -= Time.deltaTime;
-                    if (hud) hud.ShowTutorial("Tutorial Complete", "You know the basics. Follow your objective to save the reef!", "");
+                    if (hud) hud.ShowTutorial("Tutorial Complete", "You know the basics. Forgot a control or what a bar on the HUD means? Open the Help Book any time.", "[I] Help Book");
                 }
                 else if (hud)
                 {
@@ -435,63 +441,69 @@ namespace ReefRescue.Story
             switch (Stage)
             {
                 case TutorialStage.LookAround:
-                    title = "Step 1 · Look Around";
+                    title = "Step 1 of 11 · Look Around";
                     hint = "Move the mouse to look around the beach";
                     keys = "Mouse Look";
                     return default;
 
                 case TutorialStage.Walk:
-                    title = "Step 2 · Take a Walk";
+                    title = "Step 2 of 11 · Take a Walk";
                     hint = "Walk a few steps along the sand";
                     keys = "WASD Move";
                     return default;
 
                 case TutorialStage.Jump:
-                    title = "Step 3 · Jump";
+                    title = "Step 3 of 11 · Jump";
                     hint = "Hop once to stretch your legs";
                     keys = "Space Jump";
                     return default;
 
                 case TutorialStage.Sprint:
-                    title = "Step 4 · Sprint";
-                    hint = "Hold Shift while you walk to run";
+                    title = "Step 4 of 11 · Sprint";
+                    hint = "Hold Shift while you walk to run. Running uses the Stamina bar on the left, which refills when you slow down";
                     keys = "Shift + WASD Sprint";
                     return default;
 
+                case TutorialStage.OpenMap:
+                    title = "Step 5 of 11 · Check Your Map";
+                    hint = "The minimap in the top left shows what is around you. Press M to open the full map of Pelangi Bay, then press M again to close it";
+                    keys = "[M] Map";
+                    return default;
+
                 case TutorialStage.HeadToWater:
-                    title = "Step 5 · Reach the Lagoon";
+                    title = "Step 6 of 11 · Reach the Lagoon";
                     hint = "Walk down the sandy shore or out along the dock into the sea";
                     keys = "WASD Move · Shift Sprint · Space Jump";
                     return new TutorialTarget(lagoonEntryTarget, new Vector3(0f, 0.8f, 3f));
 
                 case TutorialStage.DiveUnderwater:
-                    title = "Step 6 · Dive Beneath the Surface";
-                    hint = "Look down and swim forward or hold Crouch to dive down";
+                    title = "Step 7 of 11 · Dive Beneath the Surface";
+                    hint = "Look down and swim forward or hold Crouch to dive. Your Oxygen bar on the left drains underwater, so come up for air before it runs out";
                     keys = "C / Ctrl Dive · Space Rise · Shift Swim Fast";
                     return new TutorialTarget(null, new Vector3(0f, -2.5f, 14f));
 
                 case TutorialStage.CollectTrash:
-                    title = "Step 7 · Collect Glowing Trash";
-                    hint = "Aim at highlighted trash on the slope or seabed and pick it up";
+                    title = "Step 8 of 11 · Collect Glowing Trash";
+                    hint = "Aim at highlighted trash on the slope or seabed and pick it up. The bag counter in the top right shows how much you carry";
                     keys = "[E] Collect · Tab Trash Log · [H] Hide Guide";
                     var bestTrash = FindNearestTrash();
                     return new TutorialTarget(bestTrash ? bestTrash.transform : null, new Vector3(0f, -4f, 18f));
 
                 case TutorialStage.SortAtBins:
-                    title = "Step 8 · Recycle for Coins";
+                    title = "Step 9 of 11 · Recycle for Coins";
                     hint = "Return to the beach and sort your bag into the 4 coloured bins";
                     keys = "[E] Use Recycling Bins (or Scrap Barge)";
                     return new TutorialTarget(binsTarget, new Vector3(0f, 0.8f, -14f));
 
                 case TutorialStage.CheckShop:
-                    title = "Step 9 · Gear Shop Upgrade";
+                    title = "Step 10 of 11 · Gear Shop Upgrade";
                     hint = "Visit the Shop Hut to check Tank, Bag, and Fins upgrades";
                     keys = "[E] Open Gear Shop";
                     return new TutorialTarget(shopTarget, new Vector3(-15f, 0.8f, -25f));
 
                 default:
-                    title = "Step 10 · Plant New Coral";
-                    hint = "Dive into the lagoon reef and plant a coral fragment on a glowing marker";
+                    title = "Step 11 of 11 · Plant New Coral";
+                    hint = "Dive into the lagoon reef and plant a coral fragment on a glowing marker. Watch the Zone Cleanliness bar on the left go up";
                     keys = "[E] Plant Coral · [H] Hide Guide";
                     var spot = FindNearestPlantingSpot();
                     return new TutorialTarget(spot ? spot.transform : null, new Vector3(0f, -7.5f, 47f));
@@ -559,6 +571,7 @@ namespace ReefRescue.Story
             if (guidanceRefsResolved) return;
             guidanceRefsResolved = true;
             if (!storyManager) storyManager = FindFirstObjectByType<StoryManager>(FindObjectsInactive.Include);
+            if (!worldMap) worldMap = FindFirstObjectByType<WorldMap>(FindObjectsInactive.Include);
             if (!collector && swim) collector = swim.GetComponent<TrashCollector>();
             if (!diverTools && swim) diverTools = swim.GetComponent<DiverTools>();
             if (!trappedIvan) trappedIvan = FindFirstObjectByType<TrappedIvan>(FindObjectsInactive.Include);

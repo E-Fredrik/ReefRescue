@@ -82,7 +82,7 @@ MonoBehaviour:
   tutorialEyebrowText: TUTORIAL
   tourPadding: 10
   tourCardGap: 26
-  tipPreviewTitle: "Step 1 \xB7 Look Around"
+  tipPreviewTitle: "Step 1 of 11 \xB7 Look Around"
   tipPreviewHint: Your next task shows here. A glowing marker and a distance tag point the way.
   tipPreviewKeys: '[H] Hide tips · [I] Help Book'
   tourSteps:

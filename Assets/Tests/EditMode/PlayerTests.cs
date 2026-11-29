@@ -1224,5 +1224,19 @@ namespace ReefRescue.Tests
                 }
             }
         }
+
+        [Test]
+        public void HelpBookDoesNotSpoilTheStory()
+        {
+            var content = UnityEditor.AssetDatabase.LoadAssetAtPath<HelpBookContent>("Assets/_Game/Player/Data/SO_HelpBook.asset");
+            var spoilers = new[] { "turtle", "ivan", "ghost net", "meeting", "drop-off", "coral garden", "speedboat", "ending", "chapter 2", "chapter 3", "storm" };
+            foreach (var category in content.Categories)
+            foreach (var entry in category.entries)
+            {
+                var text = (category.name + " " + entry.title + " " + entry.body + " " + entry.keys).ToLowerInvariant();
+                foreach (var word in spoilers)
+                    Assert.IsFalse(text.Contains(word), $"{entry.title} mentions {word}");
+            }
+        }
     }
 }
