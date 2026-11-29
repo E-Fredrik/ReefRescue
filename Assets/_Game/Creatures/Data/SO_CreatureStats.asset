@@ -26,6 +26,14 @@ MonoBehaviour:
   pufferfishSpikeRadius: 0.3
   pufferfishSpikeCooldownSeconds: 1.5
   pufferfishSpikeMinInflation: 0.7
+  pufferfishPatrolRadius: 7.5
+  pufferfishPatrolSpeed: 1.05
+  pufferfishWaryRadius: 3
+  pufferfishBackAwaySpeed: 0.8
+  pufferfishFleeSpeed: 1.7
+  pufferfishFleeSeconds: 1.35
+  pufferfishSteerSmoothing: 3.5
+  pufferfishTurnSmoothing: 4.2
   armorMaxDurability: 60
   jellyfishThinStartHealth: 0.15
   jellyfishThinEndHealth: 1.15

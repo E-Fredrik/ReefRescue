@@ -27,8 +27,13 @@ namespace ReefRescue.Reef
         [SerializeField] private ZoneAtmosphere[] zoneAtmospheres;
         [SerializeField] private ZoneHealth[] zoneHealths;
         [SerializeField] private float flyoverSeconds = 11f;
+        [SerializeField, Range(0f, 1f)] private float endingBLagoonHealth = 0.55f;
+        [SerializeField, Range(0f, 1f)] private float endingBLagoonLook = 0.42f;
+        [SerializeField] private float healedShaftBrightness = 1.3f;
+        [SerializeField] private float endingBShaftBrightness = 0.55f;
+        [SerializeField] private float endingBDrainFlow = 2.5f;
 
-        readonly Waypoint[] waypoints =
+        [SerializeField] private Waypoint[] waypoints =
         {
             new Waypoint { position = new Vector3(-22f, 8.5f, -6f), lookTarget = new Vector3(4f, 0.5f, 18f) },
             new Waypoint { position = new Vector3(14f, -3.5f, 34f), lookTarget = new Vector3(0f, -6.5f, 54f) },
@@ -78,7 +83,8 @@ namespace ReefRescue.Reef
         {
             IsPlaying = true;
             CutsceneState.Enter(this);
-            ApplyEndingWorldState(fixedSource);
+            CutsceneState.SetHudHidden(this, true);
+            ApplyEndingWorldState(fixedSource, true);
 
             if (swim) swim.SetLocked(this, true);
             if (diverArms) diverArms.SetArmsVisible(false);
@@ -116,6 +122,7 @@ namespace ReefRescue.Reef
 
         public void ShowBadgeCloseUp(Transform ivanTransform)
         {
+            CutsceneState.SetHudHidden(this, true);
             if (!flyoverCamera) return;
             flyoverCamera.enabled = true;
             ActiveCameraResolver.Push(flyoverCamera);
@@ -144,6 +151,7 @@ namespace ReefRescue.Reef
                 flyoverCamera.enabled = false;
             }
             if (diverArms) diverArms.SetArmsVisible(true);
+            CutsceneState.SetHudHidden(this, false);
             CutsceneState.Exit(this);
             if (swim) swim.SetLocked(this, false);
         }
@@ -156,41 +164,43 @@ namespace ReefRescue.Reef
                 awardBadgeObject.transform.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
         }
 
-        public void ApplyEndingWorldState(bool fixedSource)
+        public static float RecoverableHealth(float lowest, int driftItems, float trashGain) =>
+            Mathf.Max(lowest, Mathf.Clamp01(1f - driftItems * trashGain));
+
+        public void ApplyEndingWorldState(bool fixedSource, bool changeHealth)
         {
             if (pelangiProps) pelangiProps.Show(fixedSource);
             if (endingBTrashRoot) endingBTrashRoot.SetActive(!fixedSource);
-            if (stormDrain) stormDrain.SetFlow(fixedSource ? 0f : 2.5f);
+            if (stormDrain) stormDrain.SetFlow(fixedSource ? 0f : endingBDrainFlow);
 
             if (zoneAtmospheres != null)
             {
                 foreach (var atmo in zoneAtmospheres)
                 {
                     if (!atmo) continue;
-                    atmo.SetHealed(fixedSource || atmo.Zone != ZoneId.Lagoon ? 1f : 0.42f);
+                    atmo.SetHealed(fixedSource || atmo.Zone != ZoneId.Lagoon ? 1f : endingBLagoonLook);
                 }
             }
 
             foreach (var shaft in FindObjectsByType<LightShafts>(FindObjectsInactive.Include))
-                shaft.SetBrightness(fixedSource ? 1.3f : 0.55f);
+                shaft.SetBrightness(fixedSource ? healedShaftBrightness : endingBShaftBrightness);
 
             if (zoneHealths != null)
             {
                 foreach (var zh in zoneHealths)
                 {
                     if (!zh) continue;
-                    if (!fixedSource && zh.Zone == ZoneId.Lagoon)
-                    {
-                        foreach (var c in zh.GetComponentsInChildren<CoralHealth>(true))
-                            c.SetHealth(0.55f);
-                    }
-                    else
-                    {
-                        foreach (var c in zh.GetComponentsInChildren<CoralHealth>(true))
-                            c.SetHealth(1f);
-                    }
+                    var dirty = !fixedSource && zh.Zone == ZoneId.Lagoon;
+                    var health = 1f;
+                    if (dirty) health = changeHealth ? RecoverableHealth(endingBLagoonHealth, DriftItemCount(), zh.Settings.TrashGain) : zh.Value;
+                    if (changeHealth && zh.Zone == ZoneId.Lagoon) zh.ShowEndingHealth(health);
+                    foreach (var c in zh.GetComponentsInChildren<CoralHealth>(true))
+                        c.SetHealth(health);
                 }
             }
         }
+
+        int DriftItemCount() =>
+            endingBTrashRoot ? endingBTrashRoot.GetComponentsInChildren<TrashItem>(true).Length : 0;
     }
 }

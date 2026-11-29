@@ -16,7 +16,7 @@
             <ui:VisualElement class="panel story-modal">
                 <ui:Label text="TOWN MEETING · LIFEGUARD TOWER" class="eyebrow modal-eyebrow" />
                 <ui:Label text="The Future of Pelangi Bay" class="display modal-title" />
-                <ui:Label text="Pak Hadi opens the floor after reviewing your Trash Log evidence. Every coral reef is healing — now decide how Pelangi Bay moves forward." class="modal-lead" />
+                <ui:Label text="Pak Hadi opens the floor after reviewing your Trash Log evidence. Every reef zone has healed. Now decide how Pelangi Bay moves forward." class="modal-lead" />
 
                 <ui:VisualElement class="stats-row">
                     <ui:VisualElement class="stat-chip">
@@ -42,9 +42,9 @@
                         <ui:Label text="ENDING A · PELANGI BAY REBORN" class="eyebrow choice-tag" />
                         <ui:Label text="Fund the Pelangi Plan" class="display choice-title" />
                         <ui:Label text="Fit a trash trap on the storm drain, switch Sari's Shack to reusable cups with deposits, place a fishing net bin on the dock, and fund monthly beach cleanups." class="choice-desc" />
-                        <ui:Label name="choice-a-req" text="Requires Beach Rating 60+ &amp; 150 coins" class="choice-req" />
+                        <ui:Label name="choice-a-req" text="Needs 60+ Beach Rating and 150 coins" class="choice-req" />
                         <ui:Button name="btn-fund-plan" class="choice-btn primary">
-                            <ui:Label text="FUND THE PELANGI PLAN (150 COINS)" class="display btn-label" picking-mode="Ignore" />
+                            <ui:Label name="fund-plan-label" text="FUND THE PELANGI PLAN (150 COINS)" class="display btn-label" picking-mode="Ignore" />
                         </ui:Button>
                     </ui:VisualElement>
 
@@ -72,13 +72,13 @@
             <ui:VisualElement class="panel story-modal sdg-modal">
                 <ui:Label name="sdg-ending-tag" text="ENDING A · PELANGI BAY REBORN" class="eyebrow modal-eyebrow" />
                 <ui:Label name="sdg-ending-title" text="Pelangi Bay Reborn" class="display sdg-title" />
-                <ui:Label name="sdg-ending-quote" text="&quot;You didn't just clean the reef. You stopped it getting dirty.&quot; — Ivan" class="sdg-quote" />
+                <ui:Label name="sdg-ending-quote" text="Ivan: &quot;You didn't just clean the reef. You stopped it getting dirty.&quot;" class="sdg-quote" />
 
                 <ui:VisualElement class="sdg-grid">
                     <ui:VisualElement class="sdg-col">
                         <ui:Label text="UN SDG 14 · LIFE BELOW WATER" class="eyebrow sdg-sec-head" />
-                        <ui:Label text="Target 14.1 — Prevent and reduce marine pollution of all kinds, especially land-based runoff, single-use plastics, and abandoned fishing gear." class="sdg-bullet" />
-                        <ui:Label text="Target 14.2 — Sustainably manage, protect, and restore marine and coastal ecosystems such as coral reefs." class="sdg-bullet" />
+                        <ui:Label text="Target 14.1: Prevent and reduce marine pollution of all kinds, especially land-based runoff, single-use plastics, and abandoned fishing gear." class="sdg-bullet" />
+                        <ui:Label text="Target 14.2: Sustainably manage, protect, and restore marine and coastal ecosystems such as coral reefs." class="sdg-bullet" />
                         <ui:Label text="YOUR DIVE IMPACT" class="eyebrow sdg-sec-head mt-12" />
                         <ui:Label name="sdg-stats" text="Beach Rating: 0/100 · Trash Logged: 0/15" class="sdg-stats" />
                     </ui:VisualElement>

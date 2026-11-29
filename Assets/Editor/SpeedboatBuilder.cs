@@ -110,6 +110,7 @@ namespace ReefRescue.Editor
             wakeGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var wakePs = wakeGo.AddComponent<ParticleSystem>();
             ConfigureWakeParticles(wakePs, wakeMat);
+            wakeGo.AddComponent<SoftParticles>();
 
             transitGo.SetActive(false);
 

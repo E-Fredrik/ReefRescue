@@ -19,6 +19,7 @@ namespace ReefRescue.Story
         [SerializeField] private StoryTuning tuning;
         [SerializeField] private StoryScript script;
         [SerializeField] private SwimController swim;
+        [SerializeField] private DiverTools diverTools;
         [SerializeField] private Wallet wallet;
         [SerializeField] private TrashLog trashLog;
         [SerializeField] private BeachRating beachRating;
@@ -69,6 +70,8 @@ namespace ReefRescue.Story
         readonly HashSet<object> running = new HashSet<object>();
         readonly List<DialogueLine> runtimeLines = new List<DialogueLine>();
         bool turtleFreed;
+        bool ivanThanked;
+        float restoredIvanAir;
         int endingChoice;
 
         public StoryChapter CurrentChapter { get; private set; } = StoryChapter.Prologue;
@@ -83,11 +86,32 @@ namespace ReefRescue.Story
         public bool DartoSceneHeard { get; private set; }
         public bool IsLagoonHealed => IsHealed(lagoonZone);
         public bool IsSequenceRunning => running.Count > 0;
+        public bool IvanTrapped => trappedIvan && trappedIvan.IsActive && !trappedIvan.IsFreed;
+        public float IvanAirRemaining => IvanTrapped ? trappedIvan.AirRemaining : 0f;
+        public ZoneId? ZoneToHeal => NextZoneToHeal(IsHealed(dropOffZone), IsLagoonHealed, IsHealed(gardenZone));
+        public string ZoneToHealName => ZoneName(ZoneToHeal ?? ZoneId.DropOff);
+        public Transform SariTransform => buSariTransform;
+        public Transform DartoTransform => pakDartoTransform;
 
         bool IvanFreed => !trappedIvan || trappedIvan.IsFreed;
         bool AllZonesHealed => reefTracker ? reefTracker.AreAllZonesHealed : IsHealed(lagoonZone) && IsHealed(gardenZone) && IsHealed(dropOffZone);
 
         static bool IsHealed(ZoneHealth zone) => zone && zone.Value >= 0.999f;
+
+        public static ZoneId? NextZoneToHeal(bool dropOffHealed, bool lagoonHealed, bool gardenHealed)
+        {
+            if (!dropOffHealed) return ZoneId.DropOff;
+            if (!lagoonHealed) return ZoneId.Lagoon;
+            if (!gardenHealed) return ZoneId.CoralGarden;
+            return null;
+        }
+
+        public static string ZoneName(ZoneId zone) => zone switch
+        {
+            ZoneId.Lagoon => "Shallow Lagoon",
+            ZoneId.CoralGarden => "Coral Garden",
+            _ => "Deep Drop-Off"
+        };
 
         public static bool CanFundPlan(float beachRatingValue, int coins, float minRating, int cost) =>
             beachRatingValue >= minRating && coins >= cost;
@@ -120,6 +144,7 @@ namespace ReefRescue.Story
         void Awake()
         {
             if (drainSetbackTrashRoot) drainSetbackTrashRoot.SetActive(false);
+            if (!diverTools && swim) diverTools = swim.GetComponent<DiverTools>();
             if (!cutsceneCamera) cutsceneCamera = FindFirstObjectByType<StoryCutsceneCamera>(FindObjectsInactive.Include);
             if (!heroCamera) heroCamera = FindFirstObjectByType<MainMenuHeroCamera>(FindObjectsInactive.Include);
         }
@@ -165,7 +190,12 @@ namespace ReefRescue.Story
 
         void Update()
         {
-            if (trappedIvan && trappedIvan.IsActive && !trappedIvan.IsFreed && swim && !swim.IsLocked)
+            if (!ivanThanked && trappedIvan && trappedIvan.IsFreed && PendingTransition == StoryStep.None)
+            {
+                PendingTransition = StoryStep.IvanFreedLines;
+                RaiseChapterObjective();
+            }
+            if (trappedIvan && trappedIvan.IsActive && !trappedIvan.IsFreed && swim && !swim.IsLocked && !ModalUiCoordinator.HasOpenModal)
             {
                 trappedIvan.TickAir(Time.deltaTime, swim.IsUnderwater);
                 if (hud) hud.SetIvanAir(true, trappedIvan.AirNormalized);
@@ -238,6 +268,9 @@ namespace ReefRescue.Story
                 case StoryStep.RadioWakeCard:
                     StartCoroutine(Chapter3Routine());
                     break;
+                case StoryStep.IvanFreedLines:
+                    StartCoroutine(IvanFreedRoutine());
+                    break;
                 case StoryStep.EndingFlyover:
                     StartCoroutine(EndingRoutine(endingChoice == 1, 0, true));
                     break;
@@ -249,9 +282,13 @@ namespace ReefRescue.Story
 
         public void AbortActiveSequencesForMenu()
         {
+            if (trappedIvan && trappedIvan.IsFreed && !ivanThanked) trappedIvan.AbortAscent();
             StopAllCoroutines();
             EndPresentation();
             if (endingFlyover) endingFlyover.EndCinematic();
+            if (lagoonHealedSequence) lagoonHealedSequence.StopNow();
+            if (gardenHealedSequence) gardenHealedSequence.StopNow();
+            if (dropOffHealedSequence) dropOffHealedSequence.StopNow();
             if (overlays) overlays.HideAllModals();
             if (dialogue) dialogue.ForceClose();
             Townsperson.StopAll();
@@ -301,7 +338,7 @@ namespace ReefRescue.Story
 
         static void Save()
         {
-            if (GameSessionController.Instance) GameSessionController.Instance.SaveCurrent();
+            if (GameSessionController.Instance) GameSessionController.Instance.SaveStoryBeat();
         }
 
         void AdvanceStory()
@@ -338,7 +375,7 @@ namespace ReefRescue.Story
                 case StoryChapter.Chapter2_WhereItComesFrom:
                     return SariSceneHeard && DartoSceneHeard ? script.Chapter2HealObjective : script.Chapter2TalkObjective;
                 case StoryChapter.Chapter3_TheGhostNet:
-                    if (IvanFreed) return script.Zone3Objective;
+                    if (IvanFreed) return script.HealZoneObjective?.Replace("{zone}", ZoneToHealName);
                     return AllZonesHealed ? script.FreeIvanObjective : script.Chapter3Objective;
                 case StoryChapter.TownMeetingReady:
                     return script.TownMeetingObjective;
@@ -358,7 +395,11 @@ namespace ReefRescue.Story
 
         void OnTurtleFreed() => turtleFreed = true;
 
-        void OnZoneHealed(ZoneId zone) => AdvanceStory();
+        void OnZoneHealed(ZoneId zone)
+        {
+            if (CurrentChapter == StoryChapter.Chapter3_TheGhostNet) RaiseChapterObjective();
+            AdvanceStory();
+        }
 
         void OnAllZonesHealed()
         {
@@ -583,7 +624,13 @@ namespace ReefRescue.Story
                 else trappedIvan.Activate();
             }
             AdvanceTo(StoryChapter.Chapter3_TheGhostNet);
+            GiveStoryTools();
             GameEvents.RaiseChapterStarted((int)StoryChapter.Chapter3_TheGhostNet);
+        }
+
+        void GiveStoryTools()
+        {
+            if (diverTools && CurrentChapter >= StoryChapter.Chapter3_TheGhostNet) diverTools.Give(ToolKind.NetCutter);
         }
 
         void OnIvanAirDepleted()
@@ -625,6 +672,8 @@ namespace ReefRescue.Story
             {
                 EnterStep(StoryStep.IvanFreedLines);
                 yield return PlayLines(script ? (turtleFreed ? script.IvanFreedWithTurtleLines : script.IvanFreedAloneLines) : null);
+                ivanThanked = true;
+                if (PendingTransition == StoryStep.IvanFreedLines) PendingTransition = StoryStep.None;
             }
             finally
             {
@@ -637,6 +686,8 @@ namespace ReefRescue.Story
         void UnlockTownMeeting()
         {
             AdvanceTo(StoryChapter.TownMeetingReady);
+            if (script) ShowBanner(script.TownMeetingBanner);
+            if (audioManager) audioManager.PlayOneShot(CreatureSounds.RadioBeep, 0.75f);
             Save();
         }
 
@@ -666,22 +717,6 @@ namespace ReefRescue.Story
             var lines = new List<DialogueLine>();
             if (!script) return lines;
             if (script.MeetingOpeningLines != null) lines.AddRange(script.MeetingOpeningLines);
-            if (trashLog && trashLog.Settings && trashLog.Settings.Types != null)
-            {
-                foreach (var item in trashLog.Settings.Types)
-                {
-                    if (!trashLog.IsFound(item)) continue;
-                    var evidence = $"{item.DisplayName}, from {trashLog.Settings.SourceName(item.Source)}.";
-                    if (!string.IsNullOrWhiteSpace(item.SourceNote)) evidence += $" {item.SourceNote}";
-                    var speaker = item.Source switch
-                    {
-                        TrashSource.SarisShack => BuSari,
-                        TrashSource.FishingBoats => PakDarto,
-                        _ => "Pak Hadi"
-                    };
-                    lines.Add(CreateLine(speaker, SpeakerPortrait(speaker), evidence));
-                }
-            }
             lines.AddRange(script.EvidenceLines(trashLog ? trashLog.GetFoundSources() : null, turtleFreed));
             var darto = turtleFreed ? script.DartoMeetingTurtleLine : script.DartoMeetingLine;
             if (darto) lines.Add(darto);
@@ -739,6 +774,7 @@ namespace ReefRescue.Story
             if (!Begin(endingKey)) yield break;
             PendingTransition = StoryStep.EndingFlyover;
             if (!resume) ApplyEndingOutcome(fundPlan, planCost);
+            else if (audioManager) audioManager.PlayEndingCue(fundPlan);
             try
             {
                 if (!fundPlan && script)
@@ -772,7 +808,7 @@ namespace ReefRescue.Story
             AdvanceTo(StoryChapter.EndingComplete);
             if (fundPlan && wallet) wallet.Charge(planCost);
             if (touristCrowd) touristCrowd.ShowAll(fundPlan);
-            if (endingFlyover) endingFlyover.ApplyEndingWorldState(fundPlan);
+            if (endingFlyover) endingFlyover.ApplyEndingWorldState(fundPlan, true);
             else if (pelangiProps) pelangiProps.Show(fundPlan);
             if (audioManager) audioManager.PlayEndingCue(fundPlan);
         }
@@ -812,12 +848,16 @@ namespace ReefRescue.Story
 
             if (trappedTurtle && isTurtleFreed) trappedTurtle.RestoreFreed();
 
+            ivanThanked = isIvanFreed && pendingTransition != StoryStep.IvanFreedLines;
             if (trappedIvan)
             {
                 var stillTrapped = CurrentChapter == StoryChapter.Chapter3_TheGhostNet && !isIvanFreed;
                 trappedIvan.RestoreState(stillTrapped, isIvanFreed);
                 if (stillTrapped && tuning) trappedIvan.Activate(tuning.IvanAirSeconds);
+                if (stillTrapped && restoredIvanAir > 0f) trappedIvan.RestoreAir(restoredIvanAir);
             }
+            restoredIvanAir = 0f;
+            GiveStoryTools();
 
             if ((IsLagoonHealed || RainNightDone) && lagoonHealedSequence) lagoonHealedSequence.RestoreAsHealed();
             if (IsHealed(gardenZone) && gardenHealedSequence) gardenHealedSequence.RestoreAsHealed();
@@ -826,10 +866,17 @@ namespace ReefRescue.Story
             if (savedEndingChoice > 0)
             {
                 if (touristCrowd) touristCrowd.ShowAll(savedEndingChoice == 1);
-                if (endingFlyover) endingFlyover.ApplyEndingWorldState(savedEndingChoice == 1);
+                if (endingFlyover) endingFlyover.ApplyEndingWorldState(savedEndingChoice == 1, false);
             }
 
             RaiseChapterObjective();
+        }
+
+        public void RestoreIvanAir(float seconds)
+        {
+            if (seconds <= 0f) return;
+            restoredIvanAir = seconds;
+            if (IvanTrapped) trappedIvan.RestoreAir(seconds);
         }
     }
 }

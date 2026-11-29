@@ -957,17 +957,19 @@ namespace ReefRescue.Tests
         public void PufferfishRoamsFreelyWithoutAggroingPlayer()
         {
             var home = new Vector3(-10f, -5.5f, 52f);
-            var patrol = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, null, 5.5f, 7.5f, 1f, 2.5f);
-            Assert.IsFalse(patrol.aggro);
-            Assert.Greater(patrol.targetVelocity.magnitude, 0.5f);
+            var patrol = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, null, 1f, 2.5f, false, 7.5f, 1.05f, 3f, 0.8f, 1.7f);
+            Assert.AreEqual(1.05f, patrol.magnitude, 0.001f);
 
-            var playerNear = home + new Vector3(3f, 0f, 0f);
-            var near = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f);
-            Assert.IsFalse(near.aggro, "Pufferfish should roam freely instead of aggro-chasing the player");
+            var playerFar = home + new Vector3(5f, 0f, 0f);
+            var far = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerFar, 1f, 2.5f, false, 7.5f, 1.05f, 3f, 0.8f, 1.7f);
+            Assert.AreEqual(patrol, far, "Pufferfish ignores a player outside its wary radius");
 
-            var retreat = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 5.5f, 7.5f, 1f, 2.5f, retreating: true);
-            Assert.IsFalse(retreat.aggro);
-            Assert.Less(retreat.targetVelocity.x, -0.5f);
+            var playerNear = home + new Vector3(2f, 0f, 0f);
+            var near = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 1f, 2.5f, false, 7.5f, 1.05f, 3f, 0.8f, 1.7f);
+            Assert.AreEqual(-0.8f, near.x, 0.001f, "Pufferfish backs away slowly instead of swimming into a still player");
+
+            var flee = PufferfishSwim.ComputeSteering(home, home, Vector3.forward, playerNear, 1f, 2.5f, true, 7.5f, 1.05f, 3f, 0.8f, 1.7f);
+            Assert.AreEqual(-1.7f, flee.x, 0.001f);
 
             Assert.Greater(CreatureSounds.PufferPuff.samples, 0);
             Assert.Greater(CreatureSounds.PufferHit.samples, 0);
@@ -1277,8 +1279,8 @@ namespace ReefRescue.Tests
         [Test]
         public void FishSchoolHidesBeforeHealAndCutsceneStateProtectsPlayer()
         {
-            Assert.IsFalse(FishSchool.ShouldShowFish(0.5f));
-            Assert.IsTrue(FishSchool.ShouldShowFish(1f));
+            Assert.IsFalse(FishSchool.ShouldShowFish(0.5f, false, 0.7f));
+            Assert.IsTrue(FishSchool.ShouldShowFish(1f, false, 0.7f));
 
             var stats = UnityEditor.AssetDatabase.LoadAssetAtPath<PlayerStats>("Assets/_Game/Player/Data/SO_PlayerStats.asset");
             var go = new GameObject("CutsceneSafetyTest");
@@ -1300,6 +1302,98 @@ namespace ReefRescue.Tests
                 CutsceneState.Clear();
                 Object.DestroyImmediate(go);
             }
+        }
+    
+        [TestCase(0.8f, false, false)]
+        [TestCase(0.8f, true, true)]
+        [TestCase(0.6f, true, false)]
+        [TestCase(1f, false, true)]
+        public void FishShowTheSameAfterLoadAsLive(float health, bool healedOnce, bool expected) =>
+            Assert.AreEqual(expected, FishSchool.ShouldShowFish(health, healedOnce, 0.7f));
+
+        [Test]
+        public void SwimBySoundPicksTheClosestFishInRange()
+        {
+            var fish = new[] { new Vector3(5f, 0f, 0f), new Vector3(1.5f, 0f, 0f), new Vector3(1f, 0f, 0f) };
+            Assert.AreEqual(2, FishSchool.SwimByIndex(fish, Vector3.zero, 2.5f));
+            Assert.AreEqual(-1, FishSchool.SwimByIndex(fish, new Vector3(0f, 10f, 0f), 2.5f));
+            Assert.AreEqual(-1, FishSchool.SwimByIndex(null, Vector3.zero, 2.5f));
+        }
+
+        [Test]
+        public void FreedTurtleTurnsUpwardWhenSomethingIsAhead()
+        {
+            Assert.AreEqual(Vector3.forward, TrappedSeaTurtle.SteerClear(Vector3.forward, 5f, 3f));
+            var blocked = TrappedSeaTurtle.SteerClear(Vector3.forward, 0f, 3f);
+            Assert.AreEqual(1f, blocked.y, 0.001f);
+            var half = TrappedSeaTurtle.SteerClear(Vector3.forward, 1.5f, 3f);
+            Assert.Greater(half.y, 0.5f);
+            Assert.Greater(half.z, 0.5f);
+        }
+
+        [Test]
+        public void AimingAtTheNetAreaCountsWithinReach()
+        {
+            var area = new Bounds(new Vector3(0f, -1f, 2f), new Vector3(2f, 1f, 2f));
+            Assert.IsTrue(DiverTools.AimsAt(area, Vector3.zero, new Vector3(0f, -1f, 2f).normalized, 2.5f));
+            Assert.IsFalse(DiverTools.AimsAt(area, Vector3.zero, Vector3.back, 2.5f));
+            Assert.IsFalse(DiverTools.AimsAt(area, new Vector3(0f, 0f, -5f), Vector3.forward, 2.5f));
+            Assert.IsTrue(DiverTools.AimsAt(area, new Vector3(0f, -1f, 2f), Vector3.up, 2.5f));
+        }
+
+        [Test]
+        public void GhostNetAreaSkipsHiddenMeshes()
+        {
+            var visible = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var hidden = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                hidden.transform.position = new Vector3(0f, 5f, 0f);
+                hidden.GetComponent<Renderer>().enabled = false;
+                var renderers = new[] { hidden.GetComponent<Renderer>(), visible.GetComponent<Renderer>() };
+                Assert.IsTrue(GhostNet.TryVisibleBounds(renderers, out var area));
+                Assert.AreEqual(Vector3.zero, area.center);
+                Assert.AreEqual(Vector3.one, area.size);
+                Assert.IsFalse(GhostNet.TryVisibleBounds(new[] { hidden.GetComponent<Renderer>() }, out _));
+            }
+            finally
+            {
+                Object.DestroyImmediate(visible);
+                Object.DestroyImmediate(hidden);
+            }
+        }
+
+        [Test]
+        public void TrappedIvanRestoresAirWithinItsTank()
+        {
+            var go = new GameObject("IvanAirTest");
+            try
+            {
+                var ivan = go.AddComponent<ReefRescue.Story.TrappedIvan>();
+                ivan.RestoreAir(45f);
+                Assert.AreEqual(45f, ivan.AirRemaining, Tolerance);
+                ivan.RestoreAir(500f);
+                Assert.AreEqual(120f, ivan.AirRemaining, Tolerance);
+                ivan.RestoreAir(0f);
+                Assert.AreEqual(1f, ivan.AirRemaining, Tolerance);
+                ivan.AbortAscent();
+                Assert.IsTrue(go.activeSelf, "Aborting with no ascent running changes nothing");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PufferfishSwimReadsItsNumbersFromCreatureStats()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Creatures/Prefabs/P_Pufferfish.prefab");
+            var swim = new UnityEditor.SerializedObject(prefab.GetComponentInChildren<PufferfishSwim>(true));
+            var stats = swim.FindProperty("stats").objectReferenceValue as CreatureStats;
+            Assert.IsNotNull(stats);
+            Assert.Less(stats.PufferfishBackAwaySpeed, stats.PufferfishPatrolSpeed);
+            Assert.Greater(stats.PufferfishWaryRadius, stats.PufferfishPuffRadius);
         }
     }
 }

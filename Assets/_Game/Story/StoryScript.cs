@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ReefRescue.TrashBeach;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ReefRescue.Story
 {
@@ -10,6 +11,7 @@ namespace ReefRescue.Story
         [Header("Chapter Banners")]
         [SerializeField] private StoryCard chapter2Banner;
         [SerializeField] private StoryCard chapter3Banner;
+        [SerializeField] private StoryCard townMeetingBanner;
 
         [Header("Cards")]
         [SerializeField] private StoryCard rainCard;
@@ -23,7 +25,7 @@ namespace ReefRescue.Story
         [SerializeField] private string chapter2HealObjective;
         [SerializeField] private string chapter3Objective;
         [SerializeField] private string freeIvanObjective;
-        [SerializeField] private string zone3Objective;
+        [SerializeField, FormerlySerializedAs("zone3Objective")] private string healZoneObjective;
         [SerializeField] private string townMeetingObjective;
         [SerializeField] private string endingAObjective;
         [SerializeField] private string endingBObjective;
@@ -61,6 +63,7 @@ namespace ReefRescue.Story
 
         public StoryCard Chapter2Banner => chapter2Banner;
         public StoryCard Chapter3Banner => chapter3Banner;
+        public StoryCard TownMeetingBanner => townMeetingBanner;
         public StoryCard RainCard => rainCard;
         public StoryCard MorningCard => morningCard;
         public StoryCard RadioWakeCard => radioWakeCard;
@@ -70,7 +73,7 @@ namespace ReefRescue.Story
         public string Chapter2HealObjective => chapter2HealObjective;
         public string Chapter3Objective => chapter3Objective;
         public string FreeIvanObjective => freeIvanObjective;
-        public string Zone3Objective => zone3Objective;
+        public string HealZoneObjective => healZoneObjective;
         public string TownMeetingObjective => townMeetingObjective;
         public string EndingAObjective => endingAObjective;
         public string EndingBObjective => endingBObjective;

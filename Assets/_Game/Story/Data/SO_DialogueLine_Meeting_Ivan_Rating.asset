@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueLine
   speaker: "Ivan"
   portrait: {fileID: 2800000, guid: bcb62f6a76e944ecdac001bebfe3dc98, type: 3}
-  text: "Your Beach Rating is {rating}/100. The council will match your funding. What's our call, trainee?"
+  text: "Your Beach Rating is {rating}/100. The council backs the plan at 60 or more. What's our call, trainee?"

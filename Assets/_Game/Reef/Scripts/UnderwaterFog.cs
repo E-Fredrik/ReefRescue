@@ -125,10 +125,25 @@ namespace ReefRescue.Reef
                 particleMaterial = new Material(shader);
                 if (particleMaterial.HasProperty("_BaseColor"))
                     particleMaterial.SetColor("_BaseColor", new Color(0.8f, 0.96f, 0.96f, 0.45f));
+                MakeTransparent(particleMaterial);
+                SoftParticles.Soften(particleMaterial);
                 renderer.sharedMaterial = particleMaterial;
             }
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             marineSnow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        static void MakeTransparent(Material material)
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)RenderQueue.Transparent;
         }
 
         void EnterWater(Camera cam)

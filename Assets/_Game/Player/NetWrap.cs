@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,12 +21,26 @@ namespace ReefRescue.Player
         [SerializeField] int seed = 5;
         [SerializeField] int tails = 7;
         [SerializeField] float tailReach = 0.9f;
+        [SerializeField] float maxPoseWaitSeconds = 2f;
+        [SerializeField, Min(0f)] float poseSettleSeconds = 0.6f;
 
         Vector3 baseScale;
+        bool built;
 
-        void Start()
+        void Awake() => baseScale = transform.localScale;
+
+        void OnEnable()
         {
-            baseScale = transform.localScale;
+            if (!built) StartCoroutine(BuildWhenPosed());
+        }
+
+        IEnumerator BuildWhenPosed()
+        {
+            var animator = target ? target.GetComponentInParent<Animator>() : null;
+            yield return new WaitForSeconds(poseSettleSeconds);
+            for (var waited = 0f; animator && animator.isActiveAndEnabled && animator.IsInTransition(0) && waited < maxPoseWaitSeconds; waited += Time.deltaTime)
+                yield return null;
+            transform.localScale = baseScale;
             Build();
         }
 
@@ -38,10 +53,7 @@ namespace ReefRescue.Player
         public void Build()
         {
             if (!target) return;
-            var renderers = target.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return;
-            var bounds = renderers[0].bounds;
-            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            if (!TryPosedBounds(target, out var bounds)) return;
             var centre = bounds.center;
             var radii = bounds.extents + Vector3.one * padding;
             radii.y *= squash;
@@ -87,6 +99,39 @@ namespace ReefRescue.Player
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
             GetComponent<MeshFilter>().sharedMesh = mesh;
+            built = true;
+        }
+
+        public static bool TryPosedBounds(Transform root, out Bounds bounds)
+        {
+            bounds = default;
+            var found = false;
+            var renderers = root.GetComponentsInChildren<Renderer>();
+            var hasBody = System.Array.Exists(renderers, r => r.enabled && r is SkinnedMeshRenderer);
+            foreach (var r in renderers)
+            {
+                if (!r.enabled || hasBody && r is not SkinnedMeshRenderer) continue;
+                if (r is SkinnedMeshRenderer skinned && skinned.sharedMesh)
+                {
+                    var baked = new Mesh();
+                    skinned.BakeMesh(baked);
+                    var toWorld = Matrix4x4.TRS(skinned.transform.position, skinned.transform.rotation, Vector3.one);
+                    foreach (var vertex in baked.vertices) Encapsulate(ref bounds, ref found, toWorld.MultiplyPoint3x4(vertex));
+                    if (Application.isPlaying) Destroy(baked);
+                    else DestroyImmediate(baked);
+                    continue;
+                }
+                Encapsulate(ref bounds, ref found, r.bounds.min);
+                Encapsulate(ref bounds, ref found, r.bounds.max);
+            }
+            return found;
+        }
+
+        static void Encapsulate(ref Bounds bounds, ref bool found, Vector3 point)
+        {
+            if (found) bounds.Encapsulate(point);
+            else bounds = new Bounds(point, Vector3.zero);
+            found = true;
         }
 
         static Vector3 Hull(Vector3 centre, Vector3 radii, float theta, float phi) => centre + new Vector3(

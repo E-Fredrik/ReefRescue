@@ -25,7 +25,9 @@ namespace ReefRescue.Reef
 
         public void RemoveTrash() => Set(Mathf.Max(Value, Mathf.Min(Value + trashGain, TrashLimit)));
 
-        public void Add(float amount) => Set(Value + amount);
+        public void Add(float amount) => Set(amount > 0f ? Mathf.Max(Value, Mathf.Min(Value + amount, TrashLimit)) : Value + amount);
+
+        public void Restore(float value) => Set(Mathf.Clamp01(value));
 
         public void PlantCoral()
         {

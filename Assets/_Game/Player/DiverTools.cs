@@ -29,7 +29,7 @@ namespace ReefRescue.Player
         [SerializeField] float cutReach = 2.5f;
         [SerializeField] float cutAimDegrees = 30f;
         [SerializeField] float snipEverySeconds = 0.45f;
-        [SerializeField] string needCutterPrompt = "You need a net cutter from the shop";
+        [SerializeField] string needCutterPrompt = "You need a net cutter for this";
         [SerializeField] string cuttingPrompt = "Cutting the net";
 
         readonly HashSet<ToolKind> owned = new HashSet<ToolKind>();
@@ -185,7 +185,9 @@ namespace ReefRescue.Player
             {
                 var point = net.ClosestPoint(eye.position);
                 var distance = Vector3.Distance(eye.position, point);
-                if (distance >= bestDistance || !InReach(eye.position, eye.forward, point, cutReach, cutAimDegrees)) continue;
+                if (distance >= bestDistance) continue;
+                var aimed = net.TryGetArea(out var area) && AimsAt(area, eye.position, eye.forward, cutReach);
+                if (!aimed && !InReach(eye.position, eye.forward, point, cutReach, cutAimDegrees)) continue;
                 best = net;
                 bestDistance = distance;
             }
@@ -218,6 +220,9 @@ namespace ReefRescue.Player
             seconds <= 0f ? 1f : Mathf.Clamp01(progress + deltaTime / seconds);
 
         public static string CuttingText(string label, float progress) => $"{label} {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100f)}%";
+
+        public static bool AimsAt(Bounds area, Vector3 eye, Vector3 forward, float reach) =>
+            area.Contains(eye) || area.IntersectRay(new Ray(eye, forward), out var hitDistance) && hitDistance <= reach;
 
         public static bool InReach(Vector3 eye, Vector3 forward, Vector3 point, float reach, float aimDegrees)
         {

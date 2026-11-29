@@ -14,10 +14,16 @@ namespace ReefRescue.Creatures
         [SerializeField] private GameObject beaconRing;
         [SerializeField] private float swimSpeed = 3.2f;
         [SerializeField] private float swimDuration = 10f;
+        [SerializeField] private float bodyRadius = 0.6f;
+        [SerializeField] private float lookAhead = 3f;
+        [SerializeField] private float escapeClimb = 0.35f;
+        [SerializeField] private int escapeHeadings = 8;
+        [SerializeField] private LayerMask obstacles = Physics.DefaultRaycastLayers;
 
         Vector3 basePos;
         Quaternion baseRot;
         float swimTimer;
+        Vector3 escapeHeading;
 
         public bool IsFreed { get; private set; }
 
@@ -54,6 +60,7 @@ namespace ReefRescue.Creatures
             if (IsFreed) return;
             IsFreed = true;
             swimTimer = 0f;
+            escapeHeading = PickEscapeHeading();
             if (beaconRing) beaconRing.SetActive(false);
             if (animator && animator.runtimeAnimatorController)
                 animator.SetBool(FreedParam, true);
@@ -68,6 +75,40 @@ namespace ReefRescue.Creatures
             gameObject.SetActive(false);
         }
 
+        Vector3 PickEscapeHeading()
+        {
+            var forward = Vector3.ProjectOnPlane(baseRot * Vector3.forward, Vector3.up);
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
+            var best = forward;
+            var bestClear = -1f;
+            var count = Mathf.Max(1, escapeHeadings);
+            for (var i = 0; i < count; i++)
+            {
+                var heading = Quaternion.Euler(0f, i * 360f / count, 0f) * forward;
+                var clear = ClearDistance((heading + Vector3.up * escapeClimb).normalized);
+                if (clear <= bestClear + 0.01f) continue;
+                best = heading;
+                bestClear = clear;
+            }
+            return best;
+        }
+
+        float ClearDistance(Vector3 direction)
+        {
+            var reach = Mathf.Max(lookAhead, swimSpeed * swimDuration);
+            return Physics.SphereCast(transform.position, bodyRadius, direction, out var hit, reach, obstacles, QueryTriggerInteraction.Ignore)
+                ? hit.distance
+                : reach;
+        }
+
+        public static Vector3 SteerClear(Vector3 direction, float clearDistance, float lookAhead)
+        {
+            if (clearDistance >= lookAhead || lookAhead <= 0f) return direction;
+            var blocked = 1f - Mathf.Clamp01(clearDistance / lookAhead);
+            return Vector3.Slerp(direction, Vector3.up, blocked).normalized;
+        }
+
         void Update()
         {
             if (CutsceneState.IsActive) return;
@@ -79,8 +120,9 @@ namespace ReefRescue.Creatures
             }
 
             swimTimer += Time.deltaTime;
-            var climb = Mathf.Sin(Mathf.Clamp01(swimTimer / 3f) * Mathf.PI * 0.5f) * 0.35f;
-            var dir = (baseRot * Vector3.forward + Vector3.up * climb).normalized;
+            var climb = Mathf.Sin(Mathf.Clamp01(swimTimer / 3f) * Mathf.PI * 0.5f) * escapeClimb;
+            var dir = (escapeHeading + Vector3.up * climb).normalized;
+            dir = SteerClear(dir, ClearDistance(dir), lookAhead);
             transform.position += dir * (swimSpeed * Time.deltaTime);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, Vector3.up), Time.deltaTime * 2.5f);
             if (swimTimer >= swimDuration)
