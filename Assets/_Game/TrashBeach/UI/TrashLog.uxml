@@ -21,7 +21,7 @@
             <ui:VisualElement class="log-panel">
                 <ui:Label name="eyebrow" text="TRASH INDEX BOOK" class="eyebrow" />
                 <ui:VisualElement class="station-head">
-                    <ui:Label name="title" text="Trash Index" class="display station-title" />
+                    <ui:Label name="title" text="Trash Log" class="display station-title" />
                     <ui:Label name="found" text="0 / 15 unlocked" class="display log-found" />
                 </ui:VisualElement>
                 <ui:VisualElement class="log-toolbar">

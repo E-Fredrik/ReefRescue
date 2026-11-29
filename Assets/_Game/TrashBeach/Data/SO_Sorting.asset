@@ -27,10 +27,10 @@ MonoBehaviour:
   allSortedTitle: All sorted
   allSortedHint: Your bag is empty. Time for another dive.
   correctTitle: Correct bin
-  wrongTitle: Try the other bin
+  wrongTitle: Not quite
   coins: +{0} coins
   correctDetail: "{0} sorted \u2022 Includes {1} bonus coins"
-  wrongDetail: "{0} disposed \u2022 No sorting bonus"
+  wrongDetail: "{0} goes in the {1} bin next time \u2022 No bonus"
   bargeEyebrow: SCRAP BARGE
   bargeTitle: Quick dump
   bargeItems: '{0} items in your bag'

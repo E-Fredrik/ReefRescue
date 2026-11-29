@@ -60,6 +60,8 @@ namespace ReefRescue.TrashBeach
         {
             if (!settings) settings = ScriptableObject.CreateInstance<SpeedboatSettings>();
             interact = actions ? actions.FindActionMap("Player", false)?.FindAction("Interact", false) : null;
+            if (wakeParticles && !wakeParticles.TryGetComponent<SoftParticles>(out _))
+                wakeParticles.gameObject.AddComponent<SoftParticles>();
         }
 
         void OnDisable()
@@ -102,10 +104,7 @@ namespace ReefRescue.TrashBeach
                 return;
             }
 
-            var unlocked = IsUnlocked(
-                storyManager ? storyManager.CurrentChapter : StoryChapter.Prologue,
-                storyManager && storyManager.RainNightDone,
-                (storyManager && storyManager.IsLagoonHealed) || (lagoonZone && lagoonZone.Value >= 0.999f));
+            var unlocked = LagoonPassed;
 
             if (destinationPanel && destinationPanel.IsOpen)
             {
@@ -133,7 +132,10 @@ namespace ReefRescue.TrashBeach
             OpenDestinations(endpoint);
         }
 
-        bool LagoonHealed => (storyManager && storyManager.IsLagoonHealed) || (lagoonZone && lagoonZone.Value >= 0.999f);
+        bool LagoonPassed => IsUnlocked(
+            storyManager ? storyManager.CurrentChapter : StoryChapter.Prologue,
+            storyManager && storyManager.RainNightDone,
+            (storyManager && storyManager.IsLagoonHealed) || (lagoonZone && lagoonZone.Value >= 0.999f));
 
         bool GardenHealed => (storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter3_TheGhostNet) || (gardenZone && gardenZone.Value >= 0.999f);
 
@@ -150,7 +152,7 @@ namespace ReefRescue.TrashBeach
             foreach (ZoneId zone in System.Enum.GetValues(typeof(ZoneId)))
             {
                 if (zone == from.Zone || !EndpointFor(zone)) continue;
-                var open = SpeedboatSettings.IsDestinationUnlocked(zone, LagoonHealed, GardenHealed);
+                var open = SpeedboatSettings.IsDestinationUnlocked(zone, LagoonPassed, GardenHealed);
                 options.Add(new SpeedboatDestinationPanel.Option(zone, settings.TitleFor(zone), settings.DetailFor(zone, open), open));
             }
             if (options.Count == 0) return;

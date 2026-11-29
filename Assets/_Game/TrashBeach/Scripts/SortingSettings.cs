@@ -29,10 +29,10 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private string allSortedTitle = "All sorted";
         [SerializeField] private string allSortedHint = "Your bag is empty. Time for another dive.";
         [SerializeField] private string correctTitle = "Correct bin";
-        [SerializeField] private string wrongTitle = "Try the other bin";
+        [SerializeField] private string wrongTitle = "Not quite";
         [SerializeField] private string coins = "+{0} coins";
         [SerializeField] private string correctDetail = "{0} sorted • Includes {1} bonus coins";
-        [SerializeField] private string wrongDetail = "{0} disposed • No sorting bonus";
+        [SerializeField] private string wrongDetail = "{0} goes in the {1} bin next time • No bonus";
 
         [Header("Scrap barge text")]
         [SerializeField] private string bargeEyebrow = "SCRAP BARGE";
@@ -76,7 +76,7 @@ namespace ReefRescue.TrashBeach
         public string BagCount(int count, int capacity) => string.Format(bagCount, count, capacity);
         public string Coins(int amount) => string.Format(coins, amount);
         public string CorrectDetail(string item, int bonus) => string.Format(correctDetail, item, bonus);
-        public string WrongDetail(string item) => string.Format(wrongDetail, item);
+        public string WrongDetail(string item, string rightBin) => string.Format(wrongDetail, item, rightBin);
         public string BargeItems(int count) => string.Format(bargeItems, count);
         public string Payout(int amount) => string.Format(payout, amount);
         public string DumpButton(int count) => string.Format(dumpButton, count);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using ReefRescue.Core;
 using ReefRescue.Player;
+using ReefRescue.Story;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -17,8 +18,10 @@ namespace ReefRescue.TrashBeach
         const float MaxYawOffset = 100f;
         const float MinPitch = -55f;
         const float MaxPitch = 65f;
+        const float PersonFocusHeight = 1.15f;
 
         static readonly List<LifeguardChair> active = new List<LifeguardChair>();
+        static readonly List<Transform> people = new List<Transform>();
         static readonly Vector3[] StoolLocalPositions =
         {
             new Vector3(-1.333f, 0.805f, 2.244f),
@@ -41,6 +44,9 @@ namespace ReefRescue.TrashBeach
         [SerializeField] bool isCounterStool;
         [SerializeField] bool needsClearView;
         [SerializeField] float clearViewHeight = 0.25f;
+        [SerializeField] float yieldToPersonDistance = 6f;
+        [SerializeField] float yieldToPersonDegrees = 40f;
+        [SerializeField] float yieldToPersonBiasDegrees = 10f;
 
         Vector3 seatLocal;
         Vector3 standLocal;
@@ -84,6 +90,7 @@ namespace ReefRescue.TrashBeach
         static void ResetStatics()
         {
             active.Clear();
+            people.Clear();
             sceneHooked = false;
         }
 
@@ -124,9 +131,45 @@ namespace ReefRescue.TrashBeach
             }
         }
 
-        public bool HasClearView(Vector3 eye) =>
-            !needsClearView || !Physics.Linecast(eye, SeatWorldPosition + Vector3.up * clearViewHeight,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        public bool HasClearView(Vector3 eye)
+        {
+            if (needsClearView && Physics.Linecast(eye, SeatWorldPosition + Vector3.up * clearViewHeight,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+            if (!IsCounterStool) return true;
+            var cam = ActiveCameraResolver.Current;
+            return !cam || !PersonInFocus(eye, cam.transform.forward);
+        }
+
+        bool PersonInFocus(Vector3 eye, Vector3 forward)
+        {
+            var seat = SeatWorldPosition;
+            for (var i = 0; i < people.Count; i++)
+            {
+                var person = people[i];
+                if (person && person.gameObject.activeInHierarchy &&
+                    PersonWinsOverSeat(eye, forward, seat, person.position + Vector3.up * PersonFocusHeight,
+                        yieldToPersonDistance, yieldToPersonDegrees, yieldToPersonBiasDegrees))
+                    return true;
+            }
+            return false;
+        }
+
+        public static bool PersonWinsOverSeat(Vector3 eye, Vector3 forward, Vector3 seat, Vector3 person,
+            float maxDistance, float maxDegrees, float biasDegrees)
+        {
+            var toPerson = person - eye;
+            if (toPerson.sqrMagnitude > maxDistance * maxDistance) return false;
+            var personAngle = Vector3.Angle(forward, toPerson);
+            return personAngle <= maxDegrees && personAngle <= Vector3.Angle(forward, seat - eye) + biasDegrees;
+        }
+
+        static void CachePeople()
+        {
+            people.Clear();
+            foreach (var npc in FindObjectsByType<TownsfolkNpc>(FindObjectsInactive.Include))
+                if (npc) people.Add(npc.transform);
+        }
 
         public Quaternion SeatWorldRotation
         {
@@ -149,11 +192,13 @@ namespace ReefRescue.TrashBeach
                 {
                     AttachToTowers();
                     AttachToSarisShackStools();
+                    CachePeople();
                 };
                 sceneHooked = true;
             }
             AttachToTowers();
             AttachToSarisShackStools();
+            CachePeople();
         }
 
         public void ConfigureCustomSeat(

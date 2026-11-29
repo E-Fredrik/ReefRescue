@@ -12,16 +12,15 @@ namespace ReefRescue.TrashBeach
             new ShopUpgrade(UpgradeKind.Bag, "Dive bag", new[] { 6f, 8f, 10f, 12f }, new[] { 60, 120, 200 }),
             new ShopUpgrade(UpgradeKind.Fins, "Fins", new[] { 1f, 1.2f, 1.4f }, new[] { 70, 150 }),
             new ShopUpgrade(UpgradeKind.Torch, "Dive torch", new[] { 0f, 1f }, new[] { 90 }),
-            new ShopUpgrade(UpgradeKind.NetCutter, "Net cutter", new[] { 0f, 1f }, new[] { 110 }),
-            new ShopUpgrade(UpgradeKind.Armor, "Dive armor", new[] { 0f, 60f }, new[] { 100 }),
+            new ShopUpgrade(UpgradeKind.Armor, "Dive armour", new[] { 0f, 60f }, new[] { 100 }),
             new ShopUpgrade(UpgradeKind.DangerGoggles, "Danger goggles", new[] { 0f, 1f }, new[] { 130 }),
             new ShopUpgrade(UpgradeKind.TrashScanner, "Trash scanner", new[] { 0f, 1f }, new[] { 150 })
         };
 
         [Header("Armor Repair")]
         [SerializeField] private int armorRepairCost = 40;
-        [SerializeField] private string armorRepairLabel = "REPAIR ARMOR";
-        [SerializeField] private string armorRepairedTitle = "ARMOR REPAIRED";
+        [SerializeField] private string armorRepairLabel = "REPAIR ARMOUR";
+        [SerializeField] private string armorRepairedTitle = "ARMOUR REPAIRED";
         [SerializeField] private string armorRepairedDetail = "Full protection restored";
         [SerializeField] private string ownedLevel = "OWNED";
         [SerializeField] private string repairNeededLevel = "DAMAGED";
