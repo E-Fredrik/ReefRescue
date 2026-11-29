@@ -18439,6 +18439,7 @@ GameObject:
   - component: {fileID: 951916492}
   - component: {fileID: 951916494}
   - component: {fileID: 951916493}
+  - component: {fileID: 951916495}
   m_Layer: 0
   m_Name: Story
   m_TagString: Untagged
@@ -18635,6 +18636,31 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Reef.ReefProgressTracker
   wallet: {fileID: 761057174}
   zoneHealBonuses: 3c0000005a00000078000000i
+--- !u!114 &951916495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951916487}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43ff59453440b4540a6d6f96d81cf8d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.StoryAccessGate
+  swim: {fileID: 761057167}
+  tutorial: {fileID: 951916491}
+  storyManager: {fileID: 951916493}
+  lagoonZone: {fileID: 2120918966}
+  gardenZone: {fileID: 122925698}
+  shoreLimitZ: 1.6
+  lagoonLimitZ: 86
+  gardenLimitZ: 176
+  softMargin: 3
+  pushStrength: 8
+  shopFirstPrompt: Visit the shop before your next dive
+  lagoonFirstPrompt: The water ahead is too murky. Heal the lagoon first
+  gardenFirstPrompt: The drop-off is too dangerous for now. Heal the coral garden first
 --- !u!1001 &952018556
 PrefabInstance:
   m_ObjectHideFlags: 0
