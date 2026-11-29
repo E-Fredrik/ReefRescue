@@ -26,7 +26,7 @@ namespace ReefRescue.Player
         [SerializeField] string tutorialEyebrowText = "TUTORIAL";
         [SerializeField] float tourPadding = 10f;
         [SerializeField] float tourCardGap = 26f;
-        [SerializeField] string tipPreviewTitle = "Step 1 · Look Around";
+        [SerializeField] string tipPreviewTitle = "Step 1 of 11 · Look Around";
         [SerializeField] string tipPreviewHint = "Your next task shows here. A glowing marker and a distance tag point the way.";
         [SerializeField] string tipPreviewKeys = "[H] Hide tips · [I] Help Book";
         [SerializeField] HudTourStep[] tourSteps =
