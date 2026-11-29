@@ -280,6 +280,8 @@ namespace ReefRescue.Story
             if (Stage != TutorialStage.Completed && storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter2_WhereItComesFrom)
                 Skip();
             if (menus) menus.CanSkipTutorial = Stage != TutorialStage.Completed;
+            if (Stage == TutorialStage.OpenMap && worldMap && worldMap.IsOpen)
+                AdvanceTo(TutorialStage.HeadToWater);
 
             if (CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal ||
                 (menus && (menus.IsMenuOpen || menus.IsTransitioning)) || (dialogue && dialogue.IsOpen))
@@ -295,9 +297,6 @@ namespace ReefRescue.Story
                 RunHudTour();
                 return;
             }
-
-            if (Stage == TutorialStage.OpenMap && worldMap && worldMap.IsOpen)
-                AdvanceTo(TutorialStage.HeadToWater);
 
             TrackWarmup();
             CheckContextualProgression();
