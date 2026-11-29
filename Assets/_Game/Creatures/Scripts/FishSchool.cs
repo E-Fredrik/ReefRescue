@@ -61,6 +61,7 @@ namespace ReefRescue.Creatures
         bool isArriving;
         float arrivalDelay;
         float arrivalElapsed;
+        float arrivalSpeedScale = 1.65f;
         float arrivalTriggerTime = -10f;
         ZoneHealth zoneHealth;
         Transform listener;
@@ -131,6 +132,21 @@ namespace ReefRescue.Creatures
             var minFloor = Mathf.Min(reefCenter.y, -2.5f) - 2.0f;
             var maxCeiling = Mathf.Max(minFloor + 0.5f, Mathf.Min(bounds.CeilingY, -1.2f));
             entry.y = Mathf.Clamp(reefCenter.y + 0.8f + (schoolIndex % 3) * 0.55f, minFloor, maxCeiling);
+            return entry;
+        }
+
+        public static Vector3 CutsceneEntryPosition(Vector3 camPos, Vector3 camForward, Vector3 camRight, int schoolIndex)
+        {
+            var flatForward = new Vector3(camForward.x, 0f, camForward.z);
+            if (flatForward.sqrMagnitude < 1e-4f) flatForward = Vector3.forward;
+            flatForward.Normalize();
+            var flatRight = new Vector3(camRight.x, 0f, camRight.z);
+            if (flatRight.sqrMagnitude < 1e-4f) flatRight = Vector3.right;
+            flatRight.Normalize();
+            var side = schoolIndex % 2 == 0 ? -1f : 1f;
+            var angle = 62f * Mathf.Deg2Rad;
+            var entry = camPos + (flatForward * Mathf.Cos(angle) + flatRight * side * Mathf.Sin(angle)) * (8f + schoolIndex % 3 * 1.5f);
+            entry.y = camPos.y - 1.2f + schoolIndex % 3 * 0.9f;
             return entry;
         }
 
@@ -225,7 +241,7 @@ namespace ReefRescue.Creatures
                 if (fish[i]) fish[i].gameObject.SetActive(visible);
         }
 
-        public void BeginSwimInFromOutside(Camera viewCam, Vector3 reefFocus, int schoolIndex, int totalSchools)
+        public void BeginSwimInFromOutside(Camera viewCam, Vector3 reefFocus, int schoolIndex, int totalSchools, bool cutscene = false)
         {
             if (fish == null) Populate();
             if (fish == null || fish.Length == 0 || zone == null || settings == null)
@@ -234,7 +250,7 @@ namespace ReefRescue.Creatures
                 return;
             }
 
-            if (isArriving && Time.time - arrivalTriggerTime > 0.45f)
+            if (!cutscene && isArriving && Time.time - arrivalTriggerTime > 0.45f)
                 return;
 
             var cam = viewCam ? viewCam : ActiveCameraResolver.Current;
@@ -242,13 +258,18 @@ namespace ReefRescue.Creatures
             var camPos = cam ? cam.transform.position : reefFocus + new Vector3(0f, 2f, -14f);
             var camForward = cam ? cam.transform.forward : Vector3.forward;
             var camRight = cam ? cam.transform.right : Vector3.right;
-            var entryOrigin = ComputeOffscreenEntryPosition(camPos, camForward, camRight, reefFocus, bounds, schoolIndex, 28f);
+            var entryOrigin = cutscene
+                ? bounds.ClampInside(CutsceneEntryPosition(camPos, camForward, camRight, schoolIndex))
+                : ComputeOffscreenEntryPosition(camPos, camForward, camRight, reefFocus, bounds, schoolIndex, 28f);
+            var cutsceneGoal = Vector3.Lerp(camPos, reefFocus, 0.5f);
             var enterCruise = Mathf.Lerp(settings.MinSpeed, settings.MaxSpeed, 0.85f);
 
             var random = new System.Random(seed + 97 + schoolIndex * 31);
             for (var i = 0; i < fish.Length; i++)
             {
-                var target = arrivalTargets != null && i < arrivalTargets.Length
+                var target = cutscene
+                    ? bounds.ClampInside(cutsceneGoal + new Vector3((Next(random) - 0.5f) * 5f, (Next(random) - 0.5f) * 1.6f, (Next(random) - 0.5f) * 5f))
+                    : arrivalTargets != null && i < arrivalTargets.Length
                     ? arrivalTargets[i]
                     : bounds.ClampInside(reefFocus + new Vector3((Next(random) - 0.5f) * 8f, Next(random) * 2.5f - 1f, (Next(random) - 0.5f) * 8f));
                 arrivalTargets[i] = target;
@@ -267,7 +288,8 @@ namespace ReefRescue.Creatures
             }
 
             isArriving = true;
-            arrivalDelay = 0.75f + (schoolIndex % Mathf.Max(1, totalSchools)) * 0.75f;
+            arrivalSpeedScale = cutscene ? 3f : 1.65f;
+            arrivalDelay = (cutscene ? 0.1f : 0.75f) + (schoolIndex % Mathf.Max(1, totalSchools)) * (cutscene ? 0.35f : 0.75f);
             arrivalElapsed = 0f;
             arrivalTriggerTime = Time.time;
             SetRevealed(true);
@@ -415,7 +437,7 @@ namespace ReefRescue.Creatures
             }
 
             arrivalElapsed += deltaTime;
-            var arriveMaxSpeed = settings.MaxSpeed * 1.65f;
+            var arriveMaxSpeed = settings.MaxSpeed * arrivalSpeedScale;
             var arriveTurn = 1f - Mathf.Exp(-settings.TurnSmoothing * 1.35f * deltaTime);
             var arrivedCount = 0;
 

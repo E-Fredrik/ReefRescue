@@ -1336,5 +1336,53 @@ namespace ReefRescue.Tests
             }
             Assert.GreaterOrEqual(coralHues.Count, 4, "Corals across reef positions should display diverse tropical hues");
         }
+
+        [Test]
+        public void HealedGrowthTakesItsTimeAfterTheWaveArrives()
+        {
+            var start = -1f;
+            Assert.AreEqual(0f, ZoneHealedSequence.TimedGrowth(0f, ref start, 2f, 2.4f));
+            Assert.AreEqual(-1f, start);
+            Assert.AreEqual(0f, ZoneHealedSequence.TimedGrowth(0.2f, ref start, 3f, 2.4f));
+            Assert.AreEqual(3f, start);
+            Assert.AreEqual(0.5f, ZoneHealedSequence.TimedGrowth(1f, ref start, 4.2f, 2.4f), 0.0001f);
+            Assert.AreEqual(1f, ZoneHealedSequence.TimedGrowth(1f, ref start, 9f, 2.4f));
+        }
+
+        [Test]
+        public void RampsMeetTheSeabedWithoutALipOrCrease()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                Physics.SyncTransforms();
+                var surfaces = new HashSet<string> { "Slope", "Zone1To2Slope", "Zone2To3DropOff" };
+                foreach (var x in new[] { -20f, 0f, 20f })
+                {
+                    float? previousY = null;
+                    float? previousSlope = null;
+                    for (var z = 10f; z <= 210f; z += 0.5f)
+                    {
+                        float? y = null;
+                        foreach (var hit in Physics.RaycastAll(new Vector3(x, 20f, z), Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore))
+                            if ((surfaces.Contains(hit.collider.name) || hit.collider.name.StartsWith("Tile_")) && (!y.HasValue || hit.point.y > y.Value))
+                                y = hit.point.y;
+                        if (!y.HasValue) { previousY = null; previousSlope = null; continue; }
+                        if (previousY.HasValue)
+                        {
+                            var slope = (y.Value - previousY.Value) / 0.5f;
+                            if (previousSlope.HasValue)
+                                Assert.Less(Mathf.Abs(slope - previousSlope.Value), 0.35f, $"The seabed bends sharply at x {x}, z {z}");
+                            previousSlope = slope;
+                        }
+                        previousY = y;
+                    }
+                }
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
     }
 }

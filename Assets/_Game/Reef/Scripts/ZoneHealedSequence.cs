@@ -22,6 +22,7 @@ namespace ReefRescue.Reef
         [SerializeField, Range(0f, 2f)] private float shaftBrightness = 0.35f;
         [SerializeField] private Transform growthRoot;
         [SerializeField] private float growDistance = 3f;
+        [SerializeField] private float growSeconds = 2.4f;
         [SerializeField] private ParticleSystem sparkleRing;
         [SerializeField] private Color groundGlow = new Color(1f, 0.55f, 0.45f, 1f);
         [SerializeField] private float cameraClearance = 2.5f;
@@ -50,10 +51,12 @@ namespace ReefRescue.Reef
         bool[] growthIsFlora = Array.Empty<bool>();
         CoralHealth[] growthCorals = Array.Empty<CoralHealth>();
         Renderer[][] growthRenderers = Array.Empty<Renderer[]>();
+        float[] growthStart = Array.Empty<float>();
 
         Transform[] forestStalks = Array.Empty<Transform>();
         Vector3[] forestScales = Array.Empty<Vector3>();
         Renderer[][] forestRenderers = Array.Empty<Renderer[]>();
+        float[] forestStart = Array.Empty<float>();
 
         PlayableDirector director;
         CoralHealth[] corals;
@@ -65,6 +68,7 @@ namespace ReefRescue.Reef
         bool played;
         float waveReach;
         SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
+        List<FishSchool> arrivingSchools = new List<FishSchool>();
         readonly HashSet<SkinnedMeshRenderer> cleared = new HashSet<SkinnedMeshRenderer>();
 
         public float WaveRadius => wave * Mathf.Max(waveMaxRadius, waveReach);
@@ -114,6 +118,8 @@ namespace ReefRescue.Reef
                     }
                 }
             }
+            growthStart = NotStarted(growth.Length);
+            forestStart = NotStarted(forestStalks.Length);
             waveReach = ReachToCover(waveOrigin ? waveOrigin.position : transform.position, corals, growth, Mathf.Max(waveEdgeSoftness, growDistance, 7.5f));
             ApplyGrowth();
         }
@@ -129,6 +135,22 @@ namespace ReefRescue.Reef
             }
             return farthest > 0f ? farthest + margin : 0f;
         }
+
+        static float[] NotStarted(int count)
+        {
+            var starts = new float[count];
+            for (var i = 0; i < count; i++) starts[i] = -1f;
+            return starts;
+        }
+
+        public static float TimedGrowth(float reached, ref float startTime, float now, float seconds)
+        {
+            if (reached > 0f && startTime < 0f) startTime = now;
+            return startTime < 0f ? 0f : Mathf.Clamp01((now - startTime) / Mathf.Max(0.01f, seconds));
+        }
+
+        float Growth(float reached, float[] starts, int i) =>
+            IsPlaying && i < starts.Length ? TimedGrowth(reached, ref starts[i], (float)director.time, growSeconds) : reached;
 
         public static float GrowAmount(float distance, float waveRadius, float growDistance) =>
             Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((waveRadius - distance) / Mathf.Max(0.01f, growDistance)));
@@ -196,7 +218,7 @@ namespace ReefRescue.Reef
                 if (!growth[i]) continue;
                 var flat = growth[i].position - origin;
                 flat.y = 0f;
-                var amount = GrowAmount(flat.magnitude, activeRadius, effectiveGrow);
+                var amount = Growth(GrowAmount(flat.magnitude, activeRadius, effectiveGrow), growthStart, i);
 
                 if (growthIsFlora != null && i < growthIsFlora.Length && growthIsFlora[i])
                 {
@@ -222,7 +244,7 @@ namespace ReefRescue.Reef
                 if (!forestStalks[i]) continue;
                 var flat = forestStalks[i].position - origin;
                 flat.y = 0f;
-                var amount = wave >= 0.999f ? 1f : GrowAmount(flat.magnitude, activeRadius, effectiveGrow);
+                var amount = Growth(wave >= 0.999f && !IsPlaying ? 1f : GrowAmount(flat.magnitude, activeRadius, effectiveGrow), forestStart, i);
                 var heightFactor = Mathf.Lerp(0.18f, 1.0f, 1f - Mathf.Pow(1f - amount, 3f));
                 var widthFactor = Mathf.Lerp(0.55f, 1.0f, Mathf.SmoothStep(0f, 1f, amount));
                 var baseScale = forestScales[i];
@@ -281,8 +303,12 @@ namespace ReefRescue.Reef
             if (rigCam) ActiveCameraResolver.Push(rigCam);
             CutsceneState.SetHudHidden(this, true);
             swayers = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include);
-            StageZoneFishArrival();
+            growthStart = NotStarted(growth.Length);
+            forestStart = NotStarted(forestStalks.Length);
             director.Play();
+            director.Evaluate();
+            if (cameraRig && waveOrigin) cameraRig.LookAt(waveOrigin);
+            StageZoneFishArrival();
         }
 
         void StageZoneFishArrival()
@@ -296,9 +322,20 @@ namespace ReefRescue.Reef
                 if (s && s.Zone != null && s.Zone.Zone == zone.Zone)
                     matched.Add(s);
             }
+            arrivingSchools = matched;
+            StageWaitingSchools();
+        }
+
+        void StageWaitingSchools()
+        {
             var focus = waveOrigin ? waveOrigin.position : transform.position;
-            for (var i = 0; i < matched.Count; i++)
-                matched[i].BeginSwimInFromOutside(rigCam, focus, i, matched.Count);
+            for (var i = 0; i < arrivingSchools.Count; i++)
+            {
+                var school = arrivingSchools[i];
+                if (!school || !school.gameObject.activeInHierarchy) continue;
+                school.BeginSwimInFromOutside(rigCam, focus, i, arrivingSchools.Count, true);
+                arrivingSchools[i] = null;
+            }
         }
 
         public void StopNow()
@@ -359,6 +396,7 @@ namespace ReefRescue.Reef
             ShowGroundWave(true);
             if (cameraRig && waveOrigin) cameraRig.LookAt(waveOrigin);
             ClearCameraView(true);
+            StageWaitingSchools();
         }
 
         public static bool BlocksCamera(Bounds bounds, Vector3 cameraPosition, float clearance) =>
