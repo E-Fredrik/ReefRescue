@@ -18,6 +18,7 @@ namespace ReefRescue.Player
         [SerializeField] float lowOxygenPulseSeconds = 0.7f;
         [SerializeField] float countUpSeconds = 0.5f;
         [SerializeField] long objectiveSwapMs = 220;
+        [SerializeField] long tutorialFadeMs = 300;
         [SerializeField] long chapterHoldMs = 3800;
         [SerializeField] float tutorialChipGap = 8f;
 
@@ -87,6 +88,9 @@ namespace ReefRescue.Player
         bool bagWasFull;
         float waterDripAlpha;
         string currentObjective = string.Empty;
+        (string title, string hint, string keys) tutorialShown;
+        (string title, string hint, string keys) tutorialPending;
+        bool tutorialHiding;
         VisualElement chapter;
         Label chapterEyebrow;
         Label chapterTitle;
@@ -267,13 +271,36 @@ namespace ReefRescue.Player
         public void ShowTutorial(string title, string hint, string keys)
         {
             if (tutorialCard == null) return;
-            tutorialCard.RemoveFromClassList("hidden");
-            if (tutorialTitle != null) tutorialTitle.text = title;
-            if (tutorialHint != null) tutorialHint.text = hint;
+            var next = (title, hint, keys);
+            tutorialHiding = false;
+            if (tutorialCard.ClassListContains("hidden"))
+            {
+                SetTutorialText(next);
+                tutorialCard.RemoveFromClassList("hidden");
+                tutorialCard.schedule.Execute(() => tutorialCard.EnableInClassList("tutorial-in", !tutorialHiding)).StartingIn(16);
+                return;
+            }
+            tutorialCard.AddToClassList("tutorial-in");
+            tutorialPending = next;
+            if (next == tutorialShown || tutorialCard.ClassListContains("tutorial-swap")) return;
+            tutorialCard.AddToClassList("tutorial-swap");
+            tutorialCard.schedule.Execute(() =>
+            {
+                SetTutorialText(tutorialPending);
+                tutorialCard.RemoveFromClassList("tutorial-swap");
+            }).StartingIn(tutorialFadeMs);
+        }
+
+        void SetTutorialText((string title, string hint, string keys) text)
+        {
+            tutorialShown = text;
+            tutorialPending = text;
+            if (tutorialTitle != null) tutorialTitle.text = text.title;
+            if (tutorialHint != null) tutorialHint.text = text.hint;
             if (tutorialKeys != null)
             {
-                tutorialKeys.text = keys;
-                tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(keys));
+                tutorialKeys.text = text.keys;
+                tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(text.keys));
             }
         }
 
@@ -331,7 +358,17 @@ namespace ReefRescue.Player
 
         public void HideTutorial()
         {
-            if (tutorialCard != null) tutorialCard.AddToClassList("hidden");
+            if (tutorialCard != null && !tutorialHiding && !tutorialCard.ClassListContains("hidden"))
+            {
+                tutorialHiding = true;
+                tutorialCard.RemoveFromClassList("tutorial-in");
+                tutorialCard.schedule.Execute(() =>
+                {
+                    if (!tutorialHiding) return;
+                    tutorialCard.AddToClassList("hidden");
+                    tutorialCard.RemoveFromClassList("tutorial-swap");
+                }).StartingIn(tutorialFadeMs + 120);
+            }
             HideTutorialIndicator();
         }
 

@@ -1420,5 +1420,19 @@ namespace ReefRescue.Tests
             Assert.GreaterOrEqual(clownColors.Count, 3);
             Assert.GreaterOrEqual(tangColors.Count, 3);
         }
+
+        [Test]
+        public void CutsceneFishStartJustOutsideTheCameraView()
+        {
+            var camPos = new Vector3(0f, -4f, 30f);
+            for (var school = 0; school < 6; school++)
+            {
+                var entry = FishSchool.CutsceneEntryPosition(camPos, Vector3.forward, Vector3.right, school);
+                var flat = new Vector3(entry.x - camPos.x, 0f, entry.z - camPos.z);
+                Assert.Greater(Vector3.Angle(Vector3.forward, flat), 55f);
+                Assert.Less(flat.magnitude, 12f);
+                Assert.Greater(flat.magnitude, 6f);
+            }
+        }
     }
 }

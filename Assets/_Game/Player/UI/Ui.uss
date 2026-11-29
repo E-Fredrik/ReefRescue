@@ -1045,6 +1045,19 @@
     border-left-color: rgb(255, 201, 60);
     background-color: rgba(11, 56, 86, 0.86);
     overflow: hidden;
+    opacity: 0;
+    translate: -40px 0;
+    transition: translate 0.4s ease-out-cubic, opacity 0.35s ease-out, background-color 0.2s, border-color 0.3s;
+}
+
+.tutorial-card.tutorial-in {
+    opacity: 1;
+    translate: 0 0;
+}
+
+.tutorial-card.tutorial-in.tutorial-swap {
+    opacity: 0;
+    translate: -24px 0;
 }
 
 .tutorial-head {

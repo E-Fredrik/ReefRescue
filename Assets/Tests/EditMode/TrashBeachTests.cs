@@ -1335,5 +1335,40 @@ namespace ReefRescue.Tests
                 Object.DestroyImmediate(towerGo);
             }
         }
+
+        [Test]
+        public void SceneTrashRestsOnTheGround()
+        {
+            var (scene, openedByTest) = OpenMainSceneAdditive();
+            try
+            {
+                Physics.SyncTransforms();
+                var checkedCount = 0;
+                foreach (var root in scene.GetRootGameObjects())
+                foreach (var item in root.GetComponentsInChildren<TrashItem>(true))
+                {
+                    var renderers = item.GetComponentsInChildren<Renderer>(true);
+                    if (renderers.Length == 0) continue;
+                    var bounds = renderers[0].bounds;
+                    foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+                    float? ground = null;
+                    var nearest = float.MaxValue;
+                    foreach (var hit in Physics.RaycastAll(new Vector3(bounds.center.x, bounds.max.y + 3f, bounds.center.z), Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        if (hit.collider.GetComponentInParent<TrashItem>() || hit.distance >= nearest) continue;
+                        nearest = hit.distance;
+                        ground = hit.point.y;
+                    }
+                    if (!ground.HasValue) continue;
+                    checkedCount++;
+                    Assert.LessOrEqual(bounds.min.y - ground.Value, 0.06f, $"{item.name} at {item.transform.position} floats above the ground");
+                }
+                Assert.Greater(checkedCount, 40);
+            }
+            finally
+            {
+                CloseIfOpenedByTest(scene, openedByTest);
+            }
+        }
     }
 }
