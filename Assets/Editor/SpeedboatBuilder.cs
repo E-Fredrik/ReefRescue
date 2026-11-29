@@ -247,7 +247,7 @@ namespace ReefRescue.Editor
             if (mesh) return mesh;
 
             const int segments = 40;
-            const float innerR = 2.65f;
+            const float innerR = 2.98f;
             const float outerR = 3.15f;
 
             var verts = new Vector3[segments * 2];

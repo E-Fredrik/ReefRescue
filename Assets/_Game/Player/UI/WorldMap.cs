@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using ReefRescue.Core;
-using ReefRescue.Reef;
 using ReefRescue.TrashBeach;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,6 +22,9 @@ namespace ReefRescue.Player
         [SerializeField] string zoneOneLabel = "Zone 1 · Lagoon";
         [SerializeField] string zoneTwoLabel = "Zone 2 · Coral Garden";
         [SerializeField] string zoneThreeLabel = "Zone 3 · Drop-Off";
+        [SerializeField] Vector3 zoneOneLabelPosition = new Vector3(0f, 0f, 48f);
+        [SerializeField] Vector3 zoneTwoLabelPosition = new Vector3(0f, 0f, 145f);
+        [SerializeField] Vector3 zoneThreeLabelPosition = new Vector3(0f, 0f, 232f);
         [SerializeField] string beachLabel = "Pelangi Beach";
         [SerializeField] Vector3 beachLabelPosition = new Vector3(0f, 0f, -20f);
         [SerializeField] GameObject[] hideWhileCapturing = new GameObject[0];
@@ -93,30 +95,16 @@ namespace ReefRescue.Player
         {
             if (!player) player = FindFirstObjectByType<SwimController>();
             Capture();
-            AddLabel(zoneOneLabel, ZoneCentre(ZoneId.Lagoon));
-            AddLabel(zoneTwoLabel, ZoneCentre(ZoneId.CoralGarden));
-            AddLabel(zoneThreeLabel, ZoneCentre(ZoneId.DropOff));
+            AddLabel(zoneOneLabel, zoneOneLabelPosition);
+            AddLabel(zoneTwoLabel, zoneTwoLabelPosition);
+            AddLabel(zoneThreeLabel, zoneThreeLabelPosition);
             AddLabel(beachLabel, beachLabelPosition);
         }
 
-        Vector3? ZoneCentre(ZoneId zone)
+        void AddLabel(string text, Vector3 where)
         {
-            foreach (var health in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            {
-                if (health.Zone != zone) continue;
-                var renderers = health.GetComponentsInChildren<Renderer>(true);
-                if (renderers.Length == 0) return health.transform.position;
-                var bounds = renderers[0].bounds;
-                foreach (var r in renderers) bounds.Encapsulate(r.bounds);
-                return bounds.center;
-            }
-            return null;
-        }
-
-        void AddLabel(string text, Vector3? where)
-        {
-            if (bigWorld == null || where == null) return;
-            var uv = ToMap(where.Value);
+            if (bigWorld == null) return;
+            var uv = ToMap(where);
             var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("map-zone-label");
             label.style.left = Length.Percent(uv.x * 100f);

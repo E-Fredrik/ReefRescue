@@ -82,6 +82,14 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void HealCameraHidesOnlyPlantsInsideItsClearance()
+        {
+            var plant = new UnityEngine.Bounds(UnityEngine.Vector3.zero, new UnityEngine.Vector3(2f, 6f, 2f));
+            Assert.IsTrue(ReefRescue.Reef.ZoneHealedSequence.BlocksCamera(plant, new UnityEngine.Vector3(2f, 0f, 0f), 2.5f));
+            Assert.IsFalse(ReefRescue.Reef.ZoneHealedSequence.BlocksCamera(plant, new UnityEngine.Vector3(6f, 0f, 0f), 2.5f));
+        }
+
+        [Test]
         public void FogGetsDenserWithDepth()
         {
             Assert.Less(Underwater.FogDensity(2f), Underwater.FogDensity(8f));

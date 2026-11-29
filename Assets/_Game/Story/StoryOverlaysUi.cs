@@ -129,6 +129,7 @@ namespace ReefRescue.Story
         public void ShowCutsceneLetterbox(bool visible, string eyebrow = null, string caption = null, bool showSkip = true)
         {
             if (cutsceneLetterbox == null) return;
+            CutsceneState.SetHudHidden(this, visible);
             Reveal(cutsceneLetterbox, visible);
             if (!visible) return;
             if (cutsceneEyebrow != null)

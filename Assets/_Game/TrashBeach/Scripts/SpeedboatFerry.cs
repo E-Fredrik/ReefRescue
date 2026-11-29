@@ -213,7 +213,7 @@ namespace ReefRescue.TrashBeach
                 var fade = settings.FadeSeconds;
                 if (overlays) yield return overlays.FadeRoutine(0f, 1f, fade);
 
-                if (overlays) overlays.ShowCutsceneLetterbox(true, settings.CaptionFor(to), settings.SkipHint, true);
+                if (overlays) overlays.ShowCutsceneLetterbox(true, null, settings.CaptionFor(to), true);
                 var departure = EndpointFor(from);
                 var arrival = EndpointFor(to);
                 SetDockedBoatsVisible(false);

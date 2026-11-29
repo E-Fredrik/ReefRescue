@@ -84,6 +84,10 @@
     align-items: flex-end;
 }
 
+.hud-column.cinematic {
+    opacity: 0;
+}
+
 .away .hud-left {
     translate: -120% 0;
     opacity: 0;

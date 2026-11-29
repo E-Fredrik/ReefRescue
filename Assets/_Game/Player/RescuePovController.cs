@@ -53,6 +53,7 @@ namespace ReefRescue.Player
         public void BeginTow(Vector3 fromWorld, Vector3 toWorld, float towSeconds)
         {
             active = true;
+            CutsceneState.SetHudHidden(this, true);
             elapsed = 0f;
             strokeTimer = 0.25f;
             duration = Mathf.Max(0.01f, towSeconds);
@@ -67,7 +68,13 @@ namespace ReefRescue.Player
             ApplyPose(0f);
         }
 
-        public void EndTow() => active = false;
+        public void EndTow()
+        {
+            active = false;
+            CutsceneState.SetHudHidden(this, false);
+        }
+
+        void OnDisable() => EndTow();
 
         void LateUpdate()
         {

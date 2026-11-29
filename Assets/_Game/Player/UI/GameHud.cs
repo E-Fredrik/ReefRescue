@@ -2,6 +2,7 @@ using ReefRescue.Core;
 using ReefRescue.Creatures;
 using ReefRescue.Reef;
 using ReefRescue.TrashBeach;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,6 +20,7 @@ namespace ReefRescue.Player
         [SerializeField] long objectiveSwapMs = 220;
         [SerializeField] long chapterHoldMs = 3800;
 
+        List<VisualElement> hudColumns;
         VisualElement vitals;
         VisualElement oxygenFill;
         VisualElement healthFill;
@@ -114,6 +116,7 @@ namespace ReefRescue.Player
             shownWarningTitle = null;
             shownWarningSub = null;
             var root = GetComponent<UIDocument>().rootVisualElement;
+            hudColumns = root.Query(className: "hud-column").ToList();
             vitals = root.Q("vitals");
             oxygenFill = root.Q("oxygen-fill");
             healthFill = root.Q("health-fill");
@@ -312,6 +315,9 @@ namespace ReefRescue.Player
                 ShowPercent(staminaValue, swim.StaminaNormalized, ref shownStamina);
                 staminaFill.EnableInClassList("exhausted", swim.IsExhausted);
             }
+
+            foreach (var column in hudColumns)
+                column.EnableInClassList("cinematic", CutsceneState.IsHudHidden);
 
             var showWarnings = !CutsceneState.IsActive;
             var low = showWarnings && oxygen ? oxygen.LowAmount : 0f;

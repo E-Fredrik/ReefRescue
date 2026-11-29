@@ -27,8 +27,8 @@ Transform:
   m_GameObject: {fileID: 6384677997602289098}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.12, z: 0}
-  m_LocalScale: {x: 2.1, y: 0.03, z: 2.1}
+  m_LocalPosition: {x: 0, y: 0.02, z: 0}
+  m_LocalScale: {x: 0.34920636, y: 0.34920636, z: 0.34920636}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5776424295251442028}
@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6384677997602289098}
-  m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+  m_Mesh: {fileID: 4300000, guid: 08b5d7ce5c97f574b9163192e9e91219, type: 2}
 --- !u!23 &6717608657719510923
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -194,15 +194,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.NetWrap
   target: {fileID: 5657560415281581925}
-  meridians: 12
-  parallels: 7
+  meridians: 18
+  parallels: 8
+  topCap: 0.25
+  squash: 0.75
   samplesPerLine: 18
-  padding: 0.18
-  ropeWidth: 0.035
-  jitter: 0.07
+  padding: 0.08
+  ropeWidth: 0.008
+  jitter: 0.02
   heaveAmount: 0.035
   heaveSpeed: 2.4
   seed: 23
+  tails: 7
+  tailReach: 0.9
 --- !u!1 &8726837025496586326
 GameObject:
   m_ObjectHideFlags: 0
