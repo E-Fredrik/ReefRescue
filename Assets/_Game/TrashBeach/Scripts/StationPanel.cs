@@ -170,7 +170,7 @@ namespace ReefRescue.TrashBeach
             if (outcome.Correct)
                 ShowResult(settings.CorrectTitle, outcome.Pay, settings.CorrectDetail(name, outcome.Bonus), settings.Bin(bin).Fact, true);
             else
-                ShowResult(settings.WrongTitle, outcome.Pay, settings.WrongDetail(name), string.Empty, false);
+                ShowResult(settings.WrongTitle, outcome.Pay, settings.WrongDetail(name, settings.Bin(outcome.Item.Bin).Label), settings.Bin(outcome.Item.Bin).Fact, false);
             Play(outcome.Correct ? SortingSounds.Chime : SortingSounds.Buzz);
             if (outcome.Pay > 0) Play(SortingSounds.Coin);
             HitBin(binButtons[System.Array.IndexOf(BinOrder, bin)], outcome.Correct);

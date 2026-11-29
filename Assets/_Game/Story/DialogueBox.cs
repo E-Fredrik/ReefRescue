@@ -166,6 +166,7 @@ namespace ReefRescue.Story
             Townsperson.TalkOnly(line.speaker);
             lineShown?.Invoke(line);
             portrait.style.backgroundImage = line.portrait ? new StyleBackground(line.portrait) : StyleKeyword.None;
+            portrait.style.display = line.portrait ? DisplayStyle.Flex : DisplayStyle.None;
             typer.Begin(line.text);
             text.text = string.Empty;
             continueHint.RemoveFromClassList("show");

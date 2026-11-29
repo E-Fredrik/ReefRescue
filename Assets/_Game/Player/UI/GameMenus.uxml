@@ -5,7 +5,7 @@
             <ui:VisualElement class="hero-scrim" picking-mode="Ignore" />
             <ui:VisualElement class="menu-side hero-side">
                 <rr:RisingBubbles />
-                <ui:Label text="CORAL BAY · SDG 14" class="hero-badge" />
+                <ui:Label text="PELANGI BAY · SDG 14" class="hero-badge" />
                 <ui:Label text="REEF RESCUE" class="display menu-title" />
                 <ui:Label text="Clean the ocean, plant new coral, and bring the reef back to life." class="menu-tagline" />
                 <ui:VisualElement class="menu-rule" />
@@ -72,8 +72,8 @@
                 </ui:Button>
                 <ui:Button name="pause-trash-index" class="menu-item delay-1">
                     <ui:VisualElement class="menu-item-text" picking-mode="Ignore">
-                        <ui:Label text="TRASH INDEX" class="menu-item-title" picking-mode="Ignore" />
-                        <ui:Label name="pause-index-sub" text="Browse seen &amp; locked trash" class="menu-item-sub" picking-mode="Ignore" />
+                        <ui:Label text="TRASH LOG" class="menu-item-title" picking-mode="Ignore" />
+                        <ui:Label name="pause-index-sub" text="Browse your Trash Log" class="menu-item-sub" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label text="&gt;" class="chevron" picking-mode="Ignore" />
                 </ui:Button>

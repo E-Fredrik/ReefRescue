@@ -75,7 +75,7 @@ namespace ReefRescue.TrashBeach
 
         void Awake()
         {
-            toggleKey = Key("Log", "<Keyboard>/tab", "<Keyboard>/b", "<Keyboard>/j", "<Gamepad>/select");
+            toggleKey = Key("Log", "<Keyboard>/tab", "<Keyboard>/b", "<Keyboard>/j", "<Gamepad>/leftShoulder");
             closeKey = Key("Close", "<Keyboard>/backspace", "<Gamepad>/buttonEast");
             upKey = Key("Up", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/dpad/up");
             downKey = Key("Down", "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/dpad/down");
@@ -269,7 +269,7 @@ namespace ReefRescue.TrashBeach
                 cells.Add(cell);
             }
 
-            emptyFilterLabel = new Label("No trash matches this filter yet — keep diving!") { pickingMode = PickingMode.Ignore };
+            emptyFilterLabel = new Label("No trash matches this filter yet. Keep diving!") { pickingMode = PickingMode.Ignore };
             emptyFilterLabel.AddToClassList("log-grid-empty");
             emptyFilterLabel.AddToClassList("hidden");
             grid.Add(emptyFilterLabel);
@@ -432,7 +432,6 @@ namespace ReefRescue.TrashBeach
             }
             toastShowing = true;
             showingToasts.Add(this);
-            SpillToast.HideActive();
             SpillToast.SetDiscoveryVisible(true);
             var (type, bonus) = toasts.Dequeue();
             var settings = log.Settings;

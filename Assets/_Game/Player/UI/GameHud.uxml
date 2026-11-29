@@ -93,8 +93,8 @@
             <ui:Button name="trash-index-btn" class="panel hud-card index-btn" picking-mode="Position">
                 <ui:Label text="Tab" class="key index-key" picking-mode="Ignore" />
                 <ui:VisualElement class="index-btn-body" picking-mode="Ignore">
-                    <ui:Label text="Trash Index" class="display index-btn-title" picking-mode="Ignore" />
-                    <ui:Label text="Seen &amp; locked trash" class="index-btn-sub" picking-mode="Ignore" />
+                    <ui:Label text="Trash Log" class="display index-btn-title" picking-mode="Ignore" />
+                    <ui:Label text="Your trash discoveries" class="index-btn-sub" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:Label name="trash-index-count" text="0/15" class="display index-btn-count" picking-mode="Ignore" />
             </ui:Button>
@@ -102,7 +102,7 @@
                 <ui:VisualElement class="gear-row" picking-mode="Ignore">
                     <ui:VisualElement class="gear-icon armor-icon" picking-mode="Ignore" />
                     <ui:VisualElement class="gear-body" picking-mode="Ignore">
-                        <ui:Label text="Dive armor" class="display gear-name" picking-mode="Ignore" />
+                        <ui:Label text="Dive armour" class="display gear-name" picking-mode="Ignore" />
                         <ui:Label name="armor-status" text="Equipped" class="gear-status" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:VisualElement class="meter-track gear-track" picking-mode="Ignore">

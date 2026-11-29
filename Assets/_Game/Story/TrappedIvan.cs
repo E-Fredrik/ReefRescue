@@ -85,6 +85,19 @@ namespace ReefRescue.Story
             AirRemaining = airDurationSeconds;
         }
 
+        public void RestoreAir(float seconds)
+        {
+            AirRemaining = Mathf.Clamp(seconds, 1f, Mathf.Max(1f, airDurationSeconds));
+        }
+
+        public void AbortAscent()
+        {
+            if (ascent == null) return;
+            StopAscent();
+            ShowBeachIvan();
+            gameObject.SetActive(false);
+        }
+
         public void RestoreState(bool active, bool freed)
         {
             StopAscent();

@@ -33,6 +33,7 @@ namespace ReefRescue.Story
         Label meetingTurtle;
         Label choiceAReq;
         Button btnFundPlan;
+        Label fundPlanLabel;
         Button btnKeepMoney;
         Button btnMeetingLater;
 
@@ -76,6 +77,7 @@ namespace ReefRescue.Story
             meetingTurtle = root.Q<Label>("meeting-turtle");
             choiceAReq = root.Q<Label>("choice-a-req");
             btnFundPlan = root.Q<Button>("btn-fund-plan");
+            fundPlanLabel = root.Q<Label>("fund-plan-label");
             btnKeepMoney = root.Q<Button>("btn-keep-money");
             btnMeetingLater = root.Q<Button>("btn-meeting-later");
 
@@ -222,7 +224,7 @@ namespace ReefRescue.Story
             {
                 if (canFund)
                 {
-                    choiceAReq.text = $"Ready — Requires {minRating:0}+ Beach Rating & {planCost} coins";
+                    choiceAReq.text = $"Ready: needs {minRating:0}+ Beach Rating and {planCost} coins";
                 }
                 else
                 {
@@ -236,6 +238,7 @@ namespace ReefRescue.Story
 
             if (choiceACard != null) choiceACard.EnableInClassList("locked", !canFund);
             if (btnFundPlan != null) btnFundPlan.SetEnabled(canFund);
+            if (fundPlanLabel != null) fundPlanLabel.text = $"FUND THE PELANGI PLAN ({planCost} COINS)";
 
             Reveal(meetingScreen, true);
             ModalUiCoordinator.Register(this, CloseMeetingForLater);
@@ -263,8 +266,8 @@ namespace ReefRescue.Story
                 sdgEndingTitle.text = endingA ? "Pelangi Bay Reborn" : "The Tide Comes Back";
             if (sdgEndingQuote != null)
                 sdgEndingQuote.text = endingA
-                    ? "\"You didn't just clean the reef. You stopped it getting dirty.\" — Ivan"
-                    : "\"We cleaned it. We didn't fix it.\" — Ivan";
+                    ? "Ivan: \"You didn't just clean the reef. You stopped it getting dirty.\""
+                    : "Ivan: \"We cleaned it. We didn't fix it.\"";
             if (sdgStats != null)
                 sdgStats.text = $"Beach Rating: {Mathf.RoundToInt(rating)}/100 · Trash Logged: {logFound}/{logTotal} · Sea Turtle: {(turtleFreed ? "Freed" : "Unfreed")}";
             if (btnReplayMeeting != null)

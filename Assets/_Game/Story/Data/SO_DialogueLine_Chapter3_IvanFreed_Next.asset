@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueLine
   speaker: "Ivan (Radio)"
   portrait: {fileID: 2800000, guid: bcb62f6a76e944ecdac001bebfe3dc98, type: 3}
-  text: "Finish healing the Deep Drop-Off. Then Pak Hadi will call the whole bay to the lifeguard tower."
+  text: "Once every reef zone is healed, Pak Hadi will call the whole bay to the lifeguard tower."

@@ -36,7 +36,7 @@ namespace ReefRescue.Story
         {
             interact = new InputAction("TalkNpc", InputActionType.Button);
             interact.AddBinding("<Keyboard>/e");
-            interact.AddBinding("<Gamepad>/buttonSouth");
+            interact.AddBinding("<Gamepad>/buttonNorth");
         }
 
         void OnEnable()
@@ -140,6 +140,7 @@ namespace ReefRescue.Story
 
             var text = PickDialogueLine();
             if (string.IsNullOrEmpty(text)) return;
+            text = text.Replace("{zone}", storyManager.ZoneToHealName);
             var line = ScriptableObject.CreateInstance<DialogueLine>();
             line.speaker = speakerName;
             line.portrait = portrait;
@@ -159,6 +160,7 @@ namespace ReefRescue.Story
             storyManager.CurrentChapter,
             beachRating ? beachRating.Value : 0f,
             storyManager.EndingChoice,
-            storyManager.TurtleFreed);
+            storyManager.TurtleFreed,
+            storyManager.IvanTrapped);
     }
 }

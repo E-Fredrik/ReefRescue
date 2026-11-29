@@ -14,6 +14,7 @@ namespace ReefRescue.Reef
         [SerializeField] private Transform cameraRig;
         [SerializeField] private Transform waveOrigin;
         [SerializeField] private float waveMaxRadius = 16f;
+        [SerializeField] private float waveEdgeSoftness = 3f;
         [SerializeField, Range(0f, 1f)] private float wave;
         [SerializeField, Range(0f, 1f)] private float healedLook;
         [SerializeField] private LightShafts shafts;
@@ -38,10 +39,11 @@ namespace ReefRescue.Reef
         DiverArms diverArms;
         Camera rigCam;
         bool played;
+        float waveReach;
         SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
         readonly HashSet<SkinnedMeshRenderer> cleared = new HashSet<SkinnedMeshRenderer>();
 
-        public float WaveRadius => wave * waveMaxRadius;
+        public float WaveRadius => wave * Mathf.Max(waveMaxRadius, waveReach);
         public bool IsPlaying => director && director.state == PlayState.Playing;
         public event Action Finished;
 
@@ -52,15 +54,30 @@ namespace ReefRescue.Reef
             director = GetComponent<PlayableDirector>();
             corals = zone ? zone.GetComponentsInChildren<CoralHealth>() : Array.Empty<CoralHealth>();
             rigCam = cameraRig ? cameraRig.GetComponentInChildren<Camera>(true) : null;
-            if (!growthRoot || growth.Length > 0) return;
-            growth = new Transform[growthRoot.childCount];
-            growthScales = new Vector3[growth.Length];
-            for (var i = 0; i < growth.Length; i++)
+            if (growthRoot && growth.Length == 0)
             {
-                growth[i] = growthRoot.GetChild(i);
-                growthScales[i] = growth[i].localScale;
+                growth = new Transform[growthRoot.childCount];
+                growthScales = new Vector3[growth.Length];
+                for (var i = 0; i < growth.Length; i++)
+                {
+                    growth[i] = growthRoot.GetChild(i);
+                    growthScales[i] = growth[i].localScale;
+                }
             }
+            waveReach = ReachToCover(waveOrigin ? waveOrigin.position : transform.position, corals, growth, Mathf.Max(waveEdgeSoftness, growDistance));
             ApplyGrowth();
+        }
+
+        public static float ReachToCover(Vector3 origin, IReadOnlyList<Component> first, IReadOnlyList<Component> second, float margin)
+        {
+            var farthest = 0f;
+            foreach (var list in new[] { first, second })
+            {
+                if (list == null) continue;
+                for (var i = 0; i < list.Count; i++)
+                    if (list[i]) farthest = Mathf.Max(farthest, Vector3.Distance(origin, list[i].transform.position));
+            }
+            return farthest > 0f ? farthest + margin : 0f;
         }
 
         public static float GrowAmount(float distance, float waveRadius, float growDistance) =>
@@ -130,6 +147,20 @@ namespace ReefRescue.Reef
             CutsceneState.SetHudHidden(this, true);
             swayers = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include);
             director.Play();
+        }
+
+        public void StopNow()
+        {
+            if (!IsPlaying) return;
+            director.stopped -= OnFinished;
+            director.Stop();
+            if (isActiveAndEnabled) director.stopped += OnFinished;
+            wave = 1f;
+            healedLook = 1f;
+            shaftBrightness = 1f;
+            Apply();
+            ShowGroundWave(false);
+            ReleaseLocks();
         }
 
         public void RestoreAsHealed()

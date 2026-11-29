@@ -681,7 +681,7 @@ MonoBehaviour:
   cutReach: 2.5
   cutAimDegrees: 30
   snipEverySeconds: 0.45
-  needCutterPrompt: You need a net cutter from the shop
+  needCutterPrompt: You need a net cutter for this
   cuttingPrompt: Cutting the net
 --- !u!114 &5499892796722320873
 MonoBehaviour:

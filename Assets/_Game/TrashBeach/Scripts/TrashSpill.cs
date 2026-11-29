@@ -80,6 +80,42 @@ namespace ReefRescue.TrashBeach
             SpillChanged?.Invoke();
         }
 
+        public List<SpilledTrashSave> Snapshot()
+        {
+            var saved = new List<SpilledTrashSave>(spilled.Count);
+            foreach (var item in spilled)
+            {
+                if (!item || !item.Type) continue;
+                saved.Add(new SpilledTrashSave
+                {
+                    typeName = item.Type.name,
+                    zone = item.Zone,
+                    position = item.transform.position,
+                    rotation = item.transform.rotation,
+                    zoneHealthTaken = zoneHealthTaken.TryGetValue(item, out var taken) ? taken : 0f
+                });
+            }
+            return saved;
+        }
+
+        public void Restore(IEnumerable<SpilledTrashSave> saved, IReadOnlyDictionary<string, TrashType> types)
+        {
+            if (saved == null || types == null) return;
+            foreach (var entry in saved)
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.typeName) || !types.TryGetValue(entry.typeName, out var type)) continue;
+                var prefab = settings.PrefabFor(type);
+                if (!prefab) continue;
+                var item = Instantiate(prefab, entry.position, entry.rotation);
+                item.Setup(type, entry.zone, true);
+                item.Collected += OnRecovered;
+                if (spilled.Count == 0) SpillPosition = entry.position;
+                spilled.Add(item);
+                zoneHealthTaken[item] = Mathf.Max(0f, entry.zoneHealthTaken);
+            }
+            SpillChanged?.Invoke();
+        }
+
         void OnRecovered(TrashItem item)
         {
             item.Collected -= OnRecovered;

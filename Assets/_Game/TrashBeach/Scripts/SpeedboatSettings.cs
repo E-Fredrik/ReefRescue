@@ -32,7 +32,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private string toMainlandPrompt = "[E] Ride speedboat to Mainland Dock";
         [SerializeField] private string toGardenPrompt = "[E] Ride speedboat to Coral Garden";
         [SerializeField] private string lockedTitle = "Speedboat Locked";
-        [SerializeField] private string lockedDetail = "Clean all trash and plant all coral in Zone 1 Lagoon first!";
+        [SerializeField] private string lockedDetail = "Heal Zone 1 Lagoon to 100% first. Picking up trash and planting coral both help.";
         [SerializeField] private string toMainlandCaption = "SPEEDBOAT · RETURNING TO MAINLAND";
         [SerializeField] private string toGardenCaption = "SPEEDBOAT · HEADING TO CORAL GARDEN";
         [SerializeField] private string toDropOffCaption = "SPEEDBOAT · HEADING TO THE DEEP DROP-OFF";

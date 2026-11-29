@@ -19,6 +19,7 @@ namespace ReefRescue.Player
         [SerializeField] float countUpSeconds = 0.5f;
         [SerializeField] long objectiveSwapMs = 220;
         [SerializeField] long chapterHoldMs = 3800;
+        [SerializeField] float tutorialChipGap = 8f;
 
         List<VisualElement> hudColumns;
         VisualElement vitals;
@@ -97,6 +98,7 @@ namespace ReefRescue.Player
         ZoneHealth dropOffZone;
         float checklistTimer;
         readonly float[] zoneCleanliness = new float[3];
+        readonly List<Rect> hudCardRects = new List<Rect>(2);
 
         public static string FormatChecklistText(string label, int current, int total, out bool complete)
         {
@@ -285,19 +287,44 @@ namespace ReefRescue.Player
             }
 
             tutorialIndicator.RemoveFromClassList("hidden");
-            tutorialIndicator.EnableInClassList("tutorial-indicator-edge", offscreen);
-            tutorialIndicator.style.left = Length.Percent(viewport.x * 100f);
-            tutorialIndicator.style.top = Length.Percent((1f - viewport.y) * 100f);
             tutorialIndicator.style.opacity = opacity;
             if (tutorialIndicatorDistance != null)
                 tutorialIndicatorDistance.text = $"{Mathf.RoundToInt(distance)} m";
+            var parent = tutorialIndicator.parent.layout;
             if (tutorialIndicatorArrow != null)
             {
                 tutorialIndicatorArrow.EnableInClassList("hidden", !offscreen);
-                var parent = tutorialIndicator.parent.layout;
                 var offset = new Vector2((viewport.x - 0.5f) * parent.width, (viewport.y - 0.5f) * parent.height);
                 tutorialIndicatorArrow.style.rotate = new Rotate(Mathf.Atan2(offset.x, offset.y) * Mathf.Rad2Deg);
             }
+
+            var chip = tutorialIndicator.layout;
+            var chipSize = new Vector2(
+                float.IsNaN(chip.width) || chip.width <= 0f ? 64f : chip.width,
+                float.IsNaN(chip.height) || chip.height <= 0f ? 24f : chip.height);
+            var centre = new Vector2(viewport.x * parent.width, (1f - viewport.y) * parent.height);
+            if (!offscreen) centre.y -= chipSize.y * 0.9f;
+            hudCardRects.Clear();
+            foreach (var column in hudColumns)
+                if (column.resolvedStyle.display != DisplayStyle.None && !column.ClassListContains("cinematic"))
+                    hudCardRects.Add(column.layout);
+            centre = KeepChipClear(centre, chipSize, hudCardRects, new Vector2(parent.width, parent.height), tutorialChipGap);
+            tutorialIndicator.style.left = centre.x;
+            tutorialIndicator.style.top = centre.y;
+        }
+
+        public static Vector2 KeepChipClear(Vector2 centre, Vector2 chipSize, IReadOnlyList<Rect> blocked, Vector2 screen, float gap)
+        {
+            var half = chipSize * 0.5f + Vector2.one * gap;
+            for (var i = 0; i < blocked.Count; i++)
+            {
+                var r = blocked[i];
+                if (centre.x <= r.xMin - half.x || centre.x >= r.xMax + half.x || centre.y <= r.yMin - half.y || centre.y >= r.yMax + half.y) continue;
+                centre.x = r.center.x < screen.x * 0.5f ? r.xMax + half.x : r.xMin - half.x;
+            }
+            centre.x = Mathf.Clamp(centre.x, half.x, Mathf.Max(half.x, screen.x - half.x));
+            centre.y = Mathf.Clamp(centre.y, half.y, Mathf.Max(half.y, screen.y - half.y));
+            return centre;
         }
 
         public void HideTutorialIndicator() => tutorialIndicator?.AddToClassList("hidden");
@@ -616,7 +643,7 @@ namespace ReefRescue.Player
 
         public static (string title, string sub) WarningText(bool drowning, bool lowHealth)
         {
-            if (drowning) return ("DROWNING!", "SURFACE NOW — OUT OF AIR");
+            if (drowning) return ("DROWNING!", "SURFACE NOW, OUT OF AIR");
             if (lowHealth) return ("Low health", "Stay clear of stings and spikes");
             return ("Low oxygen", "Swim to the surface");
         }
@@ -632,7 +659,7 @@ namespace ReefRescue.Player
         {
             ZoneId.Lagoon => "ZONE 1 · LAGOON",
             ZoneId.CoralGarden => "ZONE 2 · CORAL GARDEN",
-            _ => "ZONE 3 · DEEP DROP-OFF"
+            _ => "ZONE 3 · DROP-OFF"
         };
 
         public static string CleanlinessText(float normalized) => $"{Mathf.RoundToInt(FillPercent(normalized))}% clean";

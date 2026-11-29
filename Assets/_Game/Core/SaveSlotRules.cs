@@ -36,6 +36,18 @@ namespace ReefRescue.Core
                 ? "Empty dive"
                 : $"{ChapterName(slot.storyChapter)} · {Mathf.Max(0, slot.coins)} coins · {ReefPercent(slot)}% reef · {Mathf.Clamp(Mathf.RoundToInt(slot.beachRating), 0, 100)} rating";
 
+        public static string ContinueSummary(SaveSlotData slot) =>
+            slot == null ? "Empty dive" : $"{slot.slotName} · {ChapterName(slot.storyChapter)} · {ReefPercent(slot)}% reef";
+
+        public static float EffectiveZoneHealth(float savedHealth, ZoneId zone, IEnumerable<SpilledTrashSave> spilled)
+        {
+            var total = savedHealth;
+            if (spilled != null)
+                foreach (var item in spilled)
+                    if (item != null && item.zone == zone) total += Mathf.Max(0f, item.zoneHealthTaken);
+            return Mathf.Min(1f, total);
+        }
+
         public static bool ShouldAutosaveOnSurface(float now, float lastAutosaveTime, float cooldownSeconds) =>
             now - lastAutosaveTime >= cooldownSeconds;
     }

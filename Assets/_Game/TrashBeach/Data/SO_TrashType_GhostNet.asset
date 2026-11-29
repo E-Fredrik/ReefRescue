@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.TrashType
   displayName: Ghost net
   rarity: 3
-  bin: 3
+  bin: 0
   value: 45
   silhouette: {fileID: 2800000, guid: ee5004061973e4e168b38d440836be09, type: 3}
   icon: {fileID: 2800000, guid: ab4b08c5b3be44fde9a74c676da69ea2, type: 3}

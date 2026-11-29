@@ -32,6 +32,9 @@ namespace ReefRescue.Player
         [SerializeField] Transform[] treeGroups = new Transform[0];
         [SerializeField] Place[] places = new Place[0];
         [SerializeField] string cleanFormat = "{0} · {1}% clean";
+        [SerializeField] float bigMapMaxSize = 760f;
+        [SerializeField] float bigMapMinSize = 240f;
+        [SerializeField] float bigMapScreenMargin = 32f;
 
         [Serializable]
         class Place
@@ -70,6 +73,7 @@ namespace ReefRescue.Player
         VisualElement bigWorld;
         VisualElement bigPlayer;
         InputAction toggle;
+        InputAction back;
         float nextTrashRefresh;
 
         public bool IsOpen { get; private set; }
@@ -88,6 +92,8 @@ namespace ReefRescue.Player
             toggle = new InputAction("ToggleMap", InputActionType.Button);
             toggle.AddBinding("<Keyboard>/m");
             toggle.AddBinding("<Gamepad>/select");
+            back = new InputAction("CloseMap", InputActionType.Button);
+            back.AddBinding("<Gamepad>/buttonEast");
         }
 
         void OnEnable()
@@ -103,6 +109,9 @@ namespace ReefRescue.Player
             bigWorld?.Add(bigPlayer);
             toggle.performed += OnToggle;
             toggle.Enable();
+            back.performed += OnBack;
+            back.Enable();
+            bigScreen?.RegisterCallback<GeometryChangedEvent>(FitBigMap);
             TrashScanner.Changed += ClearDotsIfOff;
             GameEvents.ZoneHealed += OnZoneHealed;
         }
@@ -111,6 +120,9 @@ namespace ReefRescue.Player
         {
             toggle.performed -= OnToggle;
             toggle.Disable();
+            back.performed -= OnBack;
+            back.Disable();
+            bigScreen?.UnregisterCallback<GeometryChangedEvent>(FitBigMap);
             TrashScanner.Changed -= ClearDotsIfOff;
             GameEvents.ZoneHealed -= OnZoneHealed;
             if (IsOpen) Close();
@@ -119,6 +131,7 @@ namespace ReefRescue.Player
         void OnDestroy()
         {
             toggle.Dispose();
+            back.Dispose();
             if (mapTexture) Destroy(mapTexture);
         }
 
@@ -322,6 +335,28 @@ namespace ReefRescue.Player
             return arrow;
         }
 
+        void FitBigMap(GeometryChangedEvent evt)
+        {
+            if (bigWorld == null || bigWorld.parent == null) return;
+            var screen = bigScreen.layout;
+            var card = bigWorld.parent.layout;
+            if (float.IsNaN(screen.height) || screen.height <= 0f || float.IsNaN(card.height)) return;
+            var chrome = Mathf.Max(0f, card.height - bigWorld.layout.height);
+            var size = BigMapSize(screen.width, screen.height, chrome, bigMapScreenMargin, bigMapMinSize, bigMapMaxSize);
+            bigWorld.style.width = size;
+            bigWorld.style.height = size;
+            var legend = bigScreen.Q("bigmap-legend");
+            if (legend != null) legend.style.width = size;
+        }
+
+        public static float BigMapSize(float screenWidth, float screenHeight, float chrome, float margin, float min, float max) =>
+            Mathf.Clamp(Mathf.Min(screenHeight - chrome - margin * 2f, screenWidth - margin * 2f), min, max);
+
+        void OnBack(InputAction.CallbackContext context)
+        {
+            if (IsOpen) Close();
+        }
+
         void OnToggle(InputAction.CallbackContext context)
         {
             if (IsOpen)
@@ -338,6 +373,7 @@ namespace ReefRescue.Player
             if (IsOpen || bigScreen == null) return;
             IsOpen = true;
             ModalUiCoordinator.Register(this, Close);
+            if (player) player.SetLocked(this, true);
             RefreshZoneLabels();
             bigScreen.RemoveFromClassList("hidden");
             bigScreen.schedule.Execute(() => bigScreen.EnableInClassList("open", IsOpen)).StartingIn(16);
@@ -349,6 +385,7 @@ namespace ReefRescue.Player
             if (!IsOpen) return;
             IsOpen = false;
             ModalUiCoordinator.Unregister(this);
+            if (player) player.SetLocked(this, false);
             bigScreen.RemoveFromClassList("open");
             bigScreen.schedule.Execute(() =>
             {

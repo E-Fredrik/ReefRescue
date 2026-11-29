@@ -92,7 +92,11 @@ namespace ReefRescue.TrashBeach
         {
             if (!settings) return;
             var upgrade = settings.Upgrade(kind);
-            if (upgrade == null) return;
+            if (upgrade == null)
+            {
+                if (level > 0) Apply(kind, 1f);
+                return;
+            }
             var clamped = Mathf.Clamp(level, 0, upgrade.MaxLevel);
             levels[kind] = clamped;
             Apply(kind, upgrade.Value(clamped));

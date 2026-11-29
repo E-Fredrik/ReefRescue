@@ -19,6 +19,10 @@ namespace ReefRescue.Player
         [SerializeField] long closeAnimationMs = 450;
         [SerializeField] float hoverVolume = 0.35f;
         [SerializeField] float gameUiFadeSeconds = 0.3f;
+        [SerializeField] string saveIdleText = "Save current dive progress";
+        [SerializeField] string savedText = "Saved to current dive file!";
+        [SerializeField] string saveBusyText = "You can save once this moment ends.";
+        [SerializeField] string saveFailedText = "Could not save. Free some disk space and try again.";
 
         public bool IsFrozen { get; private set; }
         public bool IsMenuOpen => openMenu != null;
@@ -54,6 +58,7 @@ namespace ReefRescue.Player
         Label sfxValLabel;
         float lastSfxPreviewTime = float.NegativeInfinity;
         InputAction pause;
+        InputAction back;
 
         void Awake()
         {
@@ -61,6 +66,8 @@ namespace ReefRescue.Player
             pause = new InputAction("Pause", InputActionType.Button);
             pause.AddBinding("<Keyboard>/escape");
             pause.AddBinding("<Gamepad>/start");
+            back = new InputAction("Back", InputActionType.Button);
+            back.AddBinding("<Gamepad>/buttonEast");
         }
 
         void OnEnable()
@@ -157,6 +164,8 @@ namespace ReefRescue.Player
             root.Query<Button>(className: "menu-item").ForEach(WireHover);
             pause.performed += OnPausePressed;
             pause.Enable();
+            back.performed += OnBackPressed;
+            back.Enable();
         }
 
         void OnDisable()
@@ -164,10 +173,16 @@ namespace ReefRescue.Player
             GameAudioSettings.Changed -= SyncAudioSliders;
             pause.performed -= OnPausePressed;
             pause.Disable();
+            back.performed -= OnBackPressed;
+            back.Disable();
             if (IsFrozen) Unfreeze();
         }
 
-        void OnDestroy() => pause.Dispose();
+        void OnDestroy()
+        {
+            pause.Dispose();
+            back.Dispose();
+        }
 
         void Start()
         {
@@ -226,6 +241,24 @@ namespace ReefRescue.Player
             Open(pauseMenu);
         }
 
+        void OnBackPressed(InputAction.CallbackContext context)
+        {
+            if (IsSettingsDrawerOpen)
+            {
+                CloseSettingsDrawer();
+                PlaySfx(UiSounds.Click);
+            }
+            else if (openMenu == pauseMenu)
+            {
+                Resume();
+            }
+            else if (openMenu == mainMenu && saveDrawer != null && !saveDrawer.ClassListContains("hidden"))
+            {
+                CloseSaveDrawer();
+                PlaySfx(UiSounds.Click);
+            }
+        }
+
         bool IsSettingsDrawerOpen => settingsDrawer != null && !settingsDrawer.ClassListContains("hidden");
 
         void Open(VisualElement menu)
@@ -243,14 +276,14 @@ namespace ReefRescue.Player
             SetGameUiVisible(false);
             if (menu == pauseMenu)
             {
-                if (saveStatus != null) saveStatus.text = "Save current dive progress";
+                if (saveStatus != null) saveStatus.text = saveIdleText;
                 if (skipTutorialBtn != null) skipTutorialBtn.EnableInClassList("hidden", !CanSkipTutorial);
                 if (pauseIndexSub != null)
                 {
                     if (!trashLog) trashLog = FindAnyObjectByType<ReefRescue.TrashBeach.TrashLog>();
                     pauseIndexSub.text = trashLog
-                        ? $"{trashLog.FoundCount}/{trashLog.TotalCount} unlocked · browse seen & locked trash"
-                        : "Browse seen & locked trash";
+                        ? $"{trashLog.FoundCount}/{trashLog.TotalCount} found · browse your Trash Log"
+                        : "Browse your Trash Log";
                 }
             }
             PlaySfx(UiSounds.Open);
@@ -276,7 +309,7 @@ namespace ReefRescue.Player
             if (continueBtn != null)
                 continueBtn.EnableInClassList("hidden", latest == null);
             if (continueSub != null && latest != null)
-                continueSub.text = $"{latest.slotName} · {SaveSlotRules.Summary(latest)}";
+                continueSub.text = SaveSlotRules.ContinueSummary(latest);
             RefreshSaveList();
         }
 
@@ -422,8 +455,11 @@ namespace ReefRescue.Player
             });
         }
 
+        bool MainMenuAcceptsInput => openMenu != null && openMenu == mainMenu;
+
         void ContinueGame()
         {
+            if (!MainMenuAcceptsInput) return;
             PlaySfx(UiSounds.Click);
             if (GameSessionController.Instance) GameSessionController.Instance.ContinueLatest();
             else PlayNewGame();
@@ -431,6 +467,7 @@ namespace ReefRescue.Player
 
         void PlayNewGame()
         {
+            if (!MainMenuAcceptsInput) return;
             PlaySfx(UiSounds.Click);
             if (!GameSessionController.CanStartNewGame)
             {
@@ -443,6 +480,7 @@ namespace ReefRescue.Player
 
         void LoadFile(string slotId)
         {
+            if (!MainMenuAcceptsInput) return;
             PlaySfx(UiSounds.Click);
             if (GameSessionController.Instance) GameSessionController.Instance.LoadSlot(slotId);
         }
@@ -473,8 +511,10 @@ namespace ReefRescue.Player
         void SaveFromPause()
         {
             PlaySfx(UiSounds.Click);
-            if (GameSessionController.Instance && GameSessionController.Instance.SaveCurrent() && saveStatus != null)
-                saveStatus.text = "Saved to current dive file!";
+            var session = GameSessionController.Instance;
+            if (!session || saveStatus == null) return;
+            if (!session.CanSaveNow) saveStatus.text = saveBusyText;
+            else saveStatus.text = session.SaveCurrent() ? savedText : saveFailedText;
         }
 
         void SkipTutorialFromPause()

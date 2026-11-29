@@ -1062,10 +1062,6 @@
     border-width: 1px;
     border-color: rgb(79, 195, 201);
     border-radius: 8px;
-    translate: -50% -140%;
-}
-
-.tutorial-indicator-edge {
     translate: -50% -50%;
 }
 

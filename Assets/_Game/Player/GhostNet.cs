@@ -22,9 +22,9 @@ namespace ReefRescue.Player
 
         public event Action Freed;
 
-        Renderer body;
+        Renderer[] bodies = Array.Empty<Renderer>();
 
-        void Awake() => body = GetComponentInChildren<Renderer>();
+        void Awake() => bodies = GetComponentsInChildren<Renderer>(true);
 
         void OnEnable()
         {
@@ -33,7 +33,27 @@ namespace ReefRescue.Player
 
         void OnDisable() => active.Remove(this);
 
-        public Vector3 ClosestPoint(Vector3 from) => body ? body.bounds.ClosestPoint(from) : transform.position;
+        public Vector3 ClosestPoint(Vector3 from) => TryGetArea(out var area) ? area.ClosestPoint(from) : transform.position;
+
+        public bool TryGetArea(out Bounds area) => TryVisibleBounds(bodies, out area);
+
+        public static bool TryVisibleBounds(IReadOnlyList<Renderer> renderers, out Bounds area)
+        {
+            area = default;
+            var found = false;
+            if (renderers == null) return false;
+            for (var i = 0; i < renderers.Count; i++)
+            {
+                var r = renderers[i];
+                if (!r || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                var b = r.bounds;
+                if (b.size.sqrMagnitude < 1e-6f) continue;
+                if (found) area.Encapsulate(b);
+                else area = b;
+                found = true;
+            }
+            return found;
+        }
 
         public void Cut()
         {

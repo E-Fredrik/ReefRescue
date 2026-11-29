@@ -206,7 +206,7 @@ MonoBehaviour:
   heaveSpeed: 2.4
   seed: 23
   tails: 7
-  tailReach: 0.9
+  tailReach: 0.45
 --- !u!1 &8726837025496586326
 GameObject:
   m_ObjectHideFlags: 0

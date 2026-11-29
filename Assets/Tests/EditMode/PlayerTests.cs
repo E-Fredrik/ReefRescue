@@ -316,7 +316,7 @@ namespace ReefRescue.Tests
 
         [TestCase(ZoneId.Lagoon, "ZONE 1 · LAGOON")]
         [TestCase(ZoneId.CoralGarden, "ZONE 2 · CORAL GARDEN")]
-        [TestCase(ZoneId.DropOff, "ZONE 3 · DEEP DROP-OFF")]
+        [TestCase(ZoneId.DropOff, "ZONE 3 · DROP-OFF")]
         public void CleanSeaBarNamesTheZone(ZoneId zone, string expected)
         {
             Assert.AreEqual(expected, GameHud.ZoneTitle(zone));
@@ -673,7 +673,7 @@ namespace ReefRescue.Tests
             Assert.IsFalse(SwimController.ShouldFireWaterSplash(0.5f));
 
             Assert.AreEqual("The ocean needs you, please head back", WorldBoundary.BoundaryPrompt(false));
-            Assert.AreEqual("Strong ocean currents ahead — stay inside the buoys", WorldBoundary.BoundaryPrompt(true));
+            Assert.AreEqual("Strong currents ahead. Please stay inside the buoys", WorldBoundary.BoundaryPrompt(true));
 
             var unfinished = GameHud.FormatChecklistText("Collect trash", 4, 10, out var c1);
             Assert.IsFalse(c1);
@@ -1059,5 +1059,80 @@ namespace ReefRescue.Tests
             Assert.AreEqual(scale, pausedScale, 0.0001f, "Hand size must not change while paused");
             Assert.LessOrEqual(resumeJump, lastMove * 2f + 0.001f, "Resuming must continue the motion without a snap");
         }
+
+        [Test]
+        public void StickLookTurnsTheSameAngleEachSecondAtAnyFrameRate()
+        {
+            var stick = new Vector2(1f, 0f);
+            var slow = Vector2.zero;
+            for (var i = 0; i < 30; i++) slow += SwimController.LookDelta(stick, false, 0.1f, 150f, 1f / 30f);
+            var fast = Vector2.zero;
+            for (var i = 0; i < 144; i++) fast += SwimController.LookDelta(stick, false, 0.1f, 150f, 1f / 144f);
+            Assert.AreEqual(150f, slow.x, 0.01f);
+            Assert.AreEqual(150f, fast.x, 0.01f);
+        }
+
+        [Test]
+        public void MouseLookIgnoresFrameTime()
+        {
+            var delta = new Vector2(20f, -10f);
+            foreach (var dt in new[] { 1f / 30f, 1f / 144f })
+            {
+                var look = SwimController.LookDelta(delta, true, 0.1f, 150f, dt);
+                Assert.AreEqual(2f, look.x, 0.0001f);
+                Assert.AreEqual(-1f, look.y, 0.0001f);
+            }
+        }
+
+        [TestCase(false, false, true, true)]
+        [TestCase(false, true, true, false)]
+        [TestCase(false, true, false, true)]
+        [TestCase(true, false, false, false)]
+        public void OxygenPausesWhileLockedUnderwaterButRefillsOnLand(bool cutscene, bool locked, bool underwater, bool expected) =>
+            Assert.AreEqual(expected, OxygenTank.ShouldTick(cutscene, locked, underwater));
+
+        [Test]
+        public void SavedHealthComesBackAndOldSavesLoadFull()
+        {
+            NewTank();
+            var health = player.GetComponent<PlayerHealth>();
+            health.RestoreSaved(40f);
+            Assert.AreEqual(40f, health.Current, 0.001f);
+            health.RestoreSaved(0f);
+            Assert.AreEqual(100f, health.Current, 0.001f);
+            health.RestoreSaved(500f);
+            Assert.AreEqual(100f, health.Current, 0.001f);
+        }
+
+        [Test]
+        public void TutorialChipNeverOverlapsTheHudColumns()
+        {
+            var screen = new Vector2(1920f, 1080f);
+            var chip = new Vector2(70f, 24f);
+            var left = new Rect(32f, 32f, 360f, 640f);
+            var right = new Rect(1528f, 32f, 360f, 520f);
+            var columns = new[] { left, right };
+            var pinned = new[]
+            {
+                new Vector2(35f, 40f), new Vector2(35f, 540f), new Vector2(200f, 300f),
+                new Vector2(1885f, 40f), new Vector2(1885f, 400f), new Vector2(1700f, 200f),
+                new Vector2(960f, 20f), new Vector2(35f, 1060f)
+            };
+            foreach (var start in pinned)
+            {
+                var placed = GameHud.KeepChipClear(start, chip, columns, screen, 8f);
+                var rect = new Rect(placed - chip * 0.5f, chip);
+                Assert.IsFalse(rect.Overlaps(left), $"Chip from {start} overlaps the left column");
+                Assert.IsFalse(rect.Overlaps(right), $"Chip from {start} overlaps the right column");
+                Assert.IsTrue(rect.xMin >= 0f && rect.xMax <= screen.x && rect.yMin >= 0f && rect.yMax <= screen.y, $"Chip from {start} left the screen");
+            }
+            Assert.AreEqual(new Vector2(960f, 540f), GameHud.KeepChipClear(new Vector2(960f, 540f), chip, columns, screen, 8f));
+        }
+
+        [TestCase(1920f, 1080f, 760f)]
+        [TestCase(2715f, 763f, 523f)]
+        [TestCase(800f, 400f, 240f)]
+        public void BigMapShrinksToFitShortScreens(float width, float height, float expected) =>
+            Assert.AreEqual(expected, WorldMap.BigMapSize(width, height, 176f, 32f, 240f, 760f), 0.01f);
     }
 }

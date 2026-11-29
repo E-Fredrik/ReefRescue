@@ -28,7 +28,7 @@ namespace ReefRescue.Player
 
         void Update()
         {
-            if (CutsceneState.IsActive || (swim && swim.IsLocked)) return;
+            if (!swim || !ShouldTick(CutsceneState.IsActive, swim.IsLocked, swim.IsUnderwater)) return;
             if (Tick(Time.deltaTime, swim.IsUnderwater, swim.IsSprinting))
                 GameEvents.RaisePlayerBlackedOut(transform.position, BlackoutCause.Oxygen);
         }
@@ -39,6 +39,9 @@ namespace ReefRescue.Player
             Capacity = stats.oxygenCapacity;
             Current = Capacity;
         }
+
+        public static bool ShouldTick(bool cutsceneActive, bool playerLocked, bool underwater) =>
+            !cutsceneActive && !(playerLocked && underwater);
 
         public bool Tick(float deltaTime, bool underwater, bool sprinting = false)
         {

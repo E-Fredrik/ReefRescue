@@ -38,13 +38,18 @@ namespace ReefRescue.Core
         [SerializeField] private GameMenus menus;
         [SerializeField] private MainMenuHeroCamera heroCamera;
         [SerializeField] private float surfaceAutosaveCooldownSeconds = 30f;
+        [SerializeField] private int targetFrameRate = 60;
+        [SerializeField] private string saveFailedTitle = "Could not save";
+        [SerializeField] private string saveFailedDetail = "Your dive goes on. Free some disk space, then save again.";
+        [SerializeField] private float saveFailedSeconds = 4f;
 
         string activeSlotId;
         string activeSlotName;
         bool hasEnteredPlay;
-        bool pendingZoneSave;
+        bool pendingAutosave;
         float lastSurfaceAutosaveTime = float.NegativeInfinity;
         TrashSpill spill;
+        PlayerHealth health;
 
         public string ActiveSlotId => activeSlotId;
         public static bool CanStartNewGame => SaveSlotRules.CanCreateSlot(GameSaveSystem.ListSlots().Count);
@@ -61,17 +66,23 @@ namespace ReefRescue.Core
         void Awake()
         {
             Instance = this;
+            Application.targetFrameRate = targetFrameRate;
             if (collector) spill = collector.GetComponent<TrashSpill>();
+            if (swim) health = swim.GetComponent<PlayerHealth>();
         }
 
         public static bool CanAutosave(bool enteredPlay, string slotId, bool cutsceneActive, bool storySequenceRunning) =>
             enteredPlay && !string.IsNullOrEmpty(slotId) && !cutsceneActive && !storySequenceRunning;
 
-        bool AutosaveAllowed => CanAutosave(hasEnteredPlay, activeSlotId, CutsceneState.IsActive, storyManager && storyManager.IsSequenceRunning);
+        bool AutosaveAllowed => CanAutosave(hasEnteredPlay, activeSlotId, CutsceneState.IsActive, StorySequenceRunning);
+
+        bool StorySequenceRunning => storyManager && storyManager.IsSequenceRunning;
+
+        public bool CanSaveNow => hasEnteredPlay && !CutsceneState.IsActive && !StorySequenceRunning;
 
         void OnEnable()
         {
-            GameEvents.TrashSorted += OnAutoSaveEvent;
+            GameEvents.TrashSorted += OnSortAutoSave;
             GameEvents.ZoneHealed += OnZoneAutoSave;
             if (shop) shop.Upgraded += OnShopAutoSave;
             if (swim) swim.UnderwaterChanged += OnUnderwaterChanged;
@@ -79,8 +90,8 @@ namespace ReefRescue.Core
 
         void OnDisable()
         {
-            pendingZoneSave = false;
-            GameEvents.TrashSorted -= OnAutoSaveEvent;
+            pendingAutosave = false;
+            GameEvents.TrashSorted -= OnSortAutoSave;
             GameEvents.ZoneHealed -= OnZoneAutoSave;
             if (shop) shop.Upgraded -= OnShopAutoSave;
             if (swim) swim.UnderwaterChanged -= OnUnderwaterChanged;
@@ -106,26 +117,27 @@ namespace ReefRescue.Core
             }
         }
 
-        void OnAutoSaveEvent(BinType b, bool ok)
+        void OnSortAutoSave(BinType b, bool ok) => RequestAutosave();
+
+        void OnZoneAutoSave(ZoneId z) => RequestAutosave();
+
+        void OnShopAutoSave(UpgradeKind k) => RequestAutosave();
+
+        void RequestAutosave()
         {
-            if (AutosaveAllowed) SaveCurrent();
+            if (!AutosaveAllowed || pendingAutosave || !isActiveAndEnabled) return;
+            pendingAutosave = true;
+            StartCoroutine(DeferredAutosave());
         }
 
-        void OnZoneAutoSave(ZoneId z)
-        {
-            if (!AutosaveAllowed || pendingZoneSave) return;
-            pendingZoneSave = true;
-            StartCoroutine(DeferredZoneAutoSave());
-        }
-
-        IEnumerator DeferredZoneAutoSave()
+        IEnumerator DeferredAutosave()
         {
             yield return null;
-            pendingZoneSave = false;
+            pendingAutosave = false;
             if (AutosaveAllowed) SaveCurrent();
         }
 
-        void OnShopAutoSave(UpgradeKind k)
+        void OnApplicationQuit()
         {
             if (AutosaveAllowed) SaveCurrent();
         }
@@ -169,9 +181,10 @@ namespace ReefRescue.Core
         void BeginNewSession(string slotName)
         {
             var resolvedName = string.IsNullOrWhiteSpace(slotName) ? GameSaveSystem.NextDefaultSlotName() : slotName;
-            var created = GameSaveSystem.CreateSlot(resolvedName);
+            var created = GameSaveSystem.NewSlot(resolvedName);
             activeSlotId = created.slotId;
             activeSlotName = created.slotName;
+            if (!GameSaveSystem.Save(created)) ShowSaveFailed();
             hasEnteredPlay = true;
             TrashScanner.SetOwned(false);
             if (swim) swim.ForceGroundSnap();
@@ -206,16 +219,33 @@ namespace ReefRescue.Core
             if (storyManager) storyManager.ResumeStoryAfterLoad();
         }
 
-        public bool SaveCurrent()
-        {
-            if (string.IsNullOrEmpty(activeSlotId))
-            {
-                if (!CanStartNewGame) return false;
-                var created = GameSaveSystem.CreateSlot(GameSaveSystem.NextDefaultSlotName());
-                activeSlotId = created.slotId;
-                activeSlotName = created.slotName;
-            }
+        public bool SaveCurrent() => CanSaveNow && SaveStoryBeat();
 
+        public bool SaveStoryBeat()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(activeSlotId))
+                {
+                    if (!CanStartNewGame) return false;
+                    var created = GameSaveSystem.NewSlot(GameSaveSystem.NextDefaultSlotName());
+                    activeSlotId = created.slotId;
+                    activeSlotName = created.slotName;
+                }
+                if (GameSaveSystem.Save(BuildSaveData())) return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GameSessionController] Save failed: {ex.Message}");
+            }
+            ShowSaveFailed();
+            return false;
+        }
+
+        void ShowSaveFailed() => SpillToast.ShowActive(saveFailedTitle, saveFailedDetail, saveFailedSeconds, true);
+
+        SaveSlotData BuildSaveData()
+        {
             var tools = swim ? swim.GetComponent<DiverTools>() : null;
             var armor = swim ? swim.GetComponent<ReefRescue.Creatures.Armor>() : null;
             var goggles = swim ? swim.GetComponent<ReefRescue.Creatures.DangerGoggles>() : null;
@@ -234,9 +264,9 @@ namespace ReefRescue.Core
                 armorDurability = armor ? armor.Durability : 0f,
                 hasDangerGoggles = goggles && goggles.IsEquipped,
                 hasTrashScanner = shop && shop.Level(UpgradeKind.TrashScanner) > 0,
-                zone1Health = SavedZoneHealth(lagoonZone),
-                zone2Health = SavedZoneHealth(gardenZone),
-                zone3Health = SavedZoneHealth(dropOffZone),
+                zone1Health = lagoonZone ? lagoonZone.Value : 0f,
+                zone2Health = gardenZone ? gardenZone.Value : 0f,
+                zone3Health = dropOffZone ? dropOffZone.Value : 0f,
                 beachRating = beachRating ? beachRating.Value : 0f,
                 storyStep = story ? story.CurrentStepIndex : 0,
                 storyChapter = storyManager ? (int)storyManager.CurrentChapter : 0,
@@ -251,7 +281,10 @@ namespace ReefRescue.Core
                 tutorialStageName = tutorial ? tutorial.Stage.ToString() : string.Empty,
                 tutorialDone = tutorial && tutorial.Stage == TutorialStage.Completed,
                 playerPos = swim ? swim.transform.position : new Vector3(0f, 1.5f, -20f),
-                playerYaw = swim ? swim.transform.eulerAngles.y : 0f
+                playerYaw = swim ? swim.transform.eulerAngles.y : 0f,
+                playerHealth = health ? health.Current : 0f,
+                ivanAir = storyManager ? storyManager.IvanAirRemaining : 0f,
+                spilledTrash = spill ? spill.Snapshot() : new List<SpilledTrashSave>()
             };
 
             if (collector && collector.Bag != null)
@@ -263,7 +296,11 @@ namespace ReefRescue.Core
             if (trashLog)
             {
                 foreach (var t in trashLog.FoundTypes)
-                    if (t) data.discoveredTrashNames.Add(t.name);
+                {
+                    if (!t) continue;
+                    data.discoveredTrashNames.Add(t.name);
+                    data.discoveredTrashCounts.Add(trashLog.GetCollectedCount(t));
+                }
             }
 
             foreach (var tr in FindObjectsByType<TrashItem>(FindObjectsInactive.Include))
@@ -275,16 +312,7 @@ namespace ReefRescue.Core
             CollectPlantedIndices(lagoonZone, data.plantedSpotIndices);
             CollectPlantedIndices(gardenZone, data.zone2PlantedIndices);
             CollectPlantedIndices(dropOffZone, data.zone3PlantedIndices);
-
-            GameSaveSystem.Save(data);
-            return true;
-        }
-
-        float SavedZoneHealth(ZoneHealth zone)
-        {
-            if (!zone) return 0f;
-            var heldBack = spill ? spill.ZoneHealthHeldBack(zone.Zone) : 0f;
-            return Mathf.Min(1f, zone.Value + heldBack);
+            return data;
         }
 
         static void CollectPlantedIndices(ZoneHealth zh, List<int> list)
@@ -331,9 +359,13 @@ namespace ReefRescue.Core
 
             if (trashLog && slot.discoveredTrashNames != null)
             {
-                foreach (var n in slot.discoveredTrashNames)
+                for (var i = 0; i < slot.discoveredTrashNames.Count; i++)
+                {
+                    var n = slot.discoveredTrashNames[i];
+                    var count = slot.discoveredTrashCounts != null && i < slot.discoveredTrashCounts.Count ? slot.discoveredTrashCounts[i] : 1;
                     if (!string.IsNullOrEmpty(n) && typeLookup.TryGetValue(n, out var foundType))
-                        trashLog.RestoreFound(foundType);
+                        trashLog.RestoreFound(foundType, count);
+                }
             }
 
             if (collector && slot.bagTrashNames != null)
@@ -353,28 +385,18 @@ namespace ReefRescue.Core
                         tr.gameObject.SetActive(false);
             }
 
-            var lagoonWasHealed = slot.zone1Health >= 0.999f || slot.rainNightDone || slot.storyChapter >= 2;
-            var gardenWasHealed = slot.zone2Health >= 0.999f || slot.storyChapter >= 3;
-            var dropOffWasHealed = slot.zone3Health >= 0.999f || slot.storyChapter >= 4;
+            if (spill) spill.Restore(slot.spilledTrash, typeLookup);
 
-            if (lagoonZone)
-            {
-                lagoonZone.RestoreState(slot.zone1Health, slot.plantedSpotIndices, lagoonWasHealed);
-                if (slot.zone1Health >= 0.999f)
-                    lagoonZone.GetComponentInChildren<ZoneHealedSequence>(true)?.RestoreAsHealed();
-            }
-            if (gardenZone)
-            {
-                gardenZone.RestoreState(slot.zone2Health, slot.zone2PlantedIndices, gardenWasHealed);
-                if (slot.zone2Health >= 0.999f)
-                    gardenZone.GetComponentInChildren<ZoneHealedSequence>(true)?.RestoreAsHealed();
-            }
-            if (dropOffZone)
-            {
-                dropOffZone.RestoreState(slot.zone3Health, slot.zone3PlantedIndices, dropOffWasHealed);
-                if (slot.zone3Health >= 0.999f)
-                    dropOffZone.GetComponentInChildren<ZoneHealedSequence>(true)?.RestoreAsHealed();
-            }
+            var lagoonFull = SaveSlotRules.EffectiveZoneHealth(slot.zone1Health, ZoneId.Lagoon, slot.spilledTrash) >= 0.999f;
+            var gardenFull = SaveSlotRules.EffectiveZoneHealth(slot.zone2Health, ZoneId.CoralGarden, slot.spilledTrash) >= 0.999f;
+            var dropOffFull = SaveSlotRules.EffectiveZoneHealth(slot.zone3Health, ZoneId.DropOff, slot.spilledTrash) >= 0.999f;
+            var lagoonWasHealed = lagoonFull || slot.rainNightDone || slot.storyChapter >= 2;
+            var gardenWasHealed = gardenFull || slot.storyChapter >= 3;
+            var dropOffWasHealed = dropOffFull || slot.storyChapter >= 4;
+
+            RestoreZone(lagoonZone, slot.zone1Health, slot.plantedSpotIndices, lagoonWasHealed, lagoonFull);
+            RestoreZone(gardenZone, slot.zone2Health, slot.zone2PlantedIndices, gardenWasHealed, gardenFull);
+            RestoreZone(dropOffZone, slot.zone3Health, slot.zone3PlantedIndices, dropOffWasHealed, dropOffFull);
 
             var tracker = reefTracker ? reefTracker : FindAnyObjectByType<ReefProgressTracker>();
             if (tracker) tracker.RestoreRewardedZones(lagoonWasHealed, gardenWasHealed, dropOffWasHealed);
@@ -390,12 +412,21 @@ namespace ReefRescue.Core
             }
             if (story) story.RestoreStep(slot.storyStep);
             if (storyManager) storyManager.RestoreStoryState(slot.storyChapter, slot.rainNightDone, slot.turtleFreed, slot.ivanFreed, slot.endingChoice, slot.sariChapter2Heard, slot.dartoChapter2Heard, (StoryStep)slot.pendingStoryTransition);
+            if (storyManager && slot.ivanAir > 0f) storyManager.RestoreIvanAir(slot.ivanAir);
             if (tutorial) tutorial.RestoreStage(slot.tutorialStageName, slot.tutorialStep, slot.tutorialDone);
+            if (health) health.RestoreSaved(slot.playerHealth);
             if (swim)
             {
                 swim.Teleport(slot.playerPos, Quaternion.Euler(0f, slot.playerYaw, 0f));
                 swim.ForceGroundSnap();
             }
+        }
+
+        static void RestoreZone(ZoneHealth zone, float savedHealth, List<int> planted, bool wasHealed, bool full)
+        {
+            if (!zone) return;
+            zone.RestoreState(savedHealth, planted, wasHealed);
+            if (full) zone.GetComponentInChildren<ZoneHealedSequence>(true)?.RestoreAsHealed();
         }
 
         public static string StableTrashId(TrashItem item)

@@ -36,7 +36,7 @@ MonoBehaviour:
   toMainlandPrompt: '[E] Ride speedboat to Mainland Dock'
   toGardenPrompt: '[E] Ride speedboat to Coral Garden'
   lockedTitle: Speedboat Locked
-  lockedDetail: Clean all trash and plant all coral in Zone 1 Lagoon first!
+  lockedDetail: Heal Zone 1 Lagoon to 100% first. Picking up trash and planting coral both help.
   toMainlandCaption: "SPEEDBOAT \xB7 RETURNING TO MAINLAND"
   toGardenCaption: "SPEEDBOAT \xB7 HEADING TO CORAL GARDEN"
   skipHint: Press [Space] or Click to Skip

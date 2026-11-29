@@ -156,7 +156,7 @@ namespace ReefRescue.Editor
 
             var so = new SerializedObject(shop);
             var upgradesProp = so.FindProperty("upgrades");
-            upgradesProp.arraySize = 7;
+            upgradesProp.arraySize = 6;
 
             void SetEntry(
                 int idx,
@@ -218,17 +218,12 @@ namespace ReefRescue.Editor
                 "STATUS", "{0}", "BUY TORCH", "TORCH EQUIPPED", "Press [F] underwater",
                 Icon("T_IconTorch"), new[] { 0f, 1f }, new[] { 90 });
 
-            SetEntry(4, UpgradeKind.NetCutter, "Net cutter", "Cut ghost nets",
-                "Hold [E] near ghost nets to slice tangled ropes free — essential for Chapter 3.",
-                "STATUS", "{0}", "BUY NET CUTTER", "NET CUTTER READY", "Hold [E] on ghost nets",
-                Icon("T_IconNetCutter"), new[] { 0f, 1f }, new[] { 110 });
-
-            SetEntry(5, UpgradeKind.Armor, "Dive armor", "Block creature stings",
+            SetEntry(4, UpgradeKind.Armor, "Dive armour", "Block creature stings",
                 "Absorbs jellyfish stings and pufferfish spikes until durability runs out; repairable here.",
-                "DURABILITY", "{0:0} HP", "BUY DIVE ARMOR", "ARMOR EQUIPPED", "Stings & spikes blocked",
+                "DURABILITY", "{0:0} HP", "BUY DIVE ARMOUR", "ARMOUR EQUIPPED", "Stings & spikes blocked",
                 Icon("T_IconDiveArmor"), new[] { 0f, 60f }, new[] { 100 });
 
-            SetEntry(6, UpgradeKind.DangerGoggles, "Danger goggles", "Spot sea hazards",
+            SetEntry(5, UpgradeKind.DangerGoggles, "Danger goggles", "Spot sea hazards",
                 "Highlights dangerous jellyfish and pufferfish with a glowing warning outline through fog.",
                 "STATUS", "{0}", "BUY DANGER GOGGLES", "GOGGLES EQUIPPED", "Hazards highlighted in fog",
                 Icon("T_IconDangerGoggles"), new[] { 0f, 1f }, new[] { 130 });

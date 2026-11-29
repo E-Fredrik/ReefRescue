@@ -8,6 +8,9 @@ namespace ReefRescue.Reef
     public class CoralPlanter : MonoBehaviour
     {
         [SerializeField] private InputActionAsset actions;
+        [SerializeField] private LayerMask sightBlockers = Physics.DefaultRaycastLayers;
+        [SerializeField] private float sightClearance = 0.35f;
+        [SerializeField] private float sightLift = 0.25f;
 
         ZoneHealth zone;
         InputAction interact;
@@ -56,6 +59,7 @@ namespace ReefRescue.Reef
                 var position = spot.transform.position;
                 var distance = Vector3.Distance(eye.position, position);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, position, zone.Settings.PlantReach, zone.Settings.PlantAimDegrees)) continue;
+                if (!HasLineOfSight(eye.position, position + Vector3.up * sightLift, sightClearance, sightBlockers)) continue;
                 best = spot;
                 bestDistance = distance;
             }
@@ -70,6 +74,14 @@ namespace ReefRescue.Reef
                 PromptCoordinator.Set(this, PromptCoordinator.PriorityCoral, zone.Settings.PlantPrompt);
             else
                 PromptCoordinator.Clear(this);
+        }
+
+        public static bool HasLineOfSight(Vector3 eye, Vector3 spot, float clearance, int blockers)
+        {
+            var toSpot = spot - eye;
+            var distance = toSpot.magnitude - clearance;
+            if (distance <= 0f) return true;
+            return !Physics.Raycast(eye, toSpot / toSpot.magnitude, distance, blockers, QueryTriggerInteraction.Ignore);
         }
 
         public static bool CanReach(Vector3 eye, Vector3 forward, Vector3 spot, float reach, float aimDegrees)

@@ -82,30 +82,14 @@ MonoBehaviour:
     - 0
     - 1
     costs: 5a000000i
-  - kind: 4
-    title: Net cutter
-    tagline: Cut ghost nets
-    description: "Hold [E] near ghost nets to slice tangled ropes free \u2014 essential for Chapter 3."
-    statLabel: STATUS
-    statFormat: '{0}'
-    buyLabel: BUY NET CUTTER
-    boughtTitle: NET CUTTER READY
-    boughtDetail: Hold [E] on ghost nets
-    ownedStatText: Equipped
-    unownedStatText: Not owned
-    icon: {fileID: 2800000, guid: ed127d4aee7f044edab5ecee7b6b1547, type: 3}
-    values:
-    - 0
-    - 1
-    costs: 6e000000i
   - kind: 5
-    title: Dive armor
+    title: Dive armour
     tagline: Block creature stings
     description: Absorbs jellyfish stings and pufferfish spikes until durability runs out; repairable here.
     statLabel: DURABILITY
     statFormat: '{0:0} HP'
-    buyLabel: BUY DIVE ARMOR
-    boughtTitle: ARMOR EQUIPPED
+    buyLabel: BUY DIVE ARMOUR
+    boughtTitle: ARMOUR EQUIPPED
     boughtDetail: Stings & spikes blocked
     ownedStatText: Equipped
     unownedStatText: Not owned
@@ -147,8 +131,8 @@ MonoBehaviour:
     - 1
     costs: 96000000i
   armorRepairCost: 40
-  armorRepairLabel: REPAIR ARMOR
-  armorRepairedTitle: ARMOR REPAIRED
+  armorRepairLabel: REPAIR ARMOUR
+  armorRepairedTitle: ARMOUR REPAIRED
   armorRepairedDetail: Full protection restored
   ownedLevel: OWNED
   repairNeededLevel: DAMAGED

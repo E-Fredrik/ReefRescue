@@ -25,6 +25,8 @@ namespace ReefRescue.Story
         public ChapterOneProgress Progress => progress;
         public int CurrentStepIndex => (int)progress.Furthest;
 
+        bool PastChapterOne => storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter2_WhereItComesFrom;
+
         void Awake()
         {
             if (!storyManager) storyManager = GetComponent<StoryManager>();
@@ -63,8 +65,10 @@ namespace ReefRescue.Story
                 ChapterOneProgress.IsAtBins(bagCount, swim.IsUnderwater, Vector3.Distance(swim.transform.position, bins.position), script.BinsRadius))
                 Reach(ChapterOneStep.AtBins);
 
+            if (PastChapterOne) pending.Clear();
             if (pending.Count > 0 && dialogue && !dialogue.IsOpen &&
                 !CutsceneState.IsActive &&
+                !ModalUiCoordinator.HasOpenModal &&
                 (!menus || (!menus.IsMenuOpen && !menus.IsTransitioning)) &&
                 (!heroCamera || !heroCamera.IsBlending) &&
                 (!storyManager || !storyManager.IsSequenceRunning))
@@ -154,7 +158,7 @@ namespace ReefRescue.Story
         {
             if (!progress.Reach(step)) return false;
             var beat = script ? script.Beat(step) : null;
-            if (beat == null) return true;
+            if (beat == null || PastChapterOne) return true;
             if (step == progress.Furthest) GameEvents.RaiseObjectiveChanged(beat.objective);
             if (queueLines && beat.lines != null && beat.lines.Length > 0) pending.Enqueue(beat.lines);
             return true;

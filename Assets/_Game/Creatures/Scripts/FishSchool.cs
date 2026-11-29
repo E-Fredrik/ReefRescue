@@ -1,4 +1,5 @@
 using ReefRescue.Core;
+using ReefRescue.Player;
 using ReefRescue.Reef;
 using UnityEngine;
 
@@ -13,6 +14,10 @@ namespace ReefRescue.Creatures
         [SerializeField] private int seed = 1;
         [SerializeField] private CreatureZone zone;
         [SerializeField] private bool requireHealedZone = true;
+        [SerializeField, Range(0f, 1f)] private float hideBelowHealth = 0.7f;
+        [SerializeField] private float swimByRadius = 2.5f;
+        [SerializeField] private float swimByCooldownSeconds = 6f;
+        [SerializeField, Range(0f, 1f)] private float swimByVolume = 0.5f;
 
         Transform[] fish;
         Animator[] animators;
@@ -21,7 +26,11 @@ namespace ReefRescue.Creatures
         Vector3[] nextVelocities;
         float[] wanderSeeds;
         float clock;
+        float nextSwimBy;
         bool isRevealed = true;
+        ZoneHealth zoneHealth;
+        Transform listener;
+        AudioSource swimBySource;
 
         public int Count => fish == null ? 0 : fish.Length;
 
@@ -29,7 +38,23 @@ namespace ReefRescue.Creatures
 
         public bool IsRevealed => isRevealed;
 
-        public static bool ShouldShowFish(float zoneHealth) => zoneHealth >= 0.999f;
+        public static bool ShouldShowFish(float zoneHealth, bool healedOnce, float hideBelow) =>
+            zoneHealth >= 0.999f || healedOnce && zoneHealth >= hideBelow;
+
+        public static int SwimByIndex(Vector3[] fishPositions, Vector3 listenerPosition, float radius)
+        {
+            if (fishPositions == null) return -1;
+            var best = -1;
+            var bestSqr = radius * radius;
+            for (var i = 0; i < fishPositions.Length; i++)
+            {
+                var sqr = (fishPositions[i] - listenerPosition).sqrMagnitude;
+                if (sqr > bestSqr) continue;
+                best = i;
+                bestSqr = sqr;
+            }
+            return best;
+        }
 
         public Vector3 PositionOf(int index) => positions[index];
 
@@ -61,14 +86,15 @@ namespace ReefRescue.Creatures
             {
                 Populate();
             }
+            var player = FindAnyObjectByType<PlayerHealth>();
+            if (player) listener = player.transform;
             if (requireHealedZone && zone != null)
             {
-                ZoneHealth matching = null;
                 foreach (var zh in FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include))
                 {
-                    if (zh.Zone == zone.Zone) { matching = zh; break; }
+                    if (zh.Zone == zone.Zone) { zoneHealth = zh; break; }
                 }
-                SetRevealed(matching != null && matching.Value >= 0.7f);
+                SetRevealed(zoneHealth != null && ShouldShowFish(zoneHealth.Value, zoneHealth.HealedOnce, hideBelowHealth));
             }
         }
 
@@ -76,6 +102,25 @@ namespace ReefRescue.Creatures
         {
             if (!isRevealed) return;
             Step(Time.deltaTime);
+            PlaySwimBy();
+        }
+
+        void PlaySwimBy()
+        {
+            if (!listener || Time.time < nextSwimBy || CutsceneState.IsActive) return;
+            var index = SwimByIndex(positions, listener.position, swimByRadius);
+            if (index < 0) return;
+            nextSwimBy = Time.time + swimByCooldownSeconds;
+            if (!swimBySource)
+            {
+                swimBySource = new GameObject("FishSwimBySound").AddComponent<AudioSource>();
+                swimBySource.transform.SetParent(transform, false);
+                swimBySource.playOnAwake = false;
+                swimBySource.spatialBlend = 1f;
+                swimBySource.maxDistance = swimByRadius * 4f;
+            }
+            swimBySource.transform.position = positions[index];
+            swimBySource.PlayOneShot(CreatureSounds.FishSwimBy, GameAudioSettings.ScaleSfx(swimByVolume));
         }
 
         public void SetRevealed(bool visible)
@@ -94,8 +139,7 @@ namespace ReefRescue.Creatures
         void OnZoneHealthChanged(ZoneId id, float health)
         {
             if (!requireHealedZone || zone == null || id != zone.Zone) return;
-            if (ShouldShowFish(health)) SetRevealed(true);
-            else if (health < 0.7f) SetRevealed(false);
+            SetRevealed(ShouldShowFish(health, zoneHealth && zoneHealth.HealedOnce, hideBelowHealth));
         }
 
         public void Populate()

@@ -1120,5 +1120,129 @@ namespace ReefRescue.Tests
         [TestCase(true, true, -0.3f, false)]
         public void DiversGoProneOnlyBelowTheSurface(bool swimming, bool wasDiving, float bodyY, bool expected) =>
             Assert.AreEqual(expected, ReefRescue.Player.SwimController.ComputeDivingState(swimming, wasDiving, bodyY, 0f, 0.75f, 0.45f));
+
+        [Test]
+        public void RecoveredHealthCannotPassTheUnplantedCoralLimit()
+        {
+            var meter = Meter();
+            for (var i = 0; i < 4; i++) meter.PlantCoral();
+            for (var i = 0; i < 100; i++) meter.RemoveTrash();
+            Assert.AreEqual(0.92f, meter.Value, 0.0001f);
+            meter.Add(-0.03f);
+            meter.RemoveTrash();
+            meter.Add(0.03f);
+            meter.Add(0.03f);
+            Assert.AreEqual(0.92f, meter.Value, 0.0001f);
+            Assert.IsFalse(meter.IsHealed);
+            meter.PlantCoral();
+            Assert.IsTrue(meter.IsHealed);
+        }
+
+        [Test]
+        public void RockBetweenTheDiverAndTheSpotBlocksPlanting()
+        {
+            var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                rock.transform.position = new Vector3(0f, 0f, 1.5f);
+                Physics.SyncTransforms();
+                var spot = new Vector3(0f, 0f, 3f);
+                Assert.IsFalse(CoralPlanter.HasLineOfSight(Vector3.zero, spot, 0.35f, Physics.DefaultRaycastLayers));
+                rock.transform.position = new Vector3(5f, 0f, 1.5f);
+                Physics.SyncTransforms();
+                Assert.IsTrue(CoralPlanter.HasLineOfSight(Vector3.zero, spot, 0.35f, Physics.DefaultRaycastLayers));
+            }
+            finally
+            {
+                Object.DestroyImmediate(rock);
+            }
+        }
+
+        [Test]
+        public void HealWaveReachesTheFarthestCoral()
+        {
+            var near = new GameObject("NearCoral");
+            var far = new GameObject("FarCoral");
+            try
+            {
+                near.transform.position = new Vector3(4f, 0f, 0f);
+                far.transform.position = new Vector3(0f, 0f, 24f);
+                var reach = ZoneHealedSequence.ReachToCover(Vector3.zero, new Component[] { near.transform }, new Component[] { far.transform }, 3f);
+                Assert.AreEqual(27f, reach, 0.0001f);
+                Assert.AreEqual(0f, ZoneHealedSequence.ReachToCover(Vector3.zero, null, new Component[0], 3f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(near);
+                Object.DestroyImmediate(far);
+            }
+        }
+
+        [Test]
+        public void HealedSequenceStopNowIsSafeWhenNotPlaying()
+        {
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            try
+            {
+                var sequence = instance.GetComponentInChildren<ZoneHealedSequence>(true);
+                sequence.Init();
+                sequence.StopNow();
+                Assert.IsFalse(sequence.IsPlaying);
+                Assert.IsFalse(CutsceneState.IsActive);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+                CutsceneState.Clear();
+            }
+        }
+
+        [Test]
+        public void EndingBLagoonCanAlwaysBeCleanedBackToFull()
+        {
+            Assert.That(EndingFlyover.RecoverableHealth(0.55f, 8, 0.03f), Is.EqualTo(0.76f).Within(0.001f));
+            Assert.That(EndingFlyover.RecoverableHealth(0.55f, 30, 0.03f), Is.EqualTo(0.55f).Within(0.001f));
+        }
+
+        [Test]
+        public void EndingHealthChangesTheZoneWithoutHealingItAgain()
+        {
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_Zone1_Reef.prefab"));
+            try
+            {
+                var zone = instance.GetComponent<ZoneHealth>();
+                zone.Init(AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset"));
+                foreach (var spot in zone.Spots) zone.Plant(spot);
+                for (var i = 0; i < 100; i++) zone.OnTrashRemoved(ZoneId.Lagoon);
+                Assert.IsTrue(zone.HealedOnce);
+                var reported = -1f;
+                var healed = 0;
+                GameEvents.ZoneHealthChanged += (id, health) => reported = health;
+                GameEvents.ZoneHealed += id => healed++;
+
+                zone.ShowEndingHealth(0.55f);
+                Assert.AreEqual(0.55f, zone.Value, 0.0001f);
+                Assert.AreEqual(0.55f, reported, 0.0001f);
+                Assert.AreEqual(0.55f, instance.GetComponentInChildren<CoralHealth>().Health, 0.0001f);
+
+                zone.ShowEndingHealth(1f);
+                Assert.AreEqual(1f, zone.Value, 0.0001f);
+                Assert.AreEqual(0, healed);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
+        public void SoftParticleDotFadesToTheEdge()
+        {
+            Assert.AreEqual(1f, SoftParticles.Falloff(0f), 0.0001f);
+            Assert.AreEqual(0f, SoftParticles.Falloff(1f), 0.0001f);
+            Assert.AreEqual(0f, SoftParticles.Falloff(2f), 0.0001f);
+            Assert.AreEqual(0.5f, SoftParticles.Falloff(0.5f), 0.0001f);
+            Assert.IsNotNull(SoftParticles.Dot);
+        }
     }
 }

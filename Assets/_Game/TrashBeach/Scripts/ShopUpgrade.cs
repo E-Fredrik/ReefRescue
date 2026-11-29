@@ -44,8 +44,11 @@ namespace ReefRescue.TrashBeach
         public bool IsMaxed(int level) => level >= MaxLevel;
         public int Cost(int level) => IsMaxed(level) ? 0 : costs[Mathf.Max(0, level)];
         public float Value(int level) => values[Mathf.Clamp(level, 0, values.Length - 1)];
-        public string Stat(int level) => IsOneShot
-            ? (level > 0 ? ownedStatText : unownedStatText)
-            : string.Format(statFormat, Value(level));
+        public string Stat(int level)
+        {
+            if (IsOneShot || (level <= 0 && Mathf.Approximately(Value(0), 0f)))
+                return level > 0 ? ownedStatText : unownedStatText;
+            return string.Format(statFormat, Value(level));
+        }
     }
 }

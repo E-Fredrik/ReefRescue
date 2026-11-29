@@ -613,5 +613,75 @@ namespace ReefRescue.Tests
             foreach (var line in chapterOne.Beat(ChapterOneStep.Prologue).lines)
                 if (line.speaker == "Pelangi Bay") Assert.IsNull(line.portrait, "The narrator never wears Ivan's face");
         }
+
+        [Test]
+        public void AfterIvanIsFreeTheGuidePointsAtTheFirstZoneStillBelowFull()
+        {
+            Assert.AreEqual(ZoneId.DropOff, StoryManager.NextZoneToHeal(false, false, false));
+            Assert.AreEqual(ZoneId.Lagoon, StoryManager.NextZoneToHeal(true, false, true), "A lagoon left dirty after the rain is never skipped");
+            Assert.AreEqual(ZoneId.CoralGarden, StoryManager.NextZoneToHeal(true, true, false));
+            Assert.IsNull(StoryManager.NextZoneToHeal(true, true, true));
+            Assert.AreEqual("Shallow Lagoon", StoryManager.ZoneName(ZoneId.Lagoon));
+
+            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            StringAssert.Contains("{zone}", script.HealZoneObjective);
+            var ivan = TownsfolkLine.Pick(script.TownsfolkLines, "Ivan", StoryChapter.Chapter3_TheGhostNet, 10f, 0, false);
+            StringAssert.Contains("{zone}", ivan);
+        }
+
+        [Test]
+        public void TheStoryGivesTheNetCutterFromChapterThreeOnAndNeverAsksYouToBuyIt()
+        {
+            using (var rig = new StoryRig())
+            {
+                var tools = rig.PlayerGo.AddComponent<DiverTools>();
+                var so = new UnityEditor.SerializedObject(rig.Story);
+                so.FindProperty("diverTools").objectReferenceValue = tools;
+                so.ApplyModifiedPropertiesWithoutUndo();
+
+                rig.Story.RestoreStoryState((int)StoryChapter.Chapter2_WhereItComesFrom, true, false, false, 0);
+                Assert.IsFalse(tools.Has(ToolKind.NetCutter), "No cutter before the ghost net, so the turtle waits for chapter 3");
+
+                typeof(StoryManager).GetMethod("ApplyChapter3Outcome", Private).Invoke(rig.Story, null);
+                Assert.IsTrue(tools.Has(ToolKind.NetCutter));
+
+                var oldSave = rig.PlayerGo.AddComponent<DiverTools>();
+                so.FindProperty("diverTools").objectReferenceValue = oldSave;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                rig.Story.RestoreStoryState((int)StoryChapter.TownMeetingReady, true, false, true, 0);
+                Assert.IsTrue(oldSave.Has(ToolKind.NetCutter), "An old save past chapter 3 gets the cutter on load");
+            }
+
+            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            StringAssert.DoesNotContain("Net Cutter", script.Chapter3Objective);
+            Assert.IsTrue(System.Array.Exists(script.Chapter3RadioLines, line => line.text.Contains("net cutter")), "Ivan says where the cutter came from");
+            foreach (var line in script.Chapter3RadioLines) StringAssert.DoesNotContain("Grab the", line.text);
+        }
+
+        [Test]
+        public void TownsfolkReactWhileIvanIsTrapped()
+        {
+            var script = UnityEditor.AssetDatabase.LoadAssetAtPath<StoryScript>("Assets/_Game/Story/Data/SO_StoryScript.asset");
+            foreach (var who in new[] { "Pak Hadi", "Bu Sari", "Pak Darto" })
+            {
+                var trapped = TownsfolkLine.Pick(script.TownsfolkLines, who, StoryChapter.Chapter3_TheGhostNet, 50f, 0, false, true);
+                StringAssert.Contains("Ivan", trapped, who);
+                Assert.AreNotEqual(trapped, TownsfolkLine.Pick(script.TownsfolkLines, who, StoryChapter.Chapter3_TheGhostNet, 50f, 0, false), who);
+            }
+        }
+
+        [Test]
+        public void IvansThanksSurviveAReloadDuringHisAscent()
+        {
+            using (var rig = new StoryRig())
+            {
+                rig.Story.RestoreStoryState((int)StoryChapter.Chapter3_TheGhostNet, true, false, true, 0, true, true, StoryStep.IvanFreedLines);
+                Assert.AreEqual(StoryStep.IvanFreedLines, rig.Story.PendingTransition);
+                Pump(rig.Routine("IvanFreedRoutine"));
+                CollectionAssert.Contains(rig.Steps, StoryStep.IvanFreedLines);
+                Assert.AreEqual(StoryStep.None, rig.Story.PendingTransition);
+                Assert.IsFalse(rig.Story.IsSequenceRunning);
+            }
+        }
     }
 }

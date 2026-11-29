@@ -271,6 +271,8 @@ namespace ReefRescue.Story
 
         void LateUpdate()
         {
+            if (Stage != TutorialStage.Completed && storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter2_WhereItComesFrom)
+                Skip();
             if (menus) menus.CanSkipTutorial = Stage != TutorialStage.Completed;
 
             if (CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal ||
@@ -304,7 +306,7 @@ namespace ReefRescue.Story
                 if (completeHideTimer > 0f)
                 {
                     completeHideTimer -= Time.deltaTime;
-                    if (hud) hud.ShowTutorial("Tutorial Complete", "All zones restored — explore Pelangi Bay!", "");
+                    if (hud) hud.ShowTutorial("Tutorial Complete", "You know the basics. Follow your objective to save the reef!", "");
                 }
                 else if (hud)
                 {
@@ -448,7 +450,7 @@ namespace ReefRescue.Story
 
                 case TutorialStage.SortAtBins:
                     title = "Step 8 · Recycle for Coins";
-                    hint = "Return to the beach and sort your bag into the 4 colored bins";
+                    hint = "Return to the beach and sort your bag into the 4 coloured bins";
                     keys = "[E] Use Recycling Bins (or Scrap Barge)";
                     return new TutorialTarget(binsTarget, new Vector3(0f, 0.8f, -14f));
 
@@ -586,47 +588,47 @@ namespace ReefRescue.Story
             {
                 if (trappedIvan && trappedIvan.isActiveAndEnabled && trappedIvan.IsActive && !trappedIvan.IsFreed)
                 {
-                    if (diverTools && (!diverTools.Has(ToolKind.NetCutter) || !diverTools.Has(ToolKind.Torch)))
-                    {
-                        title = "Ch. 3 · Gear Up for Drop-Off";
-                        hint = "Buy Torch (90) & Net Cutter (110) at the Shop Hut before rescuing Ivan";
-                        keys = "[E] Open Shop Hut · [H] Hide Guide";
-                        target = new TutorialTarget(shopTarget, new Vector3(-15f, 0.8f, -25f));
-                        return true;
-                    }
                     title = "Ch. 3 · Rescue Ivan!";
-                    hint = "Swim north into Zone 3 Deep Drop-Off and cut Ivan out of the ghost net";
-                    keys = "Hold [E] Cut Ghost Net · [F] Toggle Torch";
+                    hint = "Swim north to the Deep Drop-Off and cut Ivan free. A bigger tank and a torch from the shop help";
+                    keys = CutKeys;
                     target = new TutorialTarget(trappedIvan.transform, trappedIvan.transform.position);
                     return true;
                 }
 
-                if (dropOffZone && dropOffZone.Value < 0.999f)
+                var zoneToHeal = storyManager ? storyManager.ZoneToHeal : null;
+                if (zoneToHeal == ZoneId.DropOff && dropOffZone)
                 {
                     if (trappedTurtle && trappedTurtle.isActiveAndEnabled && !trappedTurtle.IsFreed)
                     {
                         title = "Ch. 3 · Free the Sea Turtle";
                         hint = "Swim to the trapped Sea Turtle at the Drop-Off and cut the ghost net";
-                        keys = "Hold [E] Cut Ghost Net · [F] Toggle Torch";
+                        keys = CutKeys;
                         target = new TutorialTarget(trappedTurtle.transform, trappedTurtle.transform.position);
                         return true;
                     }
                     return ResolveZoneCleanupTarget(dropOffZone, ZoneId.DropOff, "Ch. 3 · Deep Drop-Off", new Vector3(0f, -19.5f, 232f), out target, out title, out hint, out keys);
                 }
+                if (zoneToHeal == ZoneId.Lagoon && lagoonZone)
+                    return ResolveLagoonSpillTarget("Ch. 3 · Shallow Lagoon", "Trash is back in the lagoon. Collect it to heal Zone 1 for the town meeting", out target, out title, out hint, out keys);
+                if (zoneToHeal == ZoneId.CoralGarden && gardenZone)
+                    return ResolveZoneCleanupTarget(gardenZone, ZoneId.CoralGarden, "Ch. 3 · Coral Garden", new Vector3(0f, -12f, 143f), out target, out title, out hint, out keys);
                 return false;
             }
 
             if (chapter == StoryChapter.Chapter2_WhereItComesFrom)
             {
-                if (lagoonZone && lagoonZone.Value < 0.999f)
+                if (storyManager && (!storyManager.SariSceneHeard || !storyManager.DartoSceneHeard))
                 {
-                    var drainTrash = FindNearestTrash(ZoneId.Lagoon);
-                    title = "Ch. 2 · Clean Drain Spill";
-                    hint = "Storm rain flushed trash from the western pipe — collect it to restore Zone 1";
-                    keys = "[E] Collect Trash";
-                    target = new TutorialTarget(drainTrash ? drainTrash.transform : stormDrainTarget, new Vector3(-16f, -6.5f, 58f));
+                    var sari = !storyManager.SariSceneHeard;
+                    title = sari ? "Ch. 2 · Talk to Bu Sari" : "Ch. 2 · Talk to Pak Darto";
+                    hint = sari ? "Find Bu Sari at her shack and ask about the cups in the spill" : "Find Pak Darto on the beach and ask about his nets";
+                    keys = "[E] Talk · [H] Hide Guide";
+                    target = new TutorialTarget(sari ? storyManager.SariTransform : storyManager.DartoTransform, new Vector3(-5f, 1.2f, -15f));
                     return true;
                 }
+
+                if (lagoonZone && lagoonZone.Value < 0.999f)
+                    return ResolveLagoonSpillTarget("Ch. 2 · Clean Drain Spill", "Storm rain flushed trash from the western pipe. Collect it to restore Zone 1", out target, out title, out hint, out keys);
 
                 if (gardenZone && gardenZone.Value < 0.999f)
                 {
@@ -661,6 +663,18 @@ namespace ReefRescue.Story
                 return ResolveZoneCleanupTarget(lagoonZone, ZoneId.Lagoon, "Ch. 1 · Shallow Lagoon", new Vector3(0f, -5.5f, 48f), out target, out title, out hint, out keys);
 
             return false;
+        }
+
+        string CutKeys => diverTools && diverTools.Has(ToolKind.Torch) ? "Hold [E] Cut Ghost Net · [F] Toggle Torch" : "Hold [E] Cut Ghost Net · [H] Hide Guide";
+
+        bool ResolveLagoonSpillTarget(string spillTitle, string spillHint, out TutorialTarget target, out string title, out string hint, out string keys)
+        {
+            var drainTrash = FindNearestTrash(ZoneId.Lagoon);
+            title = spillTitle;
+            hint = spillHint;
+            keys = "[E] Collect Trash";
+            target = new TutorialTarget(drainTrash ? drainTrash.transform : stormDrainTarget, new Vector3(-16f, -6.5f, 58f));
+            return true;
         }
 
         bool ResolveZoneCleanupTarget(

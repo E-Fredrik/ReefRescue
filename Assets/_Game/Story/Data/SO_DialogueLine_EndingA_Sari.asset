@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Story.DialogueLine
   speaker: "Bu Sari"
   portrait: {fileID: 2800000, guid: 259b366ea4b0e484a9c7225d4e17d3b2, type: 3}
-  text: "You showed everyone my cups. Fair enough. Sari's Shack switches to reusable cups with a deposit, starting today."
+  text: "With the town's help, Sari's Shack switches to reusable cups with a deposit, starting today."

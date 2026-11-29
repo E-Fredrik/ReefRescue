@@ -18,7 +18,7 @@ namespace ReefRescue.Player
         public Bounds PlayableBounds => new Bounds(boundsCenter, boundsSize);
 
         public static string BoundaryPrompt(bool inWater) =>
-            inWater ? "Strong ocean currents ahead — stay inside the buoys" : "The ocean needs you, please head back";
+            inWater ? "Strong currents ahead. Please stay inside the buoys" : "The ocean needs you, please head back";
 
         void Awake()
         {

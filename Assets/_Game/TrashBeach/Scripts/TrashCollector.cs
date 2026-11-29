@@ -20,6 +20,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip pickupSound;
         [SerializeField] private AudioClip bagFullSound;
+        [SerializeField] private float lineOfSightSlack = 0.3f;
 
         InputAction interact;
         Transform eye;
@@ -27,6 +28,7 @@ namespace ReefRescue.TrashBeach
         TrashItem target;
         TrashStation station;
         LifeguardChair chair;
+        readonly RaycastHit[] sightHits = new RaycastHit[8];
         string prompt = string.Empty;
         int promptPriority;
 
@@ -129,13 +131,10 @@ namespace ReefRescue.TrashBeach
             }
             var type = item.Type;
             var isFirstDiscovery = log && !log.IsFound(type);
+            var wasSpilled = item.IsSpilled;
             item.Collect();
-            if (log) log.Record(type);
-            if (isFirstDiscovery)
-            {
-                if (card) card.Hide();
-            }
-            else if (card && ShouldShowCollectedToast(false, card.ShownThisFrame))
+            if (log && !wasSpilled) log.Record(type);
+            if (card && ShouldShowCollectedToast(isFirstDiscovery, card.ShownThisFrame))
             {
                 card.Show(settings.CollectedTitle(type.DisplayName), settings.CollectedDetail(type.Rarity.ToString()), settings.CardSeconds, type.Icon);
             }
@@ -161,11 +160,29 @@ namespace ReefRescue.TrashBeach
                 var position = item.transform.position;
                 var distance = Vector3.Distance(eye.position, position);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, position, settings.PickupReach, settings.PickupAimDegrees)) continue;
+                if (!HasLineOfSight(eye.position, item)) continue;
                 best = item;
                 bestDistance = distance;
             }
             return best;
         }
+
+        bool HasLineOfSight(Vector3 from, TrashItem item)
+        {
+            var toItem = item.transform.position - from;
+            var distance = toItem.magnitude;
+            if (distance <= lineOfSightSlack) return true;
+            var count = Physics.RaycastNonAlloc(from, toItem / distance, sightHits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+                if (IsBlocking(sightHits[i], distance, item.transform)) return false;
+            return true;
+        }
+
+        bool IsBlocking(RaycastHit hit, float distance, Transform item) =>
+            hit.collider
+            && hit.distance < distance - lineOfSightSlack
+            && !hit.collider.transform.IsChildOf(item)
+            && !hit.collider.transform.IsChildOf(transform);
 
         bool PanelBusy => (stationPanel && (stationPanel.IsOpen || stationPanel.JustClosed))
             || (shopPanel && (shopPanel.IsOpen || shopPanel.JustClosed))

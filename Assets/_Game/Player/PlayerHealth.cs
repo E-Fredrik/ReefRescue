@@ -45,5 +45,7 @@ namespace ReefRescue.Player
         }
 
         public void RestoreFull() => Current = Max;
+
+        public void RestoreSaved(float saved) => Current = saved > 0f ? Mathf.Min(Max, saved) : Max;
     }
 }

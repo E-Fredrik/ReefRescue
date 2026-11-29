@@ -161,11 +161,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 19ed2af40110069469c878d959b43ea9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ReefRescue::ReefRescue.Creatures.PufferfishSwim
-  patrolRadius: 7.5
-  patrolSpeed: 1.05
-  aggroRadius: 5.5
-  aggroSpeed: 1.7
-  turnSmoothing: 4.2
+  stats: {fileID: 11400000, guid: 385860874eda9bf4fb3191b5bfdf21aa, type: 2}
 --- !u!114 &7746254056026719590
 MonoBehaviour:
   m_ObjectHideFlags: 0

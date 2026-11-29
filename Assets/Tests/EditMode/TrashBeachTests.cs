@@ -413,6 +413,77 @@ namespace ReefRescue.Tests
             Assert.AreEqual(1.4f, fins.Value(9));
         }
 
+        [Test]
+        public void ArmourStatReadsNotOwnedBeforePurchase()
+        {
+            var armour = new ShopUpgrade(UpgradeKind.Armor, "Dive armour", new[] { 0f, 60f }, new[] { 100 });
+            Assert.AreEqual("Not owned", armour.Stat(0));
+            var tank = new ShopUpgrade(UpgradeKind.Tank, "Tank", new[] { 60f, 75f }, new[] { 80 });
+            Assert.AreEqual("60", tank.Stat(0));
+        }
+
+        [Test]
+        public void OldSaveThatOwnsTheNetCutterKeepsIt()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<ShopSettings>("Assets/_Game/TrashBeach/Data/SO_Shop.asset");
+            var go = new GameObject("NetCutterRestore");
+            go.SetActive(false);
+            try
+            {
+                var tools = go.AddComponent<DiverTools>();
+                var shop = go.AddComponent<Shop>();
+                shop.Init(settings, go.AddComponent<Wallet>());
+                shop.AttachPlayerGear(tools, null, null);
+                shop.RestoreLevel(UpgradeKind.NetCutter, 0);
+                Assert.IsFalse(tools.Has(ToolKind.NetCutter));
+                shop.RestoreLevel(UpgradeKind.NetCutter, 1);
+                Assert.IsTrue(tools.Has(ToolKind.NetCutter));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void WrongBinResultNamesTheRightBin()
+        {
+            StringAssert.Contains("PLASTIC", Sorting.WrongDetail("Ghost net", Sorting.Bin(BinType.Plastic).Label));
+            Assert.AreNotEqual("Try the other bin", Sorting.WrongTitle);
+        }
+
+        [Test]
+        public void GhostNetAndFishingLineSortAsPlastic()
+        {
+            foreach (var name in new[] { "GhostNet", "FishingLine" })
+            {
+                var type = AssetDatabase.LoadAssetAtPath<TrashType>($"Assets/_Game/TrashBeach/Data/SO_TrashType_{name}.asset");
+                Assert.AreEqual(BinType.Plastic, type.Bin, name);
+            }
+        }
+
+        [Test]
+        public void SpeedboatAlwaysOffersAnOpenDestinationOnceUnlocked()
+        {
+            foreach (var chapter in new[] { ReefRescue.Story.StoryChapter.Chapter2_WhereItComesFrom, ReefRescue.Story.StoryChapter.Chapter3_TheGhostNet })
+            {
+                var gate = SpeedboatFerry.IsUnlocked(chapter, false, false);
+                Assert.IsTrue(gate);
+                Assert.IsTrue(SpeedboatSettings.IsDestinationUnlocked(ZoneId.CoralGarden, gate, false));
+            }
+        }
+
+        [Test]
+        public void CounterStoolYieldsWhenThePlayerLooksAtAPerson()
+        {
+            var eye = new Vector3(0f, 1.6f, 0f);
+            var seat = new Vector3(0.3f, 0.8f, 1.6f);
+            var person = new Vector3(0f, 1.65f, 3f);
+            Assert.IsTrue(LifeguardChair.PersonWinsOverSeat(eye, (person - eye).normalized, seat, person, 6f, 40f, 10f));
+            Assert.IsFalse(LifeguardChair.PersonWinsOverSeat(eye, (seat - eye).normalized, seat, person, 6f, 40f, 10f));
+            Assert.IsFalse(LifeguardChair.PersonWinsOverSeat(eye, Vector3.forward, seat, new Vector3(0f, 1.65f, 9f), 6f, 40f, 10f));
+        }
+
         [TestCase(0, 100, PurchaseState.Ready)]
         [TestCase(0, 79, PurchaseState.TooPoor)]
         [TestCase(1, 1000, PurchaseState.Maxed)]
@@ -895,13 +966,14 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void GearShopHasAllEightUpgradesAndSupportsArmorRepair()
+        public void GearShopSellsSevenUpgradesWithoutTheNetCutterAndSupportsArmorRepair()
         {
             var settings = AssetDatabase.LoadAssetAtPath<ShopSettings>("Assets/_Game/TrashBeach/Data/SO_Shop.asset");
             var stats = AssetDatabase.LoadAssetAtPath<ReefRescue.Creatures.CreatureStats>("Assets/_Game/Creatures/Data/SO_CreatureStats.asset");
             Assert.IsNotNull(settings);
             Assert.IsNotNull(stats);
-            Assert.AreEqual(8, settings.Upgrades.Count);
+            Assert.AreEqual(7, settings.Upgrades.Count);
+            Assert.IsNull(settings.Upgrade(UpgradeKind.NetCutter));
 
             var go = new GameObject("ShopTestGo");
             try
