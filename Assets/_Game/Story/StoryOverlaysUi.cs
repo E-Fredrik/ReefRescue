@@ -240,8 +240,17 @@ namespace ReefRescue.Story
             if (cutsceneSkip != null)
             {
                 cutsceneSkip.text = "Press [Space] or Click to Skip";
+                cutsceneSkip.RemoveFromClassList("waiting");
                 cutsceneSkip.EnableInClassList("hidden", !showSkip);
             }
+        }
+
+        public void SetCutsceneHint(string text, bool waiting)
+        {
+            if (cutsceneSkip == null) return;
+            cutsceneSkip.text = text ?? string.Empty;
+            cutsceneSkip.EnableInClassList("hidden", string.IsNullOrEmpty(text));
+            cutsceneSkip.EnableInClassList("waiting", waiting);
         }
 
         public static void Reveal(VisualElement panel, bool visible)

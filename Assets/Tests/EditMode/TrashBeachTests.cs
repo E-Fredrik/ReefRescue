@@ -1370,5 +1370,21 @@ namespace ReefRescue.Tests
                 CloseIfOpenedByTest(scene, openedByTest);
             }
         }
+
+        [Test]
+        public void DockBeamsAndBracesAreSolid()
+        {
+            var dock = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_Dock.prefab");
+            var checkedCount = 0;
+            foreach (var t in dock.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.StartsWith("TransomBeam_") && !t.name.StartsWith("LowerBrace_") && !t.name.StartsWith("Piling_")) continue;
+                checkedCount++;
+                var collider = t.GetComponent<Collider>();
+                Assert.IsNotNull(collider, t.name + " has no collider");
+                Assert.IsFalse(collider.isTrigger, t.name + " is a trigger");
+            }
+            Assert.Greater(checkedCount, 20);
+        }
     }
 }

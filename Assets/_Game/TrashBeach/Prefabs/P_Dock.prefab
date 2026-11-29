@@ -125,6 +125,7 @@ GameObject:
   - component: {fileID: 2341300929180423204}
   - component: {fileID: 3193055954319743350}
   - component: {fileID: 6834362181530698170}
+  - component: {fileID: 6282942944803839698}
   m_Layer: 0
   m_Name: TransomBeam_06
   m_TagString: Untagged
@@ -204,6 +205,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &6282942944803839698
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 643463053961533131}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &645193601360311178
 GameObject:
   m_ObjectHideFlags: 0
@@ -557,6 +579,7 @@ GameObject:
   - component: {fileID: 2149500071425856679}
   - component: {fileID: 1083539814308017351}
   - component: {fileID: 6505517515489836212}
+  - component: {fileID: 5072151324456567980}
   m_Layer: 0
   m_Name: TransomBeam_02
   m_TagString: Untagged
@@ -636,6 +659,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &5072151324456567980
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1645642489835138013}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1751887362636689082
 GameObject:
   m_ObjectHideFlags: 0
@@ -647,6 +691,7 @@ GameObject:
   - component: {fileID: 5520070329983820307}
   - component: {fileID: 1608301470010423460}
   - component: {fileID: 7380971975227463491}
+  - component: {fileID: 1670671969453146345}
   m_Layer: 0
   m_Name: TransomBeam_00
   m_TagString: Untagged
@@ -726,6 +771,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1670671969453146345
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1751887362636689082}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2073968091982014969
 GameObject:
   m_ObjectHideFlags: 0
@@ -851,6 +917,7 @@ GameObject:
   - component: {fileID: 8319994337321131137}
   - component: {fileID: 7184592323778851288}
   - component: {fileID: 7282773494917611103}
+  - component: {fileID: 5563483644292270922}
   m_Layer: 0
   m_Name: LowerBrace_06
   m_TagString: Untagged
@@ -930,6 +997,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &5563483644292270922
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2082869854678092507}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2621309391055045822
 GameObject:
   m_ObjectHideFlags: 0
@@ -941,6 +1029,7 @@ GameObject:
   - component: {fileID: 6503128412824533202}
   - component: {fileID: 4466797830115556672}
   - component: {fileID: 9194291701803989471}
+  - component: {fileID: 5750434404965642094}
   m_Layer: 0
   m_Name: LowerBrace_03
   m_TagString: Untagged
@@ -1020,6 +1109,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &5750434404965642094
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2621309391055045822}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2859775047858812147
 GameObject:
   m_ObjectHideFlags: 0
@@ -1315,6 +1425,7 @@ GameObject:
   - component: {fileID: 3468503531629281642}
   - component: {fileID: 7134292761976451460}
   - component: {fileID: 7923510731974755074}
+  - component: {fileID: 9148455761444677985}
   m_Layer: 0
   m_Name: TransomBeam_04
   m_TagString: Untagged
@@ -1394,6 +1505,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &9148455761444677985
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3386877724173444016}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3810796948508272336
 GameObject:
   m_ObjectHideFlags: 0
@@ -1633,6 +1765,7 @@ GameObject:
   - component: {fileID: 6600064081037442565}
   - component: {fileID: 7984012953248905}
   - component: {fileID: 5038928216771542314}
+  - component: {fileID: 1529660001559330893}
   m_Layer: 0
   m_Name: TransomBeam_05
   m_TagString: Untagged
@@ -1712,6 +1845,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1529660001559330893
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4930380688081414143}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5360335786965210918
 GameObject:
   m_ObjectHideFlags: 0
@@ -1723,6 +1877,7 @@ GameObject:
   - component: {fileID: 4102667876192292734}
   - component: {fileID: 1732414977914551102}
   - component: {fileID: 2762826170712120968}
+  - component: {fileID: 4794813712024198282}
   m_Layer: 0
   m_Name: LowerBrace_04
   m_TagString: Untagged
@@ -1802,6 +1957,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &4794813712024198282
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5360335786965210918}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5485839048632786604
 GameObject:
   m_ObjectHideFlags: 0
@@ -1927,6 +2103,7 @@ GameObject:
   - component: {fileID: 852680007233641141}
   - component: {fileID: 5175537540693524854}
   - component: {fileID: 8887593351121815165}
+  - component: {fileID: 4812081247490315728}
   m_Layer: 0
   m_Name: TransomBeam_01
   m_TagString: Untagged
@@ -2006,6 +2183,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &4812081247490315728
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5565358413706672300}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5796052993195459916
 GameObject:
   m_ObjectHideFlags: 0
@@ -3568,6 +3766,7 @@ GameObject:
   - component: {fileID: 729654419133026510}
   - component: {fileID: 5858634442771579106}
   - component: {fileID: 3920947656178276029}
+  - component: {fileID: 7560207457931299960}
   m_Layer: 0
   m_Name: TransomBeam_03
   m_TagString: Untagged
@@ -3647,6 +3846,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &7560207457931299960
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7558896617021571988}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &7766957174225942074
 GameObject:
   m_ObjectHideFlags: 0
@@ -3658,6 +3878,7 @@ GameObject:
   - component: {fileID: 3484187618575879265}
   - component: {fileID: 9068169311840844566}
   - component: {fileID: 4717202209349449377}
+  - component: {fileID: 3044672683305401314}
   m_Layer: 0
   m_Name: LowerBrace_05
   m_TagString: Untagged
@@ -3737,6 +3958,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &3044672683305401314
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7766957174225942074}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &8000582816420618555
 GameObject:
   m_ObjectHideFlags: 0

@@ -76,7 +76,40 @@ MonoBehaviour:
   lowOxygenPulseSeconds: 0.9
   countUpSeconds: 0.5
   objectiveSwapMs: 220
+  tutorialFadeMs: 300
   chapterHoldMs: 3800
+  tutorialChipGap: 8
+  tutorialEyebrowText: TUTORIAL
+  tourPadding: 10
+  tourCardGap: 26
+  tipPreviewTitle: "Step 1 \xB7 Look Around"
+  tipPreviewHint: Your next task shows here. A glowing marker and a distance tag point the way.
+  tipPreviewKeys: '[H] Hide tips · [I] Help Book'
+  tourSteps:
+  - target: minimap-card
+    title: Minimap
+    body: Shows where you are in Pelangi Bay and which way you are facing. Press [M] to open the full map.
+  - target: vitals
+    title: Oxygen, Health and Stamina
+    body: Oxygen drains while you are underwater, so surface before it runs out. Health drops when sea creatures hurt you. Stamina is spent when you sprint or swim fast.
+  - target: clean-sea
+    title: Zone Cleanliness
+    body: How clean the zone you are in is. Pick up trash and plant coral to bring it to 100% and heal the reef.
+  - target: objective
+    title: Objective
+    body: Your current goal in the story. When it changes, a new goal appears here.
+  - target: stash
+    title: Coins, Dive Bag and Beach Rating
+    body: Coins come from recycling trash. The bag shows how much trash you carry. Beach Rating shows how happy the town is with the beach.
+  - target: trash-index-btn
+    title: Trash Log
+    body: Every new kind of trash you find is recorded here with where it came from. Press [Tab] to open it.
+  - target: tutorial-card
+    title: Tips
+    body: Step by step tips show up here while you learn. Press [H] to hide or show them.
+  - target: help-btn
+    title: Help Book
+    body: Forgot something? Press [I] at any time to open the Help Book with every control and game rule.
 --- !u!114 &4268011031891238757
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -93,15 +126,25 @@ MonoBehaviour:
   worldMin: {x: -70, y: -55}
   worldMax: {x: 70, y: 275}
   textureSize: 1024
+  forestSpacing: 9
   minimapMeters: 80
-  captureHeight: 260
-  backgroundColor: {r: 0.043, g: 0.235, b: 0.365, a: 1}
   trashRefreshSeconds: 0.25
   zoneOneLabel: "Zone 1 \xB7 Lagoon"
   zoneTwoLabel: "Zone 2 \xB7 Coral Garden"
   zoneThreeLabel: "Zone 3 \xB7 Drop-Off"
+  zoneOneLabelPosition: {x: 0, y: 0, z: 82}
+  zoneTwoLabelPosition: {x: 0, y: 0, z: 180}
+  zoneThreeLabelPosition: {x: 0, y: 0, z: 258}
   beachLabel: Pelangi Beach
   beachLabelPosition: {x: 0, y: 0, z: -20}
+  buildings: []
+  docks: []
+  treeGroups: []
+  places: []
+  cleanFormat: "{0} \xB7 {1}% clean"
+  bigMapMaxSize: 760
+  bigMapMinSize: 240
+  bigMapScreenMargin: 32
 --- !u!1 &3584708710311657765
 GameObject:
   m_ObjectHideFlags: 0
@@ -136,6 +179,7 @@ Transform:
   - {fileID: 457655929114028164}
   - {fileID: 6890517244149069931}
   - {fileID: 1888576776160999235}
+  - {fileID: 4390250273783011019}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!82 &6704177452915514994
@@ -388,6 +432,82 @@ MonoBehaviour:
   closeAnimationMs: 450
   hoverVolume: 0.35
   gameUiFadeSeconds: 0.3
+  saveIdleText: Save current dive progress
+  savedText: Saved to current dive file!
+  saveBusyText: You can save once this moment ends.
+  saveFailedText: Could not save. Free some disk space and try again.
+--- !u!1 &6713511541068510443
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4390250273783011019}
+  - component: {fileID: 1131462188972529452}
+  - component: {fileID: 7831586698266518091}
+  m_Layer: 0
+  m_Name: HelpBook
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4390250273783011019
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6713511541068510443}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8461820425246336356}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1131462188972529452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6713511541068510443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 3e61cbbf551bc43cc8bc0c30de86c0c3, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: b7b8bc4b2c8bc3b47b2e3ecfa7a93d8e, type: 3}
+  m_SortingOrder: 30
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+--- !u!114 &7831586698266518091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6713511541068510443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3dffa5f2c1296304da2d6853d376f74c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.HelpBook
+  content: {fileID: 11400000, guid: d65c01cab42e072419848fcfa0792b57, type: 2}
+  hudDocument: {fileID: 8689477233204867746}
+  sfx: {fileID: 6704177452915514994}
+  closeAnimationMs: 350
 --- !u!1 &8071623115367332543
 GameObject:
   m_ObjectHideFlags: 0

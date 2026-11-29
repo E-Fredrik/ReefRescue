@@ -1187,5 +1187,42 @@ namespace ReefRescue.Tests
             Assert.IsNotNull(PlayerSounds.SurfaceStroke);
             Assert.IsNotNull(PlayerSounds.WaterWade);
         }
+
+        [Test]
+        public void HudGuideCardSitsBesideTheHighlightedCardAndStaysOnScreen()
+        {
+            var screen = new Vector2(1920f, 1080f);
+            var card = new Vector2(460f, 220f);
+            var left = GameHud.TourCardPosition(new Rect(20f, 20f, 380f, 200f), card, screen, 26f);
+            Assert.AreEqual(426f, left.x, 0.01f);
+            var right = GameHud.TourCardPosition(new Rect(1500f, 400f, 380f, 120f), card, screen, 26f);
+            Assert.AreEqual(1500f - 26f - 460f, right.x, 0.01f);
+            var bottom = GameHud.TourCardPosition(new Rect(400f, 800f, 1120f, 200f), card, screen, 26f);
+            Assert.LessOrEqual(bottom.y + card.y, 800f);
+            Assert.GreaterOrEqual(bottom.x, 26f);
+            var centred = GameHud.TourCardPosition(null, card, screen, 26f);
+            Assert.AreEqual((screen.x - card.x) * 0.5f, centred.x, 0.01f);
+        }
+
+        [Test]
+        public void HelpBookHasContentAndWrapsAround()
+        {
+            Assert.AreEqual(2, HelpBookContent.Wrap(-1, 3));
+            Assert.AreEqual(0, HelpBookContent.Wrap(3, 3));
+            Assert.AreEqual(0, HelpBookContent.Wrap(5, 0));
+            var content = UnityEditor.AssetDatabase.LoadAssetAtPath<HelpBookContent>("Assets/_Game/Player/Data/SO_HelpBook.asset");
+            Assert.IsNotNull(content);
+            Assert.GreaterOrEqual(content.Categories.Count, 6);
+            foreach (var category in content.Categories)
+            {
+                Assert.IsNotEmpty(category.name);
+                Assert.IsNotEmpty(category.entries);
+                foreach (var entry in category.entries)
+                {
+                    Assert.IsNotEmpty(entry.title);
+                    Assert.IsNotEmpty(entry.body);
+                }
+            }
+        }
     }
 }

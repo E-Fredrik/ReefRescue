@@ -2,7 +2,9 @@ using ReefRescue.Core;
 using ReefRescue.Creatures;
 using ReefRescue.Reef;
 using ReefRescue.TrashBeach;
+using System;
 using System.Collections.Generic;
+using UnityEngine.InputSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -21,6 +23,23 @@ namespace ReefRescue.Player
         [SerializeField] long tutorialFadeMs = 300;
         [SerializeField] long chapterHoldMs = 3800;
         [SerializeField] float tutorialChipGap = 8f;
+        [SerializeField] string tutorialEyebrowText = "TUTORIAL";
+        [SerializeField] float tourPadding = 10f;
+        [SerializeField] float tourCardGap = 26f;
+        [SerializeField] string tipPreviewTitle = "Step 1 · Look Around";
+        [SerializeField] string tipPreviewHint = "Your next task shows here. A glowing marker and a distance tag point the way.";
+        [SerializeField] string tipPreviewKeys = "[H] Hide tips · [I] Help Book";
+        [SerializeField] HudTourStep[] tourSteps =
+        {
+            new HudTourStep("minimap-card", "Minimap", "Shows where you are in Pelangi Bay and which way you are facing. Press [M] to open the full map."),
+            new HudTourStep("vitals", "Oxygen, Health and Stamina", "Oxygen drains while you are underwater, so surface before it runs out. Health drops when sea creatures hurt you. Stamina is spent when you sprint or swim fast."),
+            new HudTourStep("clean-sea", "Zone Cleanliness", "How clean the zone you are in is. Pick up trash and plant coral to bring it to 100% and heal the reef."),
+            new HudTourStep("objective", "Objective", "Your current goal in the story. When it changes, a new goal appears here."),
+            new HudTourStep("stash", "Coins, Dive Bag and Beach Rating", "Coins come from recycling trash. The bag shows how much trash you carry. Beach Rating shows how happy the town is with the beach."),
+            new HudTourStep("trash-index-btn", "Trash Log", "Every new kind of trash you find is recorded here with where it came from. Press [Tab] to open it."),
+            new HudTourStep("tutorial-card", "Tips", "Step by step tips show up here while you learn. Press [H] to hide or show them."),
+            new HudTourStep("help-btn", "Help Book", "Forgot something? Press [I] at any time to open the Help Book with every control and game rule.")
+        };
 
         List<VisualElement> hudColumns;
         VisualElement vitals;
@@ -103,6 +122,22 @@ namespace ReefRescue.Player
         float checklistTimer;
         readonly float[] zoneCleanliness = new float[3];
         readonly List<Rect> hudCardRects = new List<Rect>(2);
+        Label tutorialEyebrow;
+        VisualElement hudRoot;
+        VisualElement tourScreen;
+        VisualElement tourRing;
+        VisualElement tourCard;
+        VisualElement[] tourShades;
+        Label tourStep;
+        Label tourTitle;
+        Label tourBody;
+        IVisualElementScheduledItem tourTicker;
+        Action tourDone;
+        int tourIndex = -1;
+        int tourStartFrame;
+        bool tourShowingTip;
+
+        public bool IsTouring => tourIndex >= 0;
 
         public static string FormatChecklistText(string label, int current, int total, out bool complete)
         {
@@ -124,6 +159,15 @@ namespace ReefRescue.Player
             shownWarningSub = null;
             var root = GetComponent<UIDocument>().rootVisualElement;
             hudColumns = root.Query(className: "hud-column").ToList();
+            hudRoot = root.Q("hud") ?? root;
+            tutorialEyebrow = root.Q<Label>("tutorial-eyebrow");
+            tourScreen = root.Q("hud-tour");
+            tourRing = root.Q("tour-ring");
+            tourCard = root.Q("tour-card");
+            tourShades = new[] { root.Q("tour-shade-top"), root.Q("tour-shade-bottom"), root.Q("tour-shade-left"), root.Q("tour-shade-right") };
+            tourStep = root.Q<Label>("tour-step");
+            tourTitle = root.Q<Label>("tour-title");
+            tourBody = root.Q<Label>("tour-body");
             vitals = root.Q("vitals");
             oxygenFill = root.Q("oxygen-fill");
             healthFill = root.Q("health-fill");
@@ -268,9 +312,10 @@ namespace ReefRescue.Player
             chapterHide = chapter.schedule.Execute(() => chapter.RemoveFromClassList("show")).StartingIn(chapterHoldMs);
         }
 
-        public void ShowTutorial(string title, string hint, string keys)
+        public void ShowTutorial(string title, string hint, string keys, string eyebrow = null)
         {
             if (tutorialCard == null) return;
+            if (tutorialEyebrow != null) tutorialEyebrow.text = string.IsNullOrEmpty(eyebrow) ? tutorialEyebrowText : eyebrow;
             var next = (title, hint, keys);
             tutorialHiding = false;
             if (tutorialCard.ClassListContains("hidden"))
@@ -335,6 +380,8 @@ namespace ReefRescue.Player
             foreach (var column in hudColumns)
                 if (column.resolvedStyle.display != DisplayStyle.None && !column.ClassListContains("cinematic"))
                     hudCardRects.Add(column.layout);
+            if (tutorialCard != null && !tutorialCard.ClassListContains("hidden"))
+                hudCardRects.Add(tutorialCard.layout);
             centre = KeepChipClear(centre, chipSize, hudCardRects, new Vector2(parent.width, parent.height), tutorialChipGap);
             tutorialIndicator.style.left = centre.x;
             tutorialIndicator.style.top = centre.y;
@@ -372,6 +419,129 @@ namespace ReefRescue.Player
             HideTutorialIndicator();
         }
 
+        public void PlayHudTour(Action done)
+        {
+            if (tourScreen == null || tourSteps == null || tourSteps.Length == 0)
+            {
+                done?.Invoke();
+                return;
+            }
+            tourDone = done;
+            tourIndex = 0;
+            tourStartFrame = Time.frameCount;
+            tourScreen.RemoveFromClassList("hidden");
+            tourScreen.schedule.Execute(() => tourScreen.EnableInClassList("open", IsTouring)).StartingIn(16);
+            ShowTourStep();
+            tourTicker ??= tourScreen.schedule.Execute(PlaceTour).Every(16);
+            tourTicker.Resume();
+        }
+
+        public void AdvanceHudTour()
+        {
+            if (!IsTouring) return;
+            tourIndex++;
+            if (tourIndex >= tourSteps.Length) EndHudTour();
+            else ShowTourStep();
+        }
+
+        public void EndHudTour()
+        {
+            if (!IsTouring) return;
+            tourIndex = -1;
+            tourTicker?.Pause();
+            tourScreen.RemoveFromClassList("open");
+            tourScreen.schedule.Execute(() =>
+            {
+                if (!IsTouring) tourScreen.AddToClassList("hidden");
+            }).StartingIn(350);
+            if (tourShowingTip) HideTutorial();
+            tourShowingTip = false;
+            var done = tourDone;
+            tourDone = null;
+            done?.Invoke();
+        }
+
+        void TickTourInput()
+        {
+            if (!IsTouring || Time.timeScale <= 0f || Time.frameCount <= tourStartFrame + 1) return;
+            var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
+            if (keyboard != null && keyboard.backspaceKey.wasPressedThisFrame) EndHudTour();
+            else if ((keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)) ||
+                     (mouse != null && mouse.leftButton.wasPressedThisFrame))
+                AdvanceHudTour();
+        }
+
+        void ShowTourStep()
+        {
+            var step = tourSteps[tourIndex];
+            if (tourStep != null) tourStep.text = $"{tourIndex + 1} / {tourSteps.Length}";
+            if (tourTitle != null) tourTitle.text = step.title;
+            if (tourBody != null) tourBody.text = step.body;
+            var wantsTip = step.target == "tutorial-card";
+            if (wantsTip) ShowTutorial(tipPreviewTitle, tipPreviewHint, tipPreviewKeys);
+            else if (tourShowingTip) HideTutorial();
+            tourShowingTip = wantsTip;
+            if (tourCard == null) return;
+            tourCard.RemoveFromClassList("tour-in");
+            tourCard.schedule.Execute(() => tourCard.EnableInClassList("tour-in", IsTouring)).StartingIn(30);
+            PlaceTour();
+        }
+
+        void PlaceTour()
+        {
+            if (!IsTouring || tourScreen == null) return;
+            var screenRect = tourScreen.worldBound;
+            var screen = new Vector2(screenRect.width, screenRect.height);
+            if (float.IsNaN(screen.x) || screen.x <= 1f) return;
+            var step = tourSteps[tourIndex];
+            var target = string.IsNullOrEmpty(step.target) ? null : hudRoot.Q(step.target) ?? hudRoot.Q(className: step.target);
+            var bound = target?.worldBound ?? Rect.zero;
+            var hasHole = target != null && !float.IsNaN(bound.width) && bound.width > 1f && target.resolvedStyle.display != DisplayStyle.None;
+            var hole = hasHole
+                ? new Rect(bound.x - screenRect.x - tourPadding, bound.y - screenRect.y - tourPadding, bound.width + tourPadding * 2f, bound.height + tourPadding * 2f)
+                : new Rect(screen.x * 0.5f, screen.y * 0.5f, 0f, 0f);
+            SetBox(tourShades[0], 0f, 0f, screen.x, hole.yMin);
+            SetBox(tourShades[1], 0f, hole.yMax, screen.x, screen.y - hole.yMax);
+            SetBox(tourShades[2], 0f, hole.yMin, hole.xMin, hole.height);
+            SetBox(tourShades[3], hole.xMax, hole.yMin, screen.x - hole.xMax, hole.height);
+            if (tourRing != null)
+            {
+                tourRing.EnableInClassList("hidden", !hasHole);
+                SetBox(tourRing, hole.x, hole.y, hole.width, hole.height);
+                var pulse = 1f + Mathf.Sin(Time.realtimeSinceStartup * 4f) * 0.015f;
+                tourRing.style.scale = new Scale(new Vector3(pulse, pulse, 1f));
+            }
+            if (tourCard == null) return;
+            var cardSize = new Vector2(tourCard.resolvedStyle.width, tourCard.resolvedStyle.height);
+            if (float.IsNaN(cardSize.x) || cardSize.x <= 1f) cardSize = new Vector2(460f, 220f);
+            var at = TourCardPosition(hasHole ? hole : (Rect?)null, cardSize, screen, tourCardGap);
+            tourCard.style.left = at.x;
+            tourCard.style.top = at.y;
+        }
+
+        static void SetBox(VisualElement box, float x, float y, float width, float height)
+        {
+            if (box == null) return;
+            box.style.left = x;
+            box.style.top = y;
+            box.style.width = Mathf.Max(0f, width);
+            box.style.height = Mathf.Max(0f, height);
+        }
+
+        public static Vector2 TourCardPosition(Rect? hole, Vector2 card, Vector2 screen, float gap)
+        {
+            var maxX = Mathf.Max(gap, screen.x - card.x - gap);
+            var maxY = Mathf.Max(gap, screen.y - card.y - gap);
+            if (!hole.HasValue) return new Vector2((screen.x - card.x) * 0.5f, (screen.y - card.y) * 0.5f);
+            var h = hole.Value;
+            var y = Mathf.Clamp(h.yMin, gap, maxY);
+            if (h.center.x < screen.x * 0.5f && h.xMax + gap + card.x <= screen.x - gap) return new Vector2(h.xMax + gap, y);
+            if (h.center.x >= screen.x * 0.5f && h.xMin - gap - card.x >= gap) return new Vector2(h.xMin - gap - card.x, y);
+            var x = Mathf.Clamp(h.center.x - card.x * 0.5f, gap, maxX);
+            return h.yMin - gap - card.y >= gap ? new Vector2(x, h.yMin - gap - card.y) : new Vector2(x, Mathf.Clamp(h.yMax + gap, gap, maxY));
+        }
+
         public void SetIvanAir(bool visible, float normalized)
         {
             if (ivanAir == null) return;
@@ -383,6 +553,7 @@ namespace ReefRescue.Player
 
         void Update()
         {
+            TickTourInput();
             if (oxygen && oxygenFill != null)
             {
                 SetFill(oxygenFill, oxygen.Normalized);

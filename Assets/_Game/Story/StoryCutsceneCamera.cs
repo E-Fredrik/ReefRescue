@@ -11,6 +11,9 @@ namespace ReefRescue.Story
         [SerializeField] private Camera cutsceneCam;
         [SerializeField] private StoryOverlaysUi overlays;
         [SerializeField] private DiverArms diverArms;
+        [SerializeField] private string playingHint = "[Space] Next · [Backspace] Skip";
+        [SerializeField] private string waitingHint = "Press [Space] or Click to continue";
+        [SerializeField] private float minimumShotSeconds = 0.3f;
 
         public bool IsPlaying { get; private set; }
 
@@ -39,10 +42,15 @@ namespace ReefRescue.Story
                 for (var i = 0; i < shots.Length; i++)
                 {
                     var shot = shots[i];
-                    if (overlays) overlays.ShowCutsceneLetterbox(true, shot.eyebrow, shot.caption, true);
+                    if (overlays)
+                    {
+                        overlays.ShowCutsceneLetterbox(true, shot.eyebrow, shot.caption, true);
+                        overlays.SetCutsceneHint(playingHint, false);
+                    }
 
                     var dur = Mathf.Max(0.1f, shot.duration);
                     var elapsed = 0f;
+                    var shotElapsed = 0f;
                     while (elapsed < dur)
                     {
                         if (WasSkipPressed(totalElapsed))
@@ -52,17 +60,25 @@ namespace ReefRescue.Story
                         }
 
                         var dt = Time.deltaTime;
-                        elapsed += dt;
+                        shotElapsed += dt;
                         totalElapsed += dt;
+                        elapsed = WasContinuePressed(shotElapsed, minimumShotSeconds) ? dur : elapsed + dt;
+                        ApplyShot(shot, ShotProgress(elapsed, dur));
+                        yield return null;
+                    }
 
-                        var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dur));
-                        var pos = Vector3.Lerp(shot.startPos, shot.endPos, t);
-                        var look = Vector3.Lerp(shot.startLook, shot.endLook, t);
-                        cutsceneCam.transform.position = pos;
-                        var dir = look - pos;
-                        if (dir.sqrMagnitude > 0.0001f)
-                            cutsceneCam.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
-
+                    if (skipped) break;
+                    ApplyShot(shot, 1f);
+                    if (overlays) overlays.SetCutsceneHint(waitingHint, true);
+                    var waited = 0f;
+                    while (!WasContinuePressed(waited, minimumShotSeconds))
+                    {
+                        if (WasSkipPressed(totalElapsed))
+                        {
+                            skipped = true;
+                            break;
+                        }
+                        waited += Time.unscaledDeltaTime;
                         yield return null;
                     }
 
@@ -94,6 +110,19 @@ namespace ReefRescue.Story
             {
                 StopImmediate();
             }
+        }
+
+        public static float ShotProgress(float elapsed, float duration) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration)));
+
+        void ApplyShot(CutsceneShot shot, float t)
+        {
+            var pos = Vector3.Lerp(shot.startPos, shot.endPos, t);
+            var look = Vector3.Lerp(shot.startLook, shot.endLook, t);
+            cutsceneCam.transform.position = pos;
+            var dir = look - pos;
+            if (dir.sqrMagnitude > 0.0001f)
+                cutsceneCam.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
         }
 
         public void FocusSpeaker(Transform speaker)
@@ -129,9 +158,17 @@ namespace ReefRescue.Story
         static bool WasSkipPressed(float totalElapsed)
         {
             if (totalElapsed < 0.45f || Time.timeScale <= 0f) return false;
-            var space = Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
+            return Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame;
+        }
+
+        static bool WasContinuePressed(float shownSeconds, float minimumSeconds)
+        {
+            if (shownSeconds < minimumSeconds || Time.timeScale <= 0f) return false;
+            var keyboard = Keyboard.current;
+            var key = keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame);
             var click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
-            return space || click;
+            var pad = Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame;
+            return key || click || pad;
         }
     }
 }

@@ -340,6 +340,12 @@
     letter-spacing: 1px;
     color: rgba(191, 241, 238, 0.75);
     -unity-text-align: middle-right;
+    transition: color 0.3s, font-size 0.3s ease-out-back;
+}
+
+.cutscene-skip.waiting {
+    font-size: 22px;
+    color: rgb(255, 224, 130);
 }
 
 .screen-fade {

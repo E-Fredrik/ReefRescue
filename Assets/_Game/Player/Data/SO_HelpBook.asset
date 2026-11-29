@@ -1,0 +1,163 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d029d0a6d5ec47e44ac5d76fdffcfe18, type: 3}
+  m_Name: SO_HelpBook
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Player.HelpBookContent
+  categories:
+  - name: Getting Started
+    entries:
+    - title: Your Goal
+      body: 'You are a lifeguard in training at Pelangi Bay. The town lives from its beach and its reef, and both are buried in trash.
+
+
+        Dive into the sea, collect the trash, sort it at the beach bins for coins, and plant coral. When a zone is clean and full of coral again, it heals and the story moves on.'
+      keys: 
+    - title: Following Tips
+      body: 'While you learn, a tips card at the bottom of the screen tells you what to do next. A glowing marker in the world and a distance tag show where to go.
+
+
+        After the tutorial the same card shows your next story step.'
+      keys: '[H] Hide or show tips'
+    - title: Where to Go Next
+      body: Your Objective on the left of the screen always shows your current goal. If you are lost, open the full map to see the zones, the town and the beach.
+      keys: '[M] Full map'
+    - title: Saving
+      body: The game saves your progress on its own at important moments, such as when a story scene ends. You can continue from the main menu.
+      keys: 
+  - name: Controls
+    entries:
+    - title: Moving on Land
+      body: Walk with W, A, S and D and look around with the mouse. Hold Shift to sprint and press Space to jump. Sprinting uses stamina.
+      keys: WASD Move   Mouse Look   Shift Sprint   Space Jump
+    - title: Swimming and Diving
+      body: In the water, swim in the direction you look. Hold C or Ctrl to dive down and hold Space to rise. Hold Shift to swim fast, which uses stamina.
+      keys: C / Ctrl Dive   Space Rise   Shift Swim fast
+    - title: Interacting
+      body: Look at something you can use and a prompt appears in the middle of the screen. Press E to pick up trash, plant coral, use the bins, open the shop, talk to people or cut a net.
+      keys: '[E] Interact'
+    - title: Menus and Screens
+      body: Open the Trash Log with Tab, the full map with M and this Help Book with I. Press Esc to pause or to close any open screen.
+      keys: Tab Trash Log   M Map   I Help Book   Esc Pause / Close
+    - title: Torch
+      body: Once you buy the dive torch, press F underwater to switch it on or off. It lights up dark water so you can spot hidden trash.
+      keys: '[F] Torch'
+  - name: The HUD
+    entries:
+    - title: Minimap
+      body: The round map in the top left shows the area around you and which way you face. Press M to open the full map of Pelangi Bay with every zone and place marked.
+      keys: '[M] Full map'
+    - title: Oxygen
+      body: Oxygen drains while you are underwater and refills when you reach the surface. When it runs low a warning appears. If it runs out you black out and Ivan has to rescue you, which costs coins. A bigger tank lets you stay down longer.
+      keys: 
+    - title: Health
+      body: Health drops when jellyfish sting you or pufferfish spikes hit you. If it reaches zero you black out and need a rescue. Dive armour blocks creature damage.
+      keys: 
+    - title: Stamina
+      body: Stamina is used when you sprint on land or swim fast. It refills when you slow down.
+      keys: 
+    - title: Zone Cleanliness
+      body: Shows how clean the zone you are in is. Removing trash and planting coral both raise it. At 100% the zone heals.
+      keys: 
+    - title: Coins, Bag and Beach Rating
+      body: Coins are earned by recycling trash and are spent in the shop. The bag counter shows how much trash you carry and how much fits. Beach Rating shows how happy the town and its visitors are with the beach.
+      keys: 
+    - title: Objective and Checklist
+      body: Your current goal sits under the cleanliness bar. In a zone it also lists how much trash is left and how many coral spots still need planting.
+      keys: 
+  - name: Trash and Recycling
+    entries:
+    - title: Collecting Trash
+      body: Trash glows on the seabed and the slopes. Aim at it and press E to put it in your dive bag. When the bag is full, head back to the beach.
+      keys: '[E] Collect'
+    - title: The Four Bins
+      body: 'On the beach there are four bins: Plastic, Metal, Glass and Hazardous. Put each item in the right bin to earn its full value. A wrong bin earns less.'
+      keys: 
+    - title: Quick Dump
+      body: In a hurry? The scrap barge takes your whole bag at once, but you only get part of the coins.
+      keys: 
+    - title: Trash Log
+      body: Every new kind of trash you find goes into the Trash Log with its rarity, its bin and where it came from. Some clues in the Log matter later in the story.
+      keys: '[Tab] Trash Log'
+    - title: Rarity
+      body: 'Trash comes in four rarities: Common, Uncommon, Rare and Legendary. Rarer finds are worth more coins.'
+      keys: 
+  - name: Reef and Coral
+    entries:
+    - title: Zone Health
+      body: Each zone has its own health. Taking out trash makes it healthier, and planting coral is the only way to bring it all the way back.
+      keys: 
+    - title: Planting Coral
+      body: Glowing markers on the seabed show where coral can grow. Swim to one and press E to plant a coral fragment.
+      keys: '[E] Plant coral'
+    - title: Healing a Zone
+      body: When a zone reaches full health a wave of colour spreads across the reef, new coral and kelp grow and fish swim back in.
+      keys: 
+    - title: The Three Zones
+      body: The Lagoon is shallow and close to the beach. The Coral Garden lies further out and opens once the Lagoon is healed. The Deep Drop-Off is the deepest zone and opens once the Coral Garden is healed.
+      keys: 
+    - title: Speedboat
+      body: Once a zone is open you can take the speedboat from the dock to reach it quickly.
+      keys: 
+  - name: Shop and Gear
+    entries:
+    - title: The Gear Shop
+      body: The shop hut on the beach sells upgrades for your coins. Walk up to it and press E to browse.
+      keys: '[E] Open shop'
+    - title: Oxygen Tank
+      body: Lets you stay underwater longer, which you need for the deeper zones.
+      keys: 
+    - title: Dive Bag
+      body: Carries more trash on each dive before you have to swim back.
+      keys: 
+    - title: Fins
+      body: Help you swim faster through the water.
+      keys: 
+    - title: Dive Torch
+      body: Lights up dark water and hidden trash.
+      keys: '[F] Torch'
+    - title: Dive Armour
+      body: Blocks jellyfish stings and pufferfish spikes until it wears out. You can repair it at the shop.
+      keys: 
+    - title: Danger Goggles
+      body: Show dangerous jellyfish and pufferfish with a glowing outline, even through murky water.
+      keys: 
+    - title: Trash Scanner
+      body: Makes trash glow brighter and marks it on your minimap and full map.
+      keys: 
+  - name: Sea Creatures
+    entries:
+    - title: Reef Fish
+      body: Clownfish, blue tangs and butterflyfish are harmless. More of them return as a zone heals.
+      keys: 
+    - title: Jellyfish
+      body: Their trailing tentacles sting and hurt you. Keep your distance. Jellyfish blooms thin out as a zone gets healthier.
+      keys: 
+    - title: Pufferfish
+      body: A pufferfish puffs up when you swim close and its spikes hurt. Give it space and it calms down.
+      keys: 
+    - title: Sea Turtle
+      body: A sea turtle is caught in a ghost net in the deep. Cut the net to set it free.
+      keys: '[E] Cut the net'
+  - name: Pelangi Bay
+    entries:
+    - title: Ivan
+      body: Ivan is the lifeguard who trains you. He talks to you over the radio and rescues you if you black out.
+      keys: 
+    - title: Townsfolk
+      body: Bu Sari, Pak Darto and Pak Hadi live in town. Talk to them to learn where the trash comes from. They get friendlier as your Beach Rating rises.
+      keys: '[E] Talk'
+    - title: Rescues
+      body: If your oxygen or health runs out you black out and are brought back to the beach. Each rescue costs coins, so surface in time.
+      keys: 
+    - title: The Town Meeting
+      body: At the end of the story the town meets to decide the future of the bay. What you found and how well you cared for the beach shape the ending.
+      keys: 
