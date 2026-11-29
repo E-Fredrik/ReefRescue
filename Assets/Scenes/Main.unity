@@ -10685,7 +10685,7 @@ Transform:
   m_GameObject: {fileID: 474941888}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0, y: 0.1, z: -2.8}
+  m_LocalPosition: {x: 0, y: 0.1, z: -3.12}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -18540,6 +18540,8 @@ MonoBehaviour:
   stormDrainTarget: {fileID: 1143160680}
   pakHadiTarget: {fileID: 52775894}
   tuning: {fileID: 11400000, guid: 80440a9bbd8d21144b2fcd9ac5c85c69, type: 2}
+  hideWithinMeters: 1.4
+  fadeOverMeters: 2
 --- !u!114 &951916492
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23704,8 +23706,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1229531591}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.043619387, y: 0, z: 0, w: 0.99904823}
-  m_LocalPosition: {x: 0, y: 1.48, z: -0.55}
+  m_LocalRotation: {x: 0.07845911, y: 0, z: 0, w: 0.99691737}
+  m_LocalPosition: {x: 0, y: 1.85, z: -0.55}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
