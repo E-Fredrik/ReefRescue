@@ -39,6 +39,8 @@ namespace ReefRescue.TrashBeach
         [SerializeField] float customReach = 2.35f;
         [SerializeField] float customMaxYawOffset = 125f;
         [SerializeField] bool isCounterStool;
+        [SerializeField] bool needsClearView;
+        [SerializeField] float clearViewHeight = 0.25f;
 
         Vector3 seatLocal;
         Vector3 standLocal;
@@ -122,6 +124,10 @@ namespace ReefRescue.TrashBeach
             }
         }
 
+        public bool HasClearView(Vector3 eye) =>
+            !needsClearView || !Physics.Linecast(eye, SeatWorldPosition + Vector3.up * clearViewHeight,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
         public Quaternion SeatWorldRotation
         {
             get
@@ -158,7 +164,8 @@ namespace ReefRescue.TrashBeach
             float eyeHeight,
             float reach,
             float maxYawOffset,
-            bool counterStool)
+            bool counterStool,
+            bool requireClearView = false)
         {
             useCustomSeat = true;
             customSeatLocal = seatLocalPos;
@@ -169,6 +176,7 @@ namespace ReefRescue.TrashBeach
             customReach = reach;
             customMaxYawOffset = maxYawOffset;
             isCounterStool = counterStool;
+            needsClearView = requireClearView;
             layoutResolved = false;
         }
 

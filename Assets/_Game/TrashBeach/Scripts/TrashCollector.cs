@@ -189,6 +189,8 @@ namespace ReefRescue.TrashBeach
                 var point = candidate.ClosestPoint(eye.position);
                 var distance = Vector3.Distance(eye.position, point);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, sorting.StationReach, sorting.StationAimDegrees)) continue;
+                if (candidate.Kind == StationKind.Clinic &&
+                    Physics.Linecast(eye.position, point, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 best = candidate;
                 bestDistance = distance;
             }
@@ -204,7 +206,7 @@ namespace ReefRescue.TrashBeach
                 if (!candidate || candidate.IsOccupied) continue;
                 var point = candidate.SeatWorldPosition;
                 var distance = Vector3.Distance(eye.position, point);
-                if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, candidate.Reach, candidate.AimDegrees)) continue;
+                if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, candidate.Reach, candidate.AimDegrees) || !candidate.HasClearView(eye.position)) continue;
                 best = candidate;
                 bestDistance = distance;
             }

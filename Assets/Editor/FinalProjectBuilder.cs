@@ -870,11 +870,13 @@ namespace ReefRescue.Editor
             var model = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
             model.name = "SM_PelangiClinic";
             BoatAndWorldBuilder.ApplyMaterialRecursive(model, atlasMat);
+            foreach (var mesh in model.GetComponentsInChildren<MeshFilter>(true))
+                mesh.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh.sharedMesh;
 
             var trigger = root.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
-            trigger.center = new Vector3(0f, 1.4f, 1.6f);
-            trigger.size = new Vector3(6.2f, 2.8f, 6.8f);
+            trigger.center = new Vector3(-1.77f, 1.44f, -0.13f);
+            trigger.size = new Vector3(0.72f, 0.4f, 0.24f);
 
             var station = root.AddComponent<TrashStation>();
             var soStation = new SerializedObject(station);
@@ -892,23 +894,70 @@ namespace ReefRescue.Editor
             soClinic.FindProperty("minHealCost").intValue = 5;
             soClinic.ApplyModifiedPropertiesWithoutUndo();
 
-            var colRoot = new GameObject("ClinicColliders");
-            colRoot.transform.SetParent(root.transform, false);
-            AddSolidBoxColliderChild(colRoot.transform, "Floor", new Vector3(0f, 0.12f, 0.25f), new Vector3(6.4f, 0.32f, 6.2f));
-            AddSolidBoxColliderChild(colRoot.transform, "Ramp", new Vector3(0f, 0.04f, 3.95f), new Vector3(1.9f, 0.24f, 1.55f), new Vector3(11f, 0f, 0f));
-            AddSolidBoxColliderChild(colRoot.transform, "WallBack", new Vector3(0f, 1.55f, -2.55f), new Vector3(6.6f, 2.8f, 0.40f));
-            AddSolidBoxColliderChild(colRoot.transform, "WallLeft", new Vector3(-3.05f, 1.55f, 0f), new Vector3(0.40f, 2.8f, 5.4f));
-            AddSolidBoxColliderChild(colRoot.transform, "WallRight", new Vector3(3.05f, 1.55f, 0f), new Vector3(0.40f, 2.8f, 5.4f));
-            AddSolidBoxColliderChild(colRoot.transform, "WallFrontLeft", new Vector3(-2.10f, 1.55f, 2.50f), new Vector3(2.20f, 2.8f, 0.36f));
-            AddSolidBoxColliderChild(colRoot.transform, "WallFrontRight", new Vector3(2.10f, 1.55f, 2.50f), new Vector3(2.20f, 2.8f, 0.36f));
-            AddSolidBoxColliderChild(colRoot.transform, "DoorHeader", new Vector3(0f, 2.70f, 2.50f), new Vector3(2.20f, 0.75f, 0.36f));
-            AddSolidBoxColliderChild(colRoot.transform, "ReceptionDesk", new Vector3(-1.30f, 0.72f, -0.55f), new Vector3(1.45f, 0.90f, 0.85f));
-            AddSolidBoxColliderChild(colRoot.transform, "RoofBase", new Vector3(0f, 2.95f, 0.1f), new Vector3(7.6f, 0.25f, 6.0f));
-            AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeLeft", new Vector3(-1.90f, 3.90f, 0.1f), new Vector3(4.1f, 0.28f, 6.0f), new Vector3(0f, 0f, 27f));
-            AddSolidBoxColliderChild(colRoot.transform, "RoofSlopeRight", new Vector3(1.90f, 3.90f, 0.1f), new Vector3(4.1f, 0.28f, 6.0f), new Vector3(0f, 0f, -27f));
+            AddClinicWorker(root.transform);
+            AddClinicSeat(root.transform, "WaitingBenchLeft", -1.1f);
+            AddClinicSeat(root.transform, "WaitingBenchRight", -0.1f);
 
             PrefabUtility.SaveAsPrefabAsset(root, ClinicPrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
+        }
+
+        static void AddClinicWorker(Transform parent)
+        {
+            const string clinicDir = "Assets/_Game/TrashBeach";
+            const string sourcePath = clinicDir + "/Models/SK_ClinicWorker.fbx";
+            const string animationFolder = clinicDir + "/Animations";
+            const string controllerPath = animationFolder + "/AC_ClinicWorker.controller";
+            var importer = AssetImporter.GetAtPath(sourcePath) as ModelImporter;
+            if (!importer) throw new InvalidOperationException($"Missing {sourcePath}");
+            if (importer.clipAnimations.Length == 0 || !importer.clipAnimations[0].loopTime)
+            {
+                var clips = importer.defaultClipAnimations;
+                if (clips.Length != 1) throw new InvalidOperationException("Expected one clinic worker idle clip.");
+                clips[0].name = "A_ClinicWorker_Idle";
+                clips[0].loopTime = true;
+                importer.clipAnimations = clips;
+                importer.SaveAndReimport();
+            }
+
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(sourcePath);
+            var worker = (GameObject)PrefabUtility.InstantiatePrefab(fbx, parent);
+            worker.name = "ClinicWorker";
+            worker.transform.localPosition = new Vector3(-1.77f, 0.17f, -1.21f);
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(clinicDir + "/Textures/T_ClinicWorker_BaseColor.png");
+            BoatAndWorldBuilder.ApplyMaterialRecursive(worker,
+                EnsureLitTexMaterial(clinicDir + "/Materials/M_ClinicWorker.mat", "M_ClinicWorker", Color.white, 0.18f, baseMap: texture));
+
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+            if (!controller)
+            {
+                if (!AssetDatabase.IsValidFolder(animationFolder))
+                    AssetDatabase.CreateFolder(clinicDir, "Animations");
+                AnimationClip idle = null;
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(sourcePath))
+                    if (asset is AnimationClip clip && clip.name == "A_ClinicWorker_Idle")
+                        idle = clip;
+                if (!idle) throw new InvalidOperationException("Clinic worker idle failed to import.");
+                controller = AnimatorController.CreateAnimatorControllerAtPathWithClip(controllerPath, idle);
+            }
+
+            if (!worker.TryGetComponent<Animator>(out var animator))
+                animator = worker.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            var collider = worker.AddComponent<CapsuleCollider>();
+            collider.center = new Vector3(0f, 0.86f, 0f);
+            collider.radius = 0.19f;
+            collider.height = 1.72f;
+        }
+
+        static void AddClinicSeat(Transform parent, string seatName, float depth)
+        {
+            var seat = new GameObject(seatName);
+            seat.transform.SetParent(parent, false);
+            seat.transform.localPosition = new Vector3(2.8f, 0.685f, depth);
+            seat.AddComponent<LifeguardChair>().ConfigureCustomSeat(
+                Vector3.zero, new Vector3(-0.95f, -0.515f, 0f), Vector3.left,
+                "[E] Sit on clinic bench", 0.76f, 2.3f, 95f, counterStool: false, requireClearView: true);
         }
 
         static Material EnsureLitColorMaterial(string path, string matName, Color color, float smoothness, float metallic = 0f) =>
