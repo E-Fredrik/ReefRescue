@@ -55,6 +55,7 @@ namespace ReefRescue.Player
 
         public bool IsSwimming { get; private set; }
         public bool IsUnderwater { get; private set; }
+        public bool IsAtSurface { get; private set; }
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
         public bool IsDiving { get; private set; }
@@ -275,8 +276,19 @@ namespace ReefRescue.Player
                 || (keyboard != null && keyboard.leftShiftKey.isPressed);
 
             var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
+            var wantsDive = WantsDiveFromSurface(downPressed, pitch, input.y);
+            var canExitToGround = CanExitWaterToGround(
+                TryFindGroundBelow(transform.position, out var belowGroundY),
+                belowGroundY,
+                standHeight,
+                waterSurfaceY)
+                || (upTriggered && HasClimbableLedgeAhead(transform.position));
+
             var threshold = IsSwimming ? waterSurfaceY + 0.14f : waterSurfaceY - SwimEnterDepth;
             var nextSwimming = IsBelowSurface(bodyY, threshold);
+            if (IsSwimming && !nextSwimming && !canExitToGround)
+                nextSwimming = true;
+
             if (nextSwimming != IsSwimming && swimToggleCooldown <= 0f)
             {
                 IsSwimming = nextSwimming;
@@ -296,12 +308,6 @@ namespace ReefRescue.Player
                 }
             }
 
-            if (cameraPivot)
-            {
-                var eyePosY = transform.position.y + currentCameraHeight;
-                UpdateUnderwater(IsBelowSurface(eyePosY, waterSurfaceY));
-            }
-
             var wantsCrouch = !IsSwimming && (ctrlPressed || downPressed);
             var hasHeadroom = true;
             if (!IsSwimming && IsCrouching && !wantsCrouch)
@@ -316,9 +322,27 @@ namespace ReefRescue.Player
                 var targetHeight = IsCrouching ? crouchHeight : IsDiving ? diveHeight : standHeight;
                 if (Mathf.Abs(body.height - targetHeight) > 0.005f)
                 {
-                    body.height = Mathf.MoveTowards(body.height, targetHeight, dt * 8f);
-                    body.center = new Vector3(0f, body.height * 0.5f, 0f);
+                    var prevHeight = body.height;
+                    var nextHeight = Mathf.MoveTowards(prevHeight, targetHeight, dt * 8f);
+                    body.height = nextHeight;
+                    body.center = new Vector3(0f, nextHeight * 0.5f, 0f);
+                    // Preserve diver torso height when expanding capsule on surfacing so surfacing never pops into air.
+                    if (IsSwimming && !IsGrounded)
+                    {
+                        var deltaH = nextHeight - prevHeight;
+                        var feetDrop = deltaH * 0.5f;
+                        if (feetDrop <= 0f || !TryFindGroundBelow(transform.position, out var floorY) || transform.position.y - feetDrop > floorY + 0.05f)
+                            transform.position -= Vector3.up * feetDrop;
+                    }
                 }
+            }
+
+            bodyY = transform.position.y + (body ? body.center.y : 0.9f);
+            IsAtSurface = IsSwimming && bodyY >= waterSurfaceY - 0.42f && !wantsDive;
+            if (cameraPivot)
+            {
+                var eyePosY = transform.position.y + currentCameraHeight;
+                UpdateUnderwater(IsBelowSurface(eyePosY, waterSurfaceY));
             }
 
             var vertical = (upPressed ? 1f : 0f) - (downPressed ? 1f : 0f);
@@ -329,7 +353,7 @@ namespace ReefRescue.Player
                 stats.landSprintDrain, stats.swimSprintDrain, stats.staminaRegen, stats.staminaRegenDelay, stats.exhaustedRecoverFraction);
 
             var vel = IsSwimming
-                ? SwimVelocity(input, vertical, upTriggered, dt)
+                ? SwimVelocity(input, vertical, upTriggered, downPressed, canExitToGround, dt)
                 : WalkVelocity(input, upTriggered, bodyY, dt);
 
             vel += knockbackVelocity;
@@ -353,6 +377,40 @@ namespace ReefRescue.Player
                 return false;
             }
             return true;
+        }
+
+        bool HasClimbableLedgeAhead(Vector3 feet)
+        {
+            var probeOrigin = feet + transform.forward * 0.85f + Vector3.up * 1.4f;
+            var count = Physics.RaycastNonAlloc(probeOrigin, Vector3.down, groundHits, 2.2f, groundMask, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+            {
+                var hit = groundHits[i];
+                if (!hit.collider || hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.point.y >= waterSurfaceY - 0.55f) return true;
+            }
+            return false;
+        }
+
+        public static bool WantsDiveFromSurface(bool downPressed, float pitchDegrees, float forwardInput) =>
+            downPressed || (pitchDegrees >= 22f && forwardInput > 0.15f);
+
+        public static bool CanExitWaterToGround(bool hasGroundBelow, float groundY, float standHeight, float surfaceY) =>
+            hasGroundBelow && groundY >= surfaceY - (standHeight * 0.5f + SwimEnterDepth + 0.18f);
+
+        public static float ComputeSurfaceVerticalVelocity(
+            float bodyY,
+            float targetSurfaceBodyY,
+            float currentVelY,
+            float surfaceBuoyancy,
+            bool wantsDive,
+            float desiredDiveVelY)
+        {
+            if (wantsDive) return Mathf.Min(desiredDiveVelY, -0.5f);
+            var restoring = Mathf.Clamp((targetSurfaceBodyY - bodyY) * surfaceBuoyancy, -3.5f, 2.2f);
+            if (bodyY >= targetSurfaceBodyY + 0.01f)
+                return Mathf.Min(0f, restoring, currentVelY * 0.35f);
+            return restoring;
         }
 
         public static bool ComputeDivingState(bool isSwimming, bool wasDiving, float bodyY, float surfaceY, float enterDepth, float exitDepth) =>
@@ -415,40 +473,60 @@ namespace ReefRescue.Player
             return PlanarVelocity(transform.rotation, input, speed) + Vector3.up * fallSpeed;
         }
 
-        Vector3 SwimVelocity(Vector2 input, float vertical, bool jumpTriggered, float dt)
+        Vector3 SwimVelocity(Vector2 input, float vertical, bool jumpTriggered, bool downPressed, bool canExitToGround, float dt)
         {
             fallSpeed = 0f;
             wasGrounded = false;
             var bodyY = transform.position.y + (body ? body.center.y : 0.9f);
-            var nearSurface = bodyY >= waterSurfaceY - 0.35f;
+            var atSurfaceZone = bodyY >= waterSurfaceY - 0.42f;
+            var wantsDive = WantsDiveFromSurface(downPressed, pitch, input.y);
 
             var boost = IsSprinting ? stats.swimBoostMultiplier : 1f;
             var horizontalSpeed = swimSpeed * SpeedMultiplier * boost;
 
-            var lookRot = cameraPivot ? Quaternion.Euler(pitch, transform.eulerAngles.y, 0f) : transform.rotation;
-            var forward3D = lookRot * Vector3.forward;
-            var right3D = transform.rotation * Vector3.right;
-            var inputLen = Mathf.Clamp01(input.magnitude);
-            var dir = inputLen > 1e-4f
-                ? (right3D * input.x + forward3D * input.y).normalized * inputLen
-                : Vector3.zero;
+            Vector3 desired;
+            var targetSurfaceBodyY = waterSurfaceY - 0.18f + 0.03f * Mathf.Sin(Time.time * 1.15f + transform.position.x * 0.16f);
 
-            var desired = dir * horizontalSpeed;
-            desired.y += vertical * verticalSwimSpeed * SpeedMultiplier * boost;
-
-            if (nearSurface)
+            if (atSurfaceZone && !wantsDive)
             {
-                var waveBobY = waterSurfaceY - 0.14f + 0.04f * Mathf.Sin(Time.time * 1.15f + transform.position.x * 0.16f);
-                if (desired.y > 0f && !jumpTriggered) desired.y = Mathf.Min(desired.y, 0.25f);
-                desired.y += (waveBobY - bodyY) * surfaceBuoyancy;
-                if (jumpTriggered && input.sqrMagnitude > 0.05f) desired.y = Mathf.Max(desired.y, 2.8f);
+                // Swim horizontally on the surface even when looking straight up at the sky.
+                desired = PlanarVelocity(transform.rotation, input, horizontalSpeed);
+                desired.y = ComputeSurfaceVerticalVelocity(bodyY, targetSurfaceBodyY, swimVelocity.y, surfaceBuoyancy, false, 0f);
+                if (jumpTriggered && canExitToGround && input.sqrMagnitude > 0.05f)
+                    desired.y = Mathf.Max(desired.y, 2.8f);
             }
-            else if (Mathf.Abs(desired.y) < 0.05f && input.sqrMagnitude < 0.02f)
+            else
             {
-                desired.y += Mathf.Sin(Time.time * hoverBobFrequency) * hoverBobAmplitude;
+                var lookRot = cameraPivot ? Quaternion.Euler(pitch, transform.eulerAngles.y, 0f) : transform.rotation;
+                var forward3D = lookRot * Vector3.forward;
+                var right3D = transform.rotation * Vector3.right;
+                var inputLen = Mathf.Clamp01(input.magnitude);
+                var dir = inputLen > 1e-4f
+                    ? (right3D * input.x + forward3D * input.y).normalized * inputLen
+                    : Vector3.zero;
+
+                desired = dir * horizontalSpeed;
+                desired.y += vertical * verticalSwimSpeed * SpeedMultiplier * boost;
+
+                if (atSurfaceZone && wantsDive)
+                {
+                    desired.y = ComputeSurfaceVerticalVelocity(
+                        bodyY,
+                        targetSurfaceBodyY,
+                        swimVelocity.y,
+                        surfaceBuoyancy,
+                        true,
+                        desired.y - (downPressed ? 0.6f : 0f));
+                }
+                else if (Mathf.Abs(desired.y) < 0.05f && input.sqrMagnitude < 0.02f)
+                {
+                    desired.y += Mathf.Sin(Time.time * hoverBobFrequency) * hoverBobAmplitude;
+                }
             }
 
             swimVelocity = StepSwimVelocity(swimVelocity, desired, swimAcceleration, waterDrag, dt);
+            if (atSurfaceZone && !wantsDive && !(jumpTriggered && canExitToGround) && bodyY >= targetSurfaceBodyY - 0.02f && swimVelocity.y > 0f)
+                swimVelocity.y = 0f;
             return swimVelocity;
         }
 

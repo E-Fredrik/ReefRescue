@@ -1261,6 +1261,7 @@
 }
 
 .minimap-card {
+    width: 236px;
     height: 236px;
     padding: 10px;
     align-items: center;
@@ -1268,9 +1269,9 @@
 }
 
 .minimap {
-    width: 212px;
-    height: 212px;
-    border-radius: 106px;
+    width: 214px;
+    height: 214px;
+    border-radius: 8px;
     overflow: hidden;
     border-width: 3px;
     border-color: rgba(191, 241, 238, 0.85);
@@ -1284,7 +1285,7 @@
 
 .minimap-north {
     position: absolute;
-    top: 6px;
+    top: 14px;
     font-size: 18px;
     color: rgb(255, 201, 60);
     -unity-text-outline-width: 1px;
@@ -1293,8 +1294,8 @@
 
 .minimap-hint {
     position: absolute;
-    right: 12px;
-    bottom: 8px;
+    right: 14px;
+    bottom: 14px;
     font-size: 14px;
     color: rgb(191, 241, 238);
     padding: 2px 8px;

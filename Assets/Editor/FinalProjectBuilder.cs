@@ -1334,9 +1334,46 @@ namespace ReefRescue.Editor
             }
         }
 
+        [MenuItem("Reef Rescue/Rebuild Zone1 To Zone2 Bridge")]
+        public static void RebuildZone1To2Bridge()
+        {
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/Main.unity", OpenSceneMode.Single);
+            try
+            {
+                var seabedBlend = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat");
+                var slopeMat = seabedBlend ? seabedBlend : AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
+                var caustics = AssetDatabase.LoadAssetAtPath<Material>(CausticsMatPath);
+                var bridgesRoot = GameObject.Find("GreyBox/ZoneBridges");
+                var existing = GameObject.Find("GreyBox/ZoneBridges/Zone1To2Slope");
+                if (existing) UnityEngine.Object.DestroyImmediate(existing);
+                var parent = bridgesRoot ? bridgesRoot.transform : GameObject.Find("GreyBox")?.transform;
+
+                CreateTransitionSlopeMesh(
+                    "Assets/_Game/Reef/Meshes/SM_Zone1To2Slope.asset",
+                    "Zone1To2Slope",
+                    parent,
+                    81f, 119f,
+                    -8.0f, -14.0f,
+                    96f,
+                    slopeMat,
+                    caustics,
+                    useSandPaletteUv: true);
+
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException("Failed saving Main.unity after rebuilding Zone1To2Slope.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[FinalProjectBuilder] RebuildZone1To2Bridge failed: {ex}");
+                throw;
+            }
+        }
+
         static void BuildTerrainBridges()
         {
-            var slopeMat = AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
+            var seabedBlend = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat");
+            var slopeMat = seabedBlend ? seabedBlend : AssetDatabase.LoadAssetAtPath<Material>(SlopeMatPath);
             var rockMat = AssetDatabase.LoadAssetAtPath<Material>(RockDropOffMatPath);
             var caustics = AssetDatabase.LoadAssetAtPath<Material>(CausticsMatPath);
 
@@ -1369,6 +1406,33 @@ namespace ReefRescue.Editor
                 useSandPaletteUv: false);
         }
 
+        static Collider[] FindSeabedCollidersNearZ(float centerZ)
+        {
+            var list = new List<Collider>();
+            foreach (var tf in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                if (tf.name != "P_Seabed_Lagoon") continue;
+                if (Mathf.Abs(tf.position.z - centerZ) <= 35f)
+                    list.AddRange(tf.GetComponentsInChildren<Collider>(true));
+            }
+            return list.ToArray();
+        }
+
+        static float SampleSeabedHeightAt(Collider[] cols, float x, float z, float fallbackY)
+        {
+            if (cols != null && cols.Length > 0)
+            {
+                var ray = new Ray(new Vector3(x, 5f, z), Vector3.down);
+                foreach (var c in cols)
+                {
+                    if (!c || !c.enabled) continue;
+                    if (c.Raycast(ray, out var hit, 40f))
+                        return hit.point.y;
+                }
+            }
+            return fallbackY;
+        }
+
         static void CreateTransitionSlopeMesh(
             string assetPath,
             string goName,
@@ -1382,13 +1446,17 @@ namespace ReefRescue.Editor
             Material causticsMat,
             bool useSandPaletteUv = false)
         {
-            const int nx = 24;
-            const int nz = 28;
+            const int nx = 32;
+            const int nz = 36;
             var verts = new Vector3[nx * nz];
             var norms = new Vector3[nx * nz];
             var uvs = new Vector2[nx * nz];
 
             var sandUvY = 0.225f;
+            var startCols = useSandPaletteUv ? FindSeabedCollidersNearZ(55f) : Array.Empty<Collider>();
+            var endCols = useSandPaletteUv ? FindSeabedCollidersNearZ(145f) : Array.Empty<Collider>();
+            Physics.SyncTransforms();
+
             if (useSandPaletteUv)
             {
                 var seabed = GameObject.Find("P_Seabed_Lagoon");
@@ -1412,17 +1480,43 @@ namespace ReefRescue.Editor
                 }
             }
 
+            var extendedStart = useSandPaletteUv ? zStart - 3.5f : zStart;
+            var extendedEnd = useSandPaletteUv ? zEnd + 3.5f : zEnd;
+
             for (var ix = 0; ix < nx; ix++)
             {
                 var ux = ix / (float)(nx - 1);
                 var x = Mathf.Lerp(-widthX * 0.5f, widthX * 0.5f, ux);
+                var zCrossStart = zStart - 0.8f + 0.9f * Mathf.Sin(x * 0.17f);
+                var zCrossEnd = zEnd + 0.8f + 0.9f * Mathf.Cos(x * 0.19f);
+
                 for (var iz = 0; iz < nz; iz++)
                 {
                     var uz = iz / (float)(nz - 1);
-                    var z = Mathf.Lerp(zStart, zEnd, uz);
-                    var s = uz * uz * (3f - 2f * uz);
+                    var z = Mathf.Lerp(extendedStart, extendedEnd, uz);
+                    var tRamp = Mathf.Clamp01((z - zStart) / Mathf.Max(0.1f, zEnd - zStart));
+                    var s = tRamp * tRamp * (3f - 2f * tRamp);
                     var y = Mathf.Lerp(yStart, yEnd, s)
-                          + Mathf.Sin(x * 0.12f + z * 0.1f) * Mathf.Sin(Mathf.PI * uz) * 0.25f;
+                          + Mathf.Sin(x * 0.12f + z * 0.1f) * Mathf.Sin(Mathf.PI * tRamp) * 0.25f;
+
+                    if (useSandPaletteUv)
+                    {
+                        if (z <= zStart + 4.5f)
+                        {
+                            var exact = SampleSeabedHeightAt(startCols, Mathf.Clamp(x, -35f, 35f), z, yStart);
+                            var blend = 1f - Mathf.SmoothStep(zStart + 1.5f, zStart + 4.5f, z);
+                            var tuck = z < zCrossStart ? Mathf.Lerp(0f, -0.18f, Mathf.SmoothStep(zCrossStart, extendedStart, z)) : 0.03f;
+                            y = Mathf.Lerp(y, exact + tuck, blend);
+                        }
+                        else if (z >= zEnd - 4.5f)
+                        {
+                            var exact = SampleSeabedHeightAt(endCols, Mathf.Clamp(x, -35f, 35f), z, yEnd);
+                            var blend = Mathf.SmoothStep(zEnd - 4.5f, zEnd - 1.5f, z);
+                            var tuck = z > zCrossEnd ? Mathf.Lerp(0f, -0.18f, Mathf.SmoothStep(zCrossEnd, extendedEnd, z)) : 0.03f;
+                            y = Mathf.Lerp(y, exact + tuck, blend);
+                        }
+                    }
+
                     var idx = ix * nz + iz;
                     verts[idx] = new Vector3(x, y, z);
                     norms[idx] = Vector3.up;

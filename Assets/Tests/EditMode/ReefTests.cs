@@ -1244,5 +1244,97 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0.5f, SoftParticles.Falloff(0.5f), 0.0001f);
             Assert.IsNotNull(SoftParticles.Dot);
         }
+
+        [Test]
+        public void SeabedMountainAndCoralShadersHaveDepthNormalsPass()
+        {
+            string[] shaders =
+            {
+                "Assets/_Game/Reef/Shaders/SeabedBlend.shader",
+                "Assets/_Game/Reef/Shaders/CoastalMountain.shader",
+                "Assets/_Game/Reef/Shaders/BeachSandSlope.shader",
+                "Assets/_Game/Reef/Shaders/CoralBlend.shader",
+            };
+            foreach (var path in shaders)
+            {
+                var src = System.IO.File.ReadAllText(path);
+                Assert.IsTrue(src.Contains("\"LightMode\" = \"DepthNormals\""), $"{path} must define a DepthNormals pass so URP SSAO populates _CameraDepthTexture");
+            }
+        }
+
+        [Test]
+        public void BeachSandWingsUseSeabedBlendAndCaustics()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                foreach (var name in new[] { "BeachSandWing_West", "BeachSandWing_East", "SeabedFlank_West", "SeabedFlank_East" })
+                {
+                    var go = FindInScene(scene, $"WorldBackdrop/CoastalTownAndHills/{name}");
+                    Assert.IsNotNull(go, $"{name} missing in Main.unity");
+                    var mr = go.GetComponent<MeshRenderer>();
+                    Assert.IsNotNull(mr);
+                    Assert.GreaterOrEqual(mr.sharedMaterials.Length, 2, $"{name} should use [M_SeabedBlend, M_Caustics]");
+                    Assert.AreEqual("M_SeabedBlend", mr.sharedMaterials[0].name);
+                    Assert.AreEqual("M_Caustics", mr.sharedMaterials[1].name);
+                }
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
+
+        [Test]
+        public void UnderwaterFogIsMurkierBeforeHealingAndClearsWhenHealed()
+        {
+            var baseDensity = Underwater.FogDensity(6f);
+            var murky = UnderwaterFog.EffectiveDensity(baseDensity, 0f, 1.52f, 0.44f);
+            var mid = UnderwaterFog.EffectiveDensity(baseDensity, 0.5f, 1.52f, 0.44f);
+            var clear = UnderwaterFog.EffectiveDensity(baseDensity, 1f, 1.52f, 0.44f);
+            Assert.Greater(murky, baseDensity);
+            Assert.Greater(murky, mid);
+            Assert.Less(clear, baseDensity);
+            Assert.Less(clear, mid);
+
+            Assert.AreEqual(ZoneId.Lagoon, UnderwaterFog.ResolveZoneAtZ(55f));
+            Assert.AreEqual(ZoneId.CoralGarden, UnderwaterFog.ResolveZoneAtZ(145f));
+            Assert.AreEqual(ZoneId.DropOff, UnderwaterFog.ResolveZoneAtZ(225f));
+        }
+
+        [Test]
+        public void KelpAndCoralGrowFromOceanFloorWithColorVariety()
+        {
+            var kelpFull = new Vector3(1.2f, 4.0f, 1.2f);
+            var k0 = ZoneHealedSequence.EvaluateKelpGrowthScale(kelpFull, 0f);
+            var kMid = ZoneHealedSequence.EvaluateKelpGrowthScale(kelpFull, 0.4f);
+            var k1 = ZoneHealedSequence.EvaluateKelpGrowthScale(kelpFull, 1f);
+            Assert.AreEqual(Vector3.zero, k0);
+            Assert.Greater(kMid.y / kelpFull.y, kMid.x / kelpFull.x, "Kelp shoots upward smoothly from ocean floor");
+            Assert.AreEqual(kelpFull.x, k1.x, 0.001f);
+            Assert.AreEqual(kelpFull.y, k1.y, 0.001f);
+
+            var coralRest = new Vector3(4f, -8f, 40f);
+            var coralFull = new Vector3(1f, 1.2f, 1f);
+            ZoneHealedSequence.EvaluateCoralFloorEmergence(coralFull, coralRest, 0f, 0.55f, out var cs0, out var cp0);
+            ZoneHealedSequence.EvaluateCoralFloorEmergence(coralFull, coralRest, 1f, 0.55f, out var cs1, out var cp1);
+            Assert.AreEqual(Vector3.zero, cs0);
+            Assert.Less(cp0.y, coralRest.y, "Unhealed coral starts tucked below ocean floor");
+            Assert.AreEqual(coralRest.y, cp1.y, 0.001f);
+            Assert.AreEqual(coralFull.y, cs1.y, 0.001f);
+
+            var floraSet = new HashSet<Color>();
+            for (var i = 0; i < 7; i++)
+                floraSet.Add(ZoneHealedSequence.EvaluateFloraTint(i, 1f));
+            Assert.GreaterOrEqual(floraSet.Count, 5);
+
+            var coralHues = new HashSet<float>();
+            for (var i = 0; i < 16; i++)
+            {
+                CoralHealth.ComputeVarietyTint(new Vector3(i * 3.1f, -8f, 40f + i * 2.3f), out _, out var hue);
+                coralHues.Add(hue);
+            }
+            Assert.GreaterOrEqual(coralHues.Count, 4, "Corals across reef positions should display diverse tropical hues");
+        }
     }
 }

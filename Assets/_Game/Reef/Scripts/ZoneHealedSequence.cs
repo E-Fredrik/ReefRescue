@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ReefRescue.Core;
+using ReefRescue.Creatures;
 using ReefRescue.Player;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -28,9 +29,31 @@ namespace ReefRescue.Reef
         static readonly int HealWaveOriginId = Shader.PropertyToID("_HealWaveOrigin");
         static readonly int HealWaveRadiusId = Shader.PropertyToID("_HealWaveRadius");
         static readonly int HealWaveColorId = Shader.PropertyToID("_HealWaveColor");
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        static readonly Color WiltedFloraColor = new Color(0.56f, 0.54f, 0.46f, 1f);
+        static readonly Color[] LushFloraPalette =
+        {
+            new Color(0.32f, 0.96f, 0.48f, 1f), // vibrant emerald
+            new Color(0.86f, 0.92f, 0.30f, 1f), // sunlit golden kelp
+            new Color(0.24f, 0.94f, 0.72f, 1f), // jade seafoam
+            new Color(0.58f, 1.00f, 0.34f, 1f), // chartreuse lime
+            new Color(0.92f, 0.64f, 0.34f, 1f), // warm copper dulse
+            new Color(0.20f, 0.80f, 0.52f, 1f), // deep sea-forest
+            new Color(0.96f, 0.52f, 0.58f, 1f), // coral fern red-kelp accent
+        };
 
         Transform[] growth = Array.Empty<Transform>();
         Vector3[] growthScales = Array.Empty<Vector3>();
+        Vector3[] growthRestPos = Array.Empty<Vector3>();
+        bool[] growthIsFlora = Array.Empty<bool>();
+        CoralHealth[] growthCorals = Array.Empty<CoralHealth>();
+        Renderer[][] growthRenderers = Array.Empty<Renderer[]>();
+
+        Transform[] forestStalks = Array.Empty<Transform>();
+        Vector3[] forestScales = Array.Empty<Vector3>();
+        Renderer[][] forestRenderers = Array.Empty<Renderer[]>();
 
         PlayableDirector director;
         CoralHealth[] corals;
@@ -38,6 +61,7 @@ namespace ReefRescue.Reef
         SwimController swim;
         DiverArms diverArms;
         Camera rigCam;
+        MaterialPropertyBlock floraBlock;
         bool played;
         float waveReach;
         SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
@@ -52,19 +76,45 @@ namespace ReefRescue.Reef
         public void Init()
         {
             director = GetComponent<PlayableDirector>();
-            corals = zone ? zone.GetComponentsInChildren<CoralHealth>() : Array.Empty<CoralHealth>();
+            corals = zone ? zone.GetComponentsInChildren<CoralHealth>(true) : Array.Empty<CoralHealth>();
             rigCam = cameraRig ? cameraRig.GetComponentInChildren<Camera>(true) : null;
             if (growthRoot && growth.Length == 0)
             {
                 growth = new Transform[growthRoot.childCount];
                 growthScales = new Vector3[growth.Length];
+                growthRestPos = new Vector3[growth.Length];
+                growthIsFlora = new bool[growth.Length];
+                growthCorals = new CoralHealth[growth.Length];
+                growthRenderers = new Renderer[growth.Length][];
                 for (var i = 0; i < growth.Length; i++)
                 {
-                    growth[i] = growthRoot.GetChild(i);
-                    growthScales[i] = growth[i].localScale;
+                    var child = growthRoot.GetChild(i);
+                    growth[i] = child;
+                    growthScales[i] = child.localScale;
+                    growthRestPos[i] = child.localPosition;
+                    growthCorals[i] = child.GetComponentInChildren<CoralHealth>(true);
+                    var n = child.name.ToLowerInvariant();
+                    growthIsFlora[i] = growthCorals[i] == null && (n.Contains("kelp") || n.Contains("grass") || child.GetComponentInChildren<SwayOffset>(true) != null);
+                    growthRenderers[i] = child.GetComponentsInChildren<Renderer>(true);
                 }
             }
-            waveReach = ReachToCover(waveOrigin ? waveOrigin.position : transform.position, corals, growth, Mathf.Max(waveEdgeSoftness, growDistance));
+            if (Application.isPlaying && zone && forestStalks.Length == 0)
+            {
+                var forestRoot = zone.transform.Find("KelpForests");
+                if (forestRoot)
+                {
+                    forestStalks = new Transform[forestRoot.childCount];
+                    forestScales = new Vector3[forestRoot.childCount];
+                    forestRenderers = new Renderer[forestRoot.childCount][];
+                    for (var i = 0; i < forestStalks.Length; i++)
+                    {
+                        forestStalks[i] = forestRoot.GetChild(i);
+                        forestScales[i] = forestStalks[i].localScale;
+                        forestRenderers[i] = forestStalks[i].GetComponentsInChildren<Renderer>(true);
+                    }
+                }
+            }
+            waveReach = ReachToCover(waveOrigin ? waveOrigin.position : transform.position, corals, growth, Mathf.Max(waveEdgeSoftness, growDistance, 7.5f));
             ApplyGrowth();
         }
 
@@ -83,17 +133,102 @@ namespace ReefRescue.Reef
         public static float GrowAmount(float distance, float waveRadius, float growDistance) =>
             Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((waveRadius - distance) / Mathf.Max(0.01f, growDistance)));
 
+        public static Vector3 EvaluateKelpGrowthScale(Vector3 fullScale, float t)
+        {
+            t = Mathf.Clamp01(t);
+            if (t <= 0.001f) return Vector3.zero;
+            var inv = 1f - t;
+            var easeY = 1f - inv * inv * inv;
+            var easeXZ = Mathf.Lerp(0.22f, 1f, Mathf.SmoothStep(0f, 1f, t));
+            return new Vector3(fullScale.x * easeXZ, fullScale.y * easeY, fullScale.z * easeXZ);
+        }
+
+        public static void EvaluateCoralFloorEmergence(
+            Vector3 fullScale,
+            Vector3 restLocalPos,
+            float t,
+            float sinkDepth,
+            out Vector3 scale,
+            out Vector3 localPos)
+        {
+            t = Mathf.Clamp01(t);
+            if (t <= 0.001f)
+            {
+                scale = Vector3.zero;
+                localPos = restLocalPos - Vector3.up * sinkDepth;
+                return;
+            }
+            var inv = 1f - t;
+            var rise = 1f - inv * inv * inv;
+            // Gentle 5% organic bloom overshoot that settles cleanly at 1.0
+            var overshoot = t + Mathf.Sin(t * Mathf.PI) * 0.06f * (1f - t * 0.5f);
+            var xzScale = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(overshoot));
+            var yScale = Mathf.Lerp(0.15f, 1f, rise);
+            scale = new Vector3(fullScale.x * xzScale, fullScale.y * yScale, fullScale.z * xzScale);
+            localPos = new Vector3(restLocalPos.x, restLocalPos.y - sinkDepth * (1f - rise), restLocalPos.z);
+        }
+
+        public static Color EvaluateFloraTint(int index, float healedT)
+        {
+            var palette = LushFloraPalette[Mathf.Abs(index) % LushFloraPalette.Length];
+            return Color.Lerp(WiltedFloraColor, palette, Mathf.Clamp01(healedT));
+        }
+
+        void ApplyFloraColor(Renderer[] renderers, int index, float healedT)
+        {
+            if (renderers == null || renderers.Length == 0) return;
+            floraBlock ??= new MaterialPropertyBlock();
+            var c = EvaluateFloraTint(index, healedT);
+            floraBlock.SetColor(BaseColorId, c);
+            floraBlock.SetColor(ColorId, c);
+            for (var r = 0; r < renderers.Length; r++)
+                if (renderers[r]) renderers[r].SetPropertyBlock(floraBlock);
+        }
+
         void ApplyGrowth()
         {
             var origin = waveOrigin ? waveOrigin.position : transform.position;
+            var effectiveGrow = Mathf.Max(growDistance, 7.5f);
+            var activeRadius = WaveRadius;
+
             for (var i = 0; i < growth.Length; i++)
             {
                 if (!growth[i]) continue;
                 var flat = growth[i].position - origin;
                 flat.y = 0f;
-                var amount = GrowAmount(flat.magnitude, WaveRadius, growDistance);
-                growth[i].localScale = growthScales[i] * amount;
-                growth[i].gameObject.SetActive(amount > 0.001f);
+                var amount = GrowAmount(flat.magnitude, activeRadius, effectiveGrow);
+
+                if (growthIsFlora != null && i < growthIsFlora.Length && growthIsFlora[i])
+                {
+                    growth[i].localPosition = growthRestPos[i];
+                    growth[i].localScale = EvaluateKelpGrowthScale(growthScales[i], amount);
+                    growth[i].gameObject.SetActive(amount > 0.001f);
+                    if (amount > 0.001f && growthRenderers != null && i < growthRenderers.Length)
+                        ApplyFloraColor(growthRenderers[i], i, amount);
+                }
+                else
+                {
+                    EvaluateCoralFloorEmergence(growthScales[i], growthRestPos[i], amount, 0.55f, out var cScale, out var cPos);
+                    growth[i].localPosition = cPos;
+                    growth[i].localScale = cScale;
+                    growth[i].gameObject.SetActive(amount > 0.001f);
+                    if (amount > 0.001f && growthCorals != null && i < growthCorals.Length && growthCorals[i])
+                        growthCorals[i].SetHealth(Mathf.Clamp01(amount * 1.25f));
+                }
+            }
+
+            for (var i = 0; i < forestStalks.Length; i++)
+            {
+                if (!forestStalks[i]) continue;
+                var flat = forestStalks[i].position - origin;
+                flat.y = 0f;
+                var amount = wave >= 0.999f ? 1f : GrowAmount(flat.magnitude, activeRadius, effectiveGrow);
+                var heightFactor = Mathf.Lerp(0.18f, 1.0f, 1f - Mathf.Pow(1f - amount, 3f));
+                var widthFactor = Mathf.Lerp(0.55f, 1.0f, Mathf.SmoothStep(0f, 1f, amount));
+                var baseScale = forestScales[i];
+                forestStalks[i].localScale = new Vector3(baseScale.x * widthFactor, baseScale.y * heightFactor, baseScale.z * widthFactor);
+                if (forestRenderers != null && i < forestRenderers.Length)
+                    ApplyFloraColor(forestRenderers[i], i + 3, Mathf.Max(healedLook, amount));
             }
         }
 
@@ -146,7 +281,24 @@ namespace ReefRescue.Reef
             if (rigCam) ActiveCameraResolver.Push(rigCam);
             CutsceneState.SetHudHidden(this, true);
             swayers = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include);
+            StageZoneFishArrival();
             director.Play();
+        }
+
+        void StageZoneFishArrival()
+        {
+            if (!zone) return;
+            var schools = FindObjectsByType<FishSchool>(FindObjectsInactive.Include);
+            var matched = new List<FishSchool>();
+            for (var i = 0; i < schools.Length; i++)
+            {
+                var s = schools[i];
+                if (s && s.Zone != null && s.Zone.Zone == zone.Zone)
+                    matched.Add(s);
+            }
+            var focus = waveOrigin ? waveOrigin.position : transform.position;
+            for (var i = 0; i < matched.Count; i++)
+                matched[i].BeginSwimInFromOutside(rigCam, focus, i, matched.Count);
         }
 
         public void StopNow()

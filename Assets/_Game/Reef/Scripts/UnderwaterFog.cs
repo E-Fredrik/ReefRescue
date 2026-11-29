@@ -13,6 +13,11 @@ namespace ReefRescue.Reef
         [SerializeField] private bool enableSuspendedParticles = true;
         [SerializeField] private GameObject[] hideWhenUnderwater = new GameObject[0];
         [SerializeField] private GameObject[] hideModelsWhenUnderwater = new GameObject[0];
+        [SerializeField] private float unhealedFogMultiplier = 1.52f;
+        [SerializeField] private float healedFogMultiplier = 0.44f;
+        [SerializeField] private Color unhealedFogTint = new Color(0.76f, 0.84f, 0.78f, 1f);
+        [SerializeField] private Color healedFogTint = new Color(0.92f, 1.12f, 1.16f, 1f);
+        [SerializeField] private float claritySmoothSpeed = 2.5f;
 
         bool underwater;
         bool surfaceFog;
@@ -27,12 +32,53 @@ namespace ReefRescue.Reef
         Camera activeCamera;
         ParticleSystem marineSnow;
         Material particleMaterial;
+        ZoneAtmosphere[] zoneAtmospheres = System.Array.Empty<ZoneAtmosphere>();
+        ZoneHealth[] zoneHealths = System.Array.Empty<ZoneHealth>();
+        float currentHealedClarity;
+
+        public static float EffectiveDensity(float baseDensity, float healedAmount, float unhealedMultiplier, float healedMultiplier) =>
+            baseDensity * Mathf.Lerp(unhealedMultiplier, healedMultiplier, Mathf.Clamp01(healedAmount));
+
+        public static ZoneId ResolveZoneAtZ(float worldZ) =>
+            worldZ < 100f ? ZoneId.Lagoon : (worldZ < 188f ? ZoneId.CoralGarden : ZoneId.DropOff);
 
         void Start()
         {
             if (!sun) sun = RenderSettings.sun;
+            CacheZones();
             var cam = ActiveCameraResolver.Current ?? viewer;
             if (enableSuspendedParticles && cam) CreateMarineSnow(cam);
+        }
+
+        void CacheZones()
+        {
+            zoneAtmospheres = FindObjectsByType<ZoneAtmosphere>(FindObjectsInactive.Include);
+            zoneHealths = FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include);
+        }
+
+        float ResolveHealedClarityAt(float worldZ)
+        {
+            var zone = ResolveZoneAtZ(worldZ);
+            if ((zoneAtmospheres == null || zoneAtmospheres.Length == 0) && (zoneHealths == null || zoneHealths.Length == 0))
+                CacheZones();
+
+            if (zoneAtmospheres != null)
+            {
+                foreach (var atm in zoneAtmospheres)
+                {
+                    if (atm && atm.Zone == zone)
+                        return atm.HealedAmount;
+                }
+            }
+            if (zoneHealths != null)
+            {
+                foreach (var zh in zoneHealths)
+                {
+                    if (zh && zh.Zone == zone)
+                        return zh.HealedOnce ? zh.Value : 0f;
+                }
+            }
+            return 0f;
         }
 
         void OnDisable() => LeaveWater();
@@ -161,6 +207,7 @@ namespace ReefRescue.Reef
             surfaceClearFlags = cam.clearFlags;
             surfaceBackground = cam.backgroundColor;
             if (sun) surfaceSunIntensity = sun.intensity;
+            currentHealedClarity = ResolveHealedClarityAt(cam.transform.position.z);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.ambientMode = AmbientMode.Flat;
@@ -170,12 +217,27 @@ namespace ReefRescue.Reef
 
         void Apply(Camera cam, float depth)
         {
-            var color = settings.FogColor(depth);
+            var targetClarity = ResolveHealedClarityAt(cam.transform.position.z);
+            currentHealedClarity = Mathf.MoveTowards(currentHealedClarity, targetClarity, Time.deltaTime * claritySmoothSpeed);
+
+            var baseColor = settings.FogColor(depth);
+            var tint = Color.Lerp(unhealedFogTint, healedFogTint, currentHealedClarity);
+            var color = new Color(
+                Mathf.Clamp01(baseColor.r * tint.r),
+                Mathf.Clamp01(baseColor.g * tint.g),
+                Mathf.Clamp01(baseColor.b * tint.b),
+                1f);
+
             RenderSettings.fogColor = color;
-            RenderSettings.fogDensity = settings.FogDensity(depth);
-            RenderSettings.ambientLight = settings.AmbientColor(depth);
+            RenderSettings.fogDensity = EffectiveDensity(settings.FogDensity(depth), currentHealedClarity, unhealedFogMultiplier, healedFogMultiplier);
+            RenderSettings.ambientLight = settings.AmbientColor(depth) * Mathf.Lerp(0.84f, 1.14f, currentHealedClarity);
             cam.backgroundColor = color;
-            if (sun) sun.intensity = surfaceSunIntensity * settings.SunBrightness(depth);
+            if (sun) sun.intensity = surfaceSunIntensity * settings.SunBrightness(depth) * Mathf.Lerp(0.82f, 1.15f, currentHealedClarity);
+            if (marineSnow)
+            {
+                var emission = marineSnow.emission;
+                emission.rateOverTime = Mathf.Lerp(72f, 22f, currentHealedClarity);
+            }
         }
 
         void LeaveWater()

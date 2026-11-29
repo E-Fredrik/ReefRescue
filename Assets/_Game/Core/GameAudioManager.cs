@@ -117,9 +117,18 @@ namespace ReefRescue.Core
             if (sfxSrc && clip) sfxSrc.PlayOneShot(clip, GameAudioSettings.ScaleSfx(vol));
         }
 
-        void OnJump() => PlaySfx(PlayerSounds.Jump, 0.55f);
+        void OnJump()
+        {
+            if (swim && (swim.IsUnderwater || swim.IsSwimming)) return;
+            PlaySfx(PlayerSounds.Jump, 0.55f);
+        }
 
-        void OnLand() => PlaySfx(PlayerSounds.Land, 0.6f);
+        void OnLand()
+        {
+            if (swim && (swim.IsSwimming || swim.IsUnderwater || swim.transform.position.y < swim.WaterSurfaceY - 0.12f))
+                return;
+            PlaySfx(PlayerSounds.Land, 0.6f);
+        }
 
         void OnWaterSplash(bool entered) =>
             PlaySfx(entered ? PlayerSounds.DiveSplash : PlayerSounds.SurfaceBreach, 0.72f);
@@ -212,41 +221,90 @@ namespace ReefRescue.Core
 
             if (!swim || swim.IsLocked || !swim.enabled) return;
 
-            if (swim.IsSwimming)
+            var moving = swim.MoveInput.sqrMagnitude > 0.05f || (swim.IsSwimming && swim.CurrentVelocity.sqrMagnitude > 0.25f);
+            var soundKind = ResolveMovementSoundKind(
+                swim.IsSwimming,
+                swim.IsUnderwater,
+                swim.IsGrounded,
+                moving,
+                swim.transform.position.y,
+                swim.WaterSurfaceY);
+
+            switch (soundKind)
             {
-                if (swim.MoveInput.sqrMagnitude > 0.05f)
-                {
+                case MovementSoundKind.UnderwaterSwim:
+                    stepTimer = 0.05f;
                     strokeTimer -= Time.deltaTime;
                     if (strokeTimer <= 0f)
                     {
-                        strokeTimer = swim.IsSprinting ? 0.45f : 0.72f;
-                        PlaySfx(PlayerSounds.SwimStroke, 0.48f);
+                        strokeTimer = swim.IsSprinting ? 0.58f : 0.88f;
+                        PlaySfx(PlayerSounds.SwimStroke, 0.52f);
                     }
-                }
-                if (swim.IsUnderwater)
-                {
-                    bubbleTimer -= Time.deltaTime;
-                    if (bubbleTimer <= 0f)
+                    break;
+                case MovementSoundKind.SurfaceSwim:
+                    stepTimer = 0.05f;
+                    strokeTimer -= Time.deltaTime;
+                    if (strokeTimer <= 0f)
                     {
-                        bubbleTimer = Random.Range(3.2f, 6.0f);
-                        PlaySfx(PlayerSounds.RegulatorBubble, 0.35f);
+                        strokeTimer = swim.IsSprinting ? 0.44f : 0.68f;
+                        PlaySfx(PlayerSounds.SurfaceStroke, 0.46f);
                     }
-                }
+                    break;
+                case MovementSoundKind.WaterWade:
+                    stepTimer -= Time.deltaTime;
+                    if (stepTimer <= 0f)
+                    {
+                        stepTimer = swim.IsSprinting ? 0.36f : 0.52f;
+                        PlaySfx(PlayerSounds.WaterWade, 0.42f);
+                    }
+                    break;
+                case MovementSoundKind.LandStep:
+                    stepTimer -= Time.deltaTime;
+                    if (stepTimer <= 0f)
+                    {
+                        stepTimer = swim.IsSprinting ? 0.30f : 0.46f;
+                        var isWood = IsStandingOnDock(swim.transform.position);
+                        PlaySfx(isWood ? PlayerSounds.WoodStep : PlayerSounds.SandStep, isWood ? 0.45f : 0.38f);
+                    }
+                    break;
+                default:
+                    stepTimer = 0.05f;
+                    break;
             }
-            else if (swim.IsGrounded && swim.MoveInput.sqrMagnitude > 0.05f)
+
+            if (swim.IsSwimming && swim.IsUnderwater)
             {
-                stepTimer -= Time.deltaTime;
-                if (stepTimer <= 0f)
+                bubbleTimer -= Time.deltaTime;
+                if (bubbleTimer <= 0f)
                 {
-                    stepTimer = swim.IsSprinting ? 0.30f : 0.46f;
-                    var isWood = IsStandingOnDock(swim.transform.position);
-                    PlaySfx(isWood ? PlayerSounds.WoodStep : PlayerSounds.SandStep, isWood ? 0.45f : 0.38f);
+                    bubbleTimer = Random.Range(3.2f, 6.0f);
+                    PlaySfx(PlayerSounds.RegulatorBubble, 0.35f);
                 }
             }
-            else
-            {
-                stepTimer = 0.05f;
-            }
+        }
+
+        public enum MovementSoundKind
+        {
+            None,
+            LandStep,
+            WaterWade,
+            SurfaceSwim,
+            UnderwaterSwim
+        }
+
+        public static MovementSoundKind ResolveMovementSoundKind(
+            bool isSwimming,
+            bool isUnderwater,
+            bool isGrounded,
+            bool isMoving,
+            float feetY,
+            float waterSurfaceY)
+        {
+            if (!isMoving) return MovementSoundKind.None;
+            if (isSwimming) return isUnderwater ? MovementSoundKind.UnderwaterSwim : MovementSoundKind.SurfaceSwim;
+            if (isUnderwater || feetY < waterSurfaceY - 0.08f)
+                return isGrounded ? MovementSoundKind.WaterWade : MovementSoundKind.None;
+            return isGrounded ? MovementSoundKind.LandStep : MovementSoundKind.None;
         }
 
         static bool IsStandingOnDock(Vector3 playerPos)
@@ -254,7 +312,7 @@ namespace ReefRescue.Core
             if (Physics.Raycast(playerPos + Vector3.up * 0.3f, Vector3.down, out var hit, 1.5f))
             {
                 var n = hit.collider.name.ToLowerInvariant();
-                if (n.Contains("dock") || n.Contains("ramp") || n.Contains("plank")) return true;
+                if (n.Contains("dock") || n.Contains("plank")) return true;
                 var p = hit.collider.transform.parent;
                 while (p)
                 {
