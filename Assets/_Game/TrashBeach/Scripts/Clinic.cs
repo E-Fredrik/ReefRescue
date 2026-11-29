@@ -13,6 +13,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] int fullHealCost = 60;
         [SerializeField] int minHealCost = 5;
         [SerializeField] float toastSeconds = 2.6f;
+        [SerializeField] string greeting = "Welcome. Take a breath. You're doing fine.";
 
         void Start()
         {
@@ -44,7 +45,7 @@ namespace ReefRescue.TrashBeach
 
         public string Prompt()
         {
-            if (!health || !NeedsHealing) return "[E] Pelangi Clinic · Health full";
+            if (!health || !NeedsHealing) return "[E] Talk to the clinic worker";
             var cost = CurrentCost;
             if (wallet && !wallet.CanAfford(cost)) return $"[E] Pelangi Clinic · Need {cost} coins";
             return $"[E] Heal at Clinic (+{MissingHealth} HP · {cost} coins)";
@@ -55,7 +56,7 @@ namespace ReefRescue.TrashBeach
             if (!health || !NeedsHealing)
             {
                 if (sfx) sfx.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
-                if (toast) toast.Show("Pelangi Bay Clinic", "You're already at full health.", toastSeconds, null, false);
+                if (toast) toast.Show("Pelangi Bay Clinic", greeting, toastSeconds, null, false);
                 return false;
             }
 

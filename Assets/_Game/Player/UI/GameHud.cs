@@ -63,9 +63,10 @@ namespace ReefRescue.Player
         Label promptText;
         Label warningTitle;
         Label warningSub;
-        Label tutorialArrow;
+        VisualElement tutorialIndicator;
+        Label tutorialIndicatorArrow;
+        Label tutorialIndicatorDistance;
         Label tutorialTitle;
-        Label tutorialDist;
         Label tutorialHint;
         Label tutorialKeys;
         Armor armor;
@@ -161,9 +162,10 @@ namespace ReefRescue.Player
             promptText = root.Q<Label>("prompt-text");
             warningTitle = root.Q<Label>("warning-title");
             warningSub = root.Q<Label>("warning-sub");
-            tutorialArrow = root.Q<Label>("tutorial-arrow");
+            tutorialIndicator = root.Q("tutorial-indicator");
+            tutorialIndicatorArrow = root.Q<Label>("tutorial-indicator-arrow");
+            tutorialIndicatorDistance = root.Q<Label>("tutorial-indicator-distance");
             tutorialTitle = root.Q<Label>("tutorial-title");
-            tutorialDist = root.Q<Label>("tutorial-dist");
             tutorialHint = root.Q<Label>("tutorial-hint");
             tutorialKeys = root.Q<Label>("tutorial-keys");
             chapter = root.Q("chapter");
@@ -260,7 +262,7 @@ namespace ReefRescue.Player
             chapterHide = chapter.schedule.Execute(() => chapter.RemoveFromClassList("show")).StartingIn(chapterHoldMs);
         }
 
-        public void ShowTutorial(string title, string hint, string keys, float distanceMeters, float signedAngleDeg, bool showDirection)
+        public void ShowTutorial(string title, string hint, string keys)
         {
             if (tutorialCard == null) return;
             tutorialCard.RemoveFromClassList("hidden");
@@ -271,21 +273,39 @@ namespace ReefRescue.Player
                 tutorialKeys.text = keys;
                 tutorialKeys.EnableInClassList("hidden", string.IsNullOrEmpty(keys));
             }
-            if (tutorialDist != null)
+        }
+
+        public void ShowTutorialIndicator(Vector2 viewport, bool offscreen, float distance, float opacity)
+        {
+            if (tutorialIndicator == null) return;
+            if (opacity <= 0f)
             {
-                tutorialDist.text = showDirection ? $"{Mathf.RoundToInt(distanceMeters)}m" : string.Empty;
-                tutorialDist.EnableInClassList("hidden", !showDirection);
+                HideTutorialIndicator();
+                return;
             }
-            if (tutorialArrow != null)
+
+            tutorialIndicator.RemoveFromClassList("hidden");
+            tutorialIndicator.EnableInClassList("tutorial-indicator-edge", offscreen);
+            tutorialIndicator.style.left = Length.Percent(viewport.x * 100f);
+            tutorialIndicator.style.top = Length.Percent((1f - viewport.y) * 100f);
+            tutorialIndicator.style.opacity = opacity;
+            if (tutorialIndicatorDistance != null)
+                tutorialIndicatorDistance.text = $"{Mathf.RoundToInt(distance)} m";
+            if (tutorialIndicatorArrow != null)
             {
-                tutorialArrow.EnableInClassList("hidden", !showDirection);
-                tutorialArrow.style.rotate = new Rotate(signedAngleDeg);
+                tutorialIndicatorArrow.EnableInClassList("hidden", !offscreen);
+                var parent = tutorialIndicator.parent.layout;
+                var offset = new Vector2((viewport.x - 0.5f) * parent.width, (viewport.y - 0.5f) * parent.height);
+                tutorialIndicatorArrow.style.rotate = new Rotate(Mathf.Atan2(offset.x, offset.y) * Mathf.Rad2Deg);
             }
         }
+
+        public void HideTutorialIndicator() => tutorialIndicator?.AddToClassList("hidden");
 
         public void HideTutorial()
         {
             if (tutorialCard != null) tutorialCard.AddToClassList("hidden");
+            HideTutorialIndicator();
         }
 
         public void SetIvanAir(bool visible, float normalized)

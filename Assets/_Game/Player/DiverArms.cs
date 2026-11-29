@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using ReefRescue.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 
 namespace ReefRescue.Player
 {
@@ -31,6 +32,11 @@ namespace ReefRescue.Player
         [SerializeField] float grabDuration = 0.44f;
         [SerializeField] float handScale = 1.24f;
         [SerializeField] float flinchDuration = 0.32f;
+        [SerializeField, Min(0.001f)] float firstPersonNearPlane = 0.005f;
+
+        Camera firstPersonCamera;
+        UniversalAdditionalCameraData worldData;
+        bool postProcessing;
 
         InputAction grab;
         PlayerHealth health;
@@ -90,6 +96,10 @@ namespace ReefRescue.Player
         {
             heldTorch = torch;
             heldCutter = cutter;
+            if (!firstPersonCamera) return;
+            var layer = LayerMask.NameToLayer("FirstPerson");
+            SetRendererLayer(torch, layer);
+            SetRendererLayer(cutter, layer);
         }
 
         public bool IsSeated { get; private set; }
@@ -107,6 +117,56 @@ namespace ReefRescue.Player
                 grab = actions.FindActionMap("Player", false)?.FindAction("Attack", false);
             if (swim) health = swim.GetComponent<PlayerHealth>();
             CacheRigTransforms();
+            ConfigureFirstPersonCamera();
+        }
+
+        void ConfigureFirstPersonCamera()
+        {
+            if (!animator) return;
+            var worldCamera = animator.GetComponentInParent<Camera>();
+            var layer = LayerMask.NameToLayer("FirstPerson");
+            if (!worldCamera || layer < 0) return;
+            var worldCameraData = worldCamera.GetUniversalAdditionalCameraData();
+            if (worldCameraData.cameraStack == null) return;
+
+            var firstPersonView = new GameObject("First Person Camera");
+            firstPersonView.transform.SetParent(worldCamera.transform, false);
+            firstPersonCamera = firstPersonView.AddComponent<Camera>();
+            firstPersonCamera.CopyFrom(worldCamera);
+            firstPersonCamera.cullingMask = 1 << layer;
+            firstPersonCamera.nearClipPlane = firstPersonNearPlane;
+            firstPersonCamera.useOcclusionCulling = false;
+
+            var firstPersonData = firstPersonCamera.GetUniversalAdditionalCameraData();
+            firstPersonData.renderType = CameraRenderType.Overlay;
+            firstPersonData.renderShadows = worldCameraData.renderShadows;
+            firstPersonData.antialiasing = worldCameraData.antialiasing;
+            firstPersonData.volumeLayerMask = worldCameraData.volumeLayerMask;
+            firstPersonData.volumeTrigger = worldCamera.transform;
+            worldCameraData.cameraStack.Add(firstPersonCamera);
+            worldCamera.cullingMask &= ~(1 << layer);
+            worldData = worldCameraData;
+            postProcessing = worldCameraData.renderPostProcessing;
+            SetOverlayActive(true);
+
+            SetRendererLayer(animator.transform, layer);
+            SetRendererLayer(heldTorch, layer);
+            SetRendererLayer(heldCutter, layer);
+        }
+
+        void SetOverlayActive(bool active)
+        {
+            if (!firstPersonCamera) return;
+            firstPersonCamera.enabled = active;
+            firstPersonCamera.GetUniversalAdditionalCameraData().renderPostProcessing = active && postProcessing;
+            worldData.renderPostProcessing = !active && postProcessing;
+        }
+
+        static void SetRendererLayer(Transform root, int layer)
+        {
+            if (!root || layer < 0) return;
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                renderer.gameObject.layer = layer;
         }
 
         void OnEnable()
@@ -290,6 +350,7 @@ namespace ReefRescue.Player
         public void SetArmsVisible(bool visible)
         {
             if (visible) ResetPose();
+            SetOverlayActive(visible);
             if (!animator) return;
             foreach (var r in animator.GetComponentsInChildren<Renderer>(true))
                 r.enabled = visible;

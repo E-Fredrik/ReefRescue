@@ -1053,12 +1053,33 @@
     margin-bottom: 4px;
 }
 
-.tutorial-arrow {
-    font-size: 26px;
-    color: rgb(255, 201, 60);
-    margin-right: 10px;
-    width: 22px;
-    flex-shrink: 0;
+.tutorial-indicator {
+    position: absolute;
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 7px;
+    background-color: rgba(11, 60, 93, 0.55);
+    border-width: 1px;
+    border-color: rgb(79, 195, 201);
+    border-radius: 8px;
+    translate: -50% -140%;
+}
+
+.tutorial-indicator-edge {
+    translate: -50% -50%;
+}
+
+.tutorial-indicator-arrow {
+    width: 14px;
+    margin-right: 2px;
+    font-size: 13px;
+    color: rgb(191, 241, 238);
+    -unity-text-align: middle-center;
+}
+
+.tutorial-indicator-distance {
+    font-size: 12px;
+    color: rgb(255, 255, 255);
     -unity-text-align: middle-center;
 }
 
@@ -1069,17 +1090,6 @@
     white-space: normal;
     font-size: 20px;
     color: rgb(255, 224, 130);
-}
-
-.tutorial-dist {
-    flex-shrink: 0;
-    font-size: 18px;
-    color: rgb(191, 241, 238);
-    margin-left: 8px;
-    padding: 1px 8px;
-    border-radius: 6px;
-    background-color: rgba(191, 241, 238, 0.14);
-    -unity-text-align: middle-right;
 }
 
 .tutorial-hint {

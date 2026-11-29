@@ -91,8 +91,8 @@ namespace ReefRescue.Editor
 
             var camGo = new GameObject("SpeedboatTransitCamera");
             camGo.transform.SetParent(transitGo.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 1.48f, -0.55f);
-            camGo.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
+            camGo.transform.localPosition = new Vector3(0f, 1.85f, -0.55f);
+            camGo.transform.localRotation = Quaternion.Euler(9f, 0f, 0f);
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 62f;
             cam.nearClipPlane = 0.2f;
@@ -106,7 +106,7 @@ namespace ReefRescue.Editor
 
             var wakeGo = new GameObject("WakeFoam");
             wakeGo.transform.SetParent(transitGo.transform, false);
-            wakeGo.transform.localPosition = new Vector3(0f, 0.1f, -2.8f);
+            wakeGo.transform.localPosition = new Vector3(0f, 0.1f, -3.12f);
             wakeGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var wakePs = wakeGo.AddComponent<ParticleSystem>();
             ConfigureWakeParticles(wakePs, wakeMat);

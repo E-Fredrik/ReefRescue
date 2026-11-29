@@ -112,13 +112,15 @@
             </ui:VisualElement>
             <ui:VisualElement name="tutorial-card" class="panel hud-card tutorial-card hidden" picking-mode="Ignore">
                 <ui:VisualElement class="tutorial-head" picking-mode="Ignore">
-                    <ui:Label name="tutorial-arrow" text="^" class="display tutorial-arrow" picking-mode="Ignore" />
                     <ui:Label name="tutorial-title" text="" class="display tutorial-title" picking-mode="Ignore" />
-                    <ui:Label name="tutorial-dist" text="" class="display tutorial-dist" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:Label name="tutorial-hint" text="" class="tutorial-hint" picking-mode="Ignore" />
                 <ui:Label name="tutorial-keys" text="" class="tutorial-keys" picking-mode="Ignore" />
             </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="tutorial-indicator" class="tutorial-indicator hidden" picking-mode="Ignore">
+            <ui:Label name="tutorial-indicator-arrow" text="↑" class="display tutorial-indicator-arrow hidden" picking-mode="Ignore" />
+            <ui:Label name="tutorial-indicator-distance" class="display tutorial-indicator-distance" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="chapter" class="panel chapter" picking-mode="Ignore">
             <ui:Label name="chapter-eyebrow" class="chapter-eyebrow" picking-mode="Ignore" />

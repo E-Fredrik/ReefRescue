@@ -225,6 +225,32 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void ClinicSeatCannotBeUsedThroughAWall()
+        {
+            var seatGo = new GameObject("Seat");
+            var wall = new GameObject("Wall");
+            try
+            {
+                seatGo.transform.position = new Vector3(0f, 500f, 0f);
+                var seat = seatGo.AddComponent<LifeguardChair>();
+                seat.ConfigureCustomSeat(Vector3.zero, Vector3.left, Vector3.left, "Sit", 0.76f, 2.3f, 95f, false, true);
+                var eye = seatGo.transform.position + new Vector3(2f, 1f, 0f);
+                Physics.SyncTransforms();
+                Assert.IsTrue(seat.HasClearView(eye));
+
+                wall.transform.position = seatGo.transform.position + new Vector3(1f, 1f, 0f);
+                wall.AddComponent<BoxCollider>().size = new Vector3(0.2f, 4f, 4f);
+                Physics.SyncTransforms();
+                Assert.IsFalse(seat.HasClearView(eye));
+            }
+            finally
+            {
+                Object.DestroyImmediate(seatGo);
+                Object.DestroyImmediate(wall);
+            }
+        }
+
+        [Test]
         public void WrongBinPaysPriceWithoutBonus()
         {
             var can = MakeType(BinType.Metal, 6);
@@ -1114,10 +1140,10 @@ namespace ReefRescue.Tests
                 var station = clinicGo.GetComponent<TrashStation>();
                 Assert.IsNotNull(station);
                 Assert.AreEqual(StationKind.Clinic, station.Kind);
-                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/Floor"));
-                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/Ramp"));
-                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/WallBack"));
-                Assert.IsNotNull(clinicGo.transform.Find("ClinicColliders/DoorHeader"));
+                foreach (var mesh in clinicGo.transform.Find("SM_PelangiClinic").GetComponentsInChildren<MeshFilter>(true))
+                    Assert.AreSame(mesh.sharedMesh, mesh.GetComponent<MeshCollider>()?.sharedMesh, mesh.name + " must be solid");
+                Assert.IsNotNull(clinicGo.transform.Find("ClinicWorker").GetComponent<Animator>().runtimeAnimatorController);
+                Assert.AreEqual(2, clinicGo.GetComponentsInChildren<LifeguardChair>(true).Length);
 
                 var collector = FindFirstInScene<TrashCollector>(scene);
                 Assert.IsNotNull(collector);
