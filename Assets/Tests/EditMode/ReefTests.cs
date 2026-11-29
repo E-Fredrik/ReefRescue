@@ -1095,6 +1095,17 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void MapArtDrawsSeaInTheBayAndLandAroundIt()
+        {
+            Assert.IsTrue(ReefRescue.Player.MapArt.IsWater(0f, 40f));
+            Assert.IsFalse(ReefRescue.Player.MapArt.IsWater(0f, -20f));
+            Assert.IsFalse(ReefRescue.Player.MapArt.IsWater(95f, 40f));
+            Assert.IsTrue(ReefRescue.Player.MapArt.IsTown(110f, -55f));
+            Assert.IsFalse(ReefRescue.Player.MapArt.IsTown(110f, 40f));
+            Assert.Less(ReefRescue.Player.MapArt.WaterColor(230f).g, ReefRescue.Player.MapArt.WaterColor(40f).g);
+        }
+
+        [Test]
         public void WorldMapScalesByTheSpan()
         {
             var uv = ReefRescue.Player.WorldMap.MapUv(new Vector3(150f, 0f, 75f), Vector2.zero, 300f);

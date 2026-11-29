@@ -1399,6 +1399,53 @@
     border-color: rgba(191, 241, 238, 0.6);
 }
 
+.map-pin {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    margin-left: -4.5px;
+    margin-top: -4.5px;
+    border-radius: 3px;
+    border-width: 2px;
+    border-color: rgb(255, 255, 255);
+}
+
+.map-pin.big {
+    width: 15px;
+    height: 15px;
+    margin-left: -7.5px;
+    margin-top: -7.5px;
+    border-radius: 5px;
+}
+
+.map-legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 760px;
+    margin-top: 12px;
+}
+
+.map-legend-entry {
+    flex-direction: row;
+    align-items: center;
+    margin: 2px 12px;
+}
+
+.map-legend-dot {
+    width: 15px;
+    height: 15px;
+    margin-right: 7px;
+    border-radius: 5px;
+    border-width: 2px;
+    border-color: rgb(255, 255, 255);
+}
+
+.map-legend-text {
+    font-size: 16px;
+    color: rgb(191, 241, 238);
+}
+
 .map-zone-label {
     position: absolute;
     translate: -50% -50%;

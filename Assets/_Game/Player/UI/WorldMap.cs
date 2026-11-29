@@ -1,9 +1,10 @@
+using System;
 using System.Collections.Generic;
 using ReefRescue.Core;
+using ReefRescue.Reef;
 using ReefRescue.TrashBeach;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.UIElements;
 
 namespace ReefRescue.Player
@@ -12,24 +13,52 @@ namespace ReefRescue.Player
     public class WorldMap : MonoBehaviour
     {
         [SerializeField] SwimController player;
-        [SerializeField] Vector2 worldMin = new Vector2(-60f, -60f);
-        [SerializeField] Vector2 worldMax = new Vector2(60f, 220f);
-        [SerializeField] int textureSize = 1024;
+        [SerializeField] Vector2 worldMin = new Vector2(-80f, -82f);
+        [SerializeField] Vector2 worldMax = new Vector2(80f, 270f);
+        [SerializeField] int textureSize = 768;
+        [SerializeField] float forestSpacing = 9f;
         [SerializeField] float minimapMeters = 80f;
-        [SerializeField] float captureHeight = 260f;
-        [SerializeField] Color backgroundColor = new Color(0.122f, 0.478f, 0.6f);
         [SerializeField] float trashRefreshSeconds = 0.25f;
         [SerializeField] string zoneOneLabel = "Zone 1 · Lagoon";
         [SerializeField] string zoneTwoLabel = "Zone 2 · Coral Garden";
         [SerializeField] string zoneThreeLabel = "Zone 3 · Drop-Off";
-        [SerializeField] Vector3 zoneOneLabelPosition = new Vector3(0f, 0f, 48f);
-        [SerializeField] Vector3 zoneTwoLabelPosition = new Vector3(0f, 0f, 145f);
-        [SerializeField] Vector3 zoneThreeLabelPosition = new Vector3(0f, 0f, 232f);
+        [SerializeField] Vector3 zoneOneLabelPosition = new Vector3(0f, 0f, 82f);
+        [SerializeField] Vector3 zoneTwoLabelPosition = new Vector3(0f, 0f, 180f);
+        [SerializeField] Vector3 zoneThreeLabelPosition = new Vector3(0f, 0f, 258f);
         [SerializeField] string beachLabel = "Pelangi Beach";
-        [SerializeField] Vector3 beachLabelPosition = new Vector3(0f, 0f, -20f);
-        [SerializeField] GameObject[] hideWhileCapturing = new GameObject[0];
-        [SerializeField] Material seabedMapMaterial;
-        [SerializeField] string seabedMeshPrefix = "SM_SeabedLagoon";
+        [SerializeField] Vector3 beachLabelPosition = new Vector3(-50f, 0f, -28f);
+        [SerializeField] Transform[] buildings = new Transform[0];
+        [SerializeField] Transform[] docks = new Transform[0];
+        [SerializeField] Transform[] treeGroups = new Transform[0];
+        [SerializeField] Place[] places = new Place[0];
+        [SerializeField] string cleanFormat = "{0} · {1}% clean";
+
+        [Serializable]
+        class Place
+        {
+            public string name;
+            public Transform target;
+            public Color color = Color.white;
+        }
+
+        static readonly Color Ink = new Color32(18, 50, 63, 255);
+        static readonly Color Wood = new Color32(176, 124, 78, 255);
+        static readonly Color Leaf = new Color32(43, 128, 96, 255);
+        static readonly Color Bleached = new Color32(244, 240, 230, 255);
+        static readonly Color[] Roofs =
+        {
+            new Color32(255, 122, 107, 255), new Color32(255, 179, 71, 255),
+            new Color32(31, 122, 153, 255), new Color32(244, 240, 230, 255),
+        };
+        static readonly Color[] Corals =
+        {
+            new Color32(255, 122, 107, 255), new Color32(255, 179, 71, 255),
+            new Color32(183, 132, 245, 255), new Color32(90, 209, 165, 255),
+        };
+
+        readonly List<(Label label, string name, ZoneId zone)> zoneLabels = new List<(Label, string, ZoneId)>();
+        ZoneHealth[] zones = Array.Empty<ZoneHealth>();
+        Color32[] pixels;
 
         readonly List<VisualElement> miniDots = new List<VisualElement>();
         readonly List<VisualElement> bigDots = new List<VisualElement>();
@@ -75,6 +104,7 @@ namespace ReefRescue.Player
             toggle.performed += OnToggle;
             toggle.Enable();
             TrashScanner.Changed += ClearDotsIfOff;
+            GameEvents.ZoneHealed += OnZoneHealed;
         }
 
         void OnDisable()
@@ -82,6 +112,7 @@ namespace ReefRescue.Player
             toggle.performed -= OnToggle;
             toggle.Disable();
             TrashScanner.Changed -= ClearDotsIfOff;
+            GameEvents.ZoneHealed -= OnZoneHealed;
             if (IsOpen) Close();
         }
 
@@ -94,77 +125,178 @@ namespace ReefRescue.Player
         void Start()
         {
             if (!player) player = FindFirstObjectByType<SwimController>();
-            Capture();
-            AddLabel(zoneOneLabel, zoneOneLabelPosition);
-            AddLabel(zoneTwoLabel, zoneTwoLabelPosition);
-            AddLabel(zoneThreeLabel, zoneThreeLabelPosition);
-            AddLabel(beachLabel, beachLabelPosition);
+            zones = FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include);
+            Paint();
+            AddZoneLabel(zoneOneLabel, ZoneId.Lagoon, zoneOneLabelPosition);
+            AddZoneLabel(zoneTwoLabel, ZoneId.CoralGarden, zoneTwoLabelPosition);
+            AddZoneLabel(zoneThreeLabel, ZoneId.DropOff, zoneThreeLabelPosition);
+            MakeLabel(beachLabel, beachLabelPosition);
+            AddPlaces();
         }
 
-        void AddLabel(string text, Vector3 where)
+        void OnZoneHealed(ZoneId zone) => Paint();
+
+        Label MakeLabel(string text, Vector3 where)
         {
-            if (bigWorld == null) return;
-            var uv = ToMap(where);
             var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("map-zone-label");
-            label.style.left = Length.Percent(uv.x * 100f);
-            label.style.top = Length.Percent((1f - uv.y) * 100f);
-            bigWorld.Insert(0, label);
+            Pin(label, where);
+            bigWorld?.Insert(0, label);
+            return label;
         }
 
-        void Capture()
+        void AddZoneLabel(string text, ZoneId zone, Vector3 where) =>
+            zoneLabels.Add((MakeLabel(text, where), text, zone));
+
+        void Pin(VisualElement element, Vector3 where)
         {
-            var target = RenderTexture.GetTemporary(textureSize, textureSize, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var go = new GameObject("MapCaptureCamera");
-            var cam = go.AddComponent<Camera>();
-            var centre = Origin + Vector2.one * Span * 0.5f;
-            go.transform.SetPositionAndRotation(new Vector3(centre.x, captureHeight, centre.y), Quaternion.Euler(90f, 0f, 0f));
-            cam.orthographic = true;
-            cam.orthographicSize = Span * 0.5f;
-            cam.aspect = 1f;
-            cam.nearClipPlane = 1f;
-            cam.farClipPlane = captureHeight + 80f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = backgroundColor;
-            cam.targetTexture = target;
-            var data = go.AddComponent<UniversalAdditionalCameraData>();
-            data.renderPostProcessing = false;
-            data.renderShadows = false;
-            var fog = RenderSettings.fog;
-            RenderSettings.fog = false;
-            var hidden = new List<GameObject>();
-            foreach (var h in hideWhileCapturing)
-                if (h && h.activeSelf)
+            var uv = ToMap(where);
+            element.style.left = Length.Percent(uv.x * 100f);
+            element.style.top = Length.Percent((1f - uv.y) * 100f);
+        }
+
+        void AddPlaces()
+        {
+            var legend = bigScreen?.Q("bigmap-legend");
+            foreach (var place in places)
+            {
+                if (place == null || !place.target) continue;
+                foreach (var world in new[] { miniWorld, bigWorld })
                 {
-                    h.SetActive(false);
-                    hidden.Add(h);
+                    if (world == null) continue;
+                    var pin = Dot("map-pin", place.color);
+                    pin.EnableInClassList("big", world == bigWorld);
+                    Pin(pin, place.target.position);
+                    world.Add(pin);
                 }
-            var swapped = new List<(Renderer renderer, Material[] materials)>();
-            if (seabedMapMaterial)
-                foreach (var filter in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
-                {
-                    if (!filter.sharedMesh || !filter.sharedMesh.name.StartsWith(seabedMeshPrefix)) continue;
-                    var r = filter.GetComponent<Renderer>();
-                    if (!r) continue;
-                    swapped.Add((r, r.sharedMaterials));
-                    r.sharedMaterials = new[] { seabedMapMaterial };
-                }
-            cam.Render();
-            foreach (var (r, materials) in swapped) r.sharedMaterials = materials;
-            foreach (var h in hidden) h.SetActive(true);
-            RenderSettings.fog = fog;
-            cam.targetTexture = null;
-            Destroy(go);
-            var previous = RenderTexture.active;
-            RenderTexture.active = target;
-            mapTexture = new Texture2D(textureSize, textureSize, TextureFormat.RGB24, false) { name = "WorldMap", wrapMode = TextureWrapMode.Clamp };
-            mapTexture.ReadPixels(new Rect(0, 0, textureSize, textureSize), 0, 0);
+                if (legend == null || legend.Q(place.name) != null) continue;
+                var entry = new VisualElement { name = place.name, pickingMode = PickingMode.Ignore };
+                entry.AddToClassList("map-legend-entry");
+                entry.Add(Dot("map-legend-dot", place.color));
+                var text = new Label(place.name) { pickingMode = PickingMode.Ignore };
+                text.AddToClassList("map-legend-text");
+                entry.Add(text);
+                legend.Add(entry);
+            }
+        }
+
+        static VisualElement Dot(string className, Color color)
+        {
+            var dot = new VisualElement { pickingMode = PickingMode.Ignore };
+            dot.AddToClassList(className);
+            dot.style.backgroundColor = color;
+            return dot;
+        }
+
+        void RefreshZoneLabels()
+        {
+            foreach (var (label, name, zone) in zoneLabels)
+                foreach (var health in zones)
+                    if (health && health.Zone == zone)
+                        label.text = string.Format(cleanFormat, name, Mathf.FloorToInt(health.Value * 100f + 0.001f));
+        }
+
+        void Paint()
+        {
+            var metresPerPixel = Span / textureSize;
+            if (pixels == null || pixels.Length != textureSize * textureSize)
+                pixels = new Color32[textureSize * textureSize];
+            for (var py = 0; py < textureSize; py++)
+            {
+                var z = Origin.y + (py + 0.5f) * metresPerPixel;
+                for (var px = 0; px < textureSize; px++)
+                    pixels[py * textureSize + px] = MapArt.Terrain(Origin.x + (px + 0.5f) * metresPerPixel, z);
+            }
+            PaintLand();
+            PaintCorals();
+            if (!mapTexture)
+                mapTexture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false) { name = "WorldMap", wrapMode = TextureWrapMode.Clamp };
+            mapTexture.SetPixels32(pixels);
             mapTexture.Apply();
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(target);
             var background = new StyleBackground(mapTexture);
             if (miniWorld != null) miniWorld.style.backgroundImage = background;
             if (bigWorld != null) bigWorld.style.backgroundImage = background;
+        }
+
+        void PaintLand()
+        {
+            PaintForest();
+            foreach (var group in treeGroups)
+                if (group)
+                    foreach (Transform tree in group)
+                    {
+                        Disc(tree.position + new Vector3(0.7f, 0f, -0.7f), 1.9f, Ink, 0.3f);
+                        Disc(tree.position, 1.8f, Leaf, 1f);
+                    }
+            var roof = 0;
+            foreach (var building in buildings)
+                if (building) Block(building, Roofs[roof++ % Roofs.Length]);
+            foreach (var dock in docks)
+                if (dock) Block(dock, Wood);
+        }
+
+        void PaintForest()
+        {
+            var random = new System.Random(11);
+            for (var z = Origin.y; z < Origin.y + Span; z += forestSpacing)
+                for (var x = Origin.x; x < Origin.x + Span; x += forestSpacing)
+                {
+                    var spot = new Vector3(x + (float)random.NextDouble() * forestSpacing, 0f, z + (float)random.NextDouble() * forestSpacing);
+                    if (Mathf.Abs(spot.x) < MapArt.CoastHalfWidth(spot.z) + 6f || MapArt.IsTown(spot.x, spot.z - 4f) || random.NextDouble() < 0.45) continue;
+                    Disc(spot + new Vector3(0.8f, 0f, -0.8f), 2f, Ink, 0.25f);
+                    Disc(spot, 1.8f, Leaf, 0.85f);
+                }
+        }
+
+        void PaintCorals()
+        {
+            var index = 0;
+            foreach (var health in zones)
+            {
+                if (!health) continue;
+                foreach (var coral in health.GetComponentsInChildren<CoralHealth>(true))
+                {
+                    var color = Color.Lerp(Bleached, Corals[index++ % Corals.Length], health.Value >= 0.999f ? 1f : 0.2f);
+                    Disc(coral.transform.position, 1.5f, Ink, 0.35f);
+                    Disc(coral.transform.position, 1.05f, color, 1f);
+                }
+            }
+        }
+
+        void Block(Transform root, Color fill)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            Box(bounds.min + new Vector3(0.9f, 0f, -0.9f), bounds.max + new Vector3(0.9f, 0f, -0.9f), Ink, 0.3f);
+            Box(bounds.min, bounds.max, Ink, 0.75f);
+            var inset = new Vector3(0.6f, 0f, 0.6f);
+            Box(bounds.min + inset, bounds.max - inset, fill, 1f);
+        }
+
+        void Box(Vector3 min, Vector3 max, Color color, float opacity)
+        {
+            var from = ToMap(min) * textureSize;
+            var to = ToMap(max) * textureSize;
+            for (var y = Mathf.Max(0, Mathf.RoundToInt(from.y)); y < Mathf.Min(textureSize, Mathf.RoundToInt(to.y)); y++)
+                for (var x = Mathf.Max(0, Mathf.RoundToInt(from.x)); x < Mathf.Min(textureSize, Mathf.RoundToInt(to.x)); x++)
+                    Blend(x, y, color, opacity);
+        }
+
+        void Disc(Vector3 world, float radius, Color color, float opacity)
+        {
+            var centre = ToMap(world) * textureSize;
+            var r = radius / Span * textureSize;
+            for (var y = Mathf.Max(0, Mathf.FloorToInt(centre.y - r)); y <= Mathf.Min(textureSize - 1, Mathf.CeilToInt(centre.y + r)); y++)
+                for (var x = Mathf.Max(0, Mathf.FloorToInt(centre.x - r)); x <= Mathf.Min(textureSize - 1, Mathf.CeilToInt(centre.x + r)); x++)
+                    Blend(x, y, color, opacity * Mathf.Clamp01(r - Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), centre) + 0.5f));
+        }
+
+        void Blend(int x, int y, Color color, float opacity)
+        {
+            var i = y * textureSize + x;
+            pixels[i] = Color.Lerp(pixels[i], color, opacity);
         }
 
         static VisualElement MakeArrow(string classes)
@@ -206,6 +338,7 @@ namespace ReefRescue.Player
             if (IsOpen || bigScreen == null) return;
             IsOpen = true;
             ModalUiCoordinator.Register(this, Close);
+            RefreshZoneLabels();
             bigScreen.RemoveFromClassList("hidden");
             bigScreen.schedule.Execute(() => bigScreen.EnableInClassList("open", IsOpen)).StartingIn(16);
             nextTrashRefresh = 0f;
