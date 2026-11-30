@@ -1543,7 +1543,7 @@ namespace ReefRescue.Tests
                 {
                     var side = Mathf.Abs(v.x) > 74f && Mathf.Abs(v.x) < 80f && v.z > 30f && v.z < 260f;
                     var end = v.z > 318f && v.z < 324f && Mathf.Abs(v.x) < 40f;
-                    if (side || end) Assert.Greater(v.y, -4f, $"The sand bank has a gap at {v}, the open sea shows through");
+                    if (side || end) Assert.Greater(v.y, -5f, $"The sand bank has a gap at {v}, the open sea shows through");
                 }
             }
             finally

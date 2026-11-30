@@ -25,7 +25,16 @@ namespace ReefRescue.Editor
         const float PlayEndZ = 270f;
         const float SurroundStartZ = 24f;
         const float SurroundMeshStartZ = -12f;
-        public const float BankTop = -1.6f;
+        const float RampTop = -1.6f;
+        const float GridMinX = -300f;
+        const float GridMaxX = 300f;
+        const float GridMaxZ = 522f;
+        const float GridStep = 3f;
+        static int gridNx;
+        static int gridNz;
+        static float[] mountainDistance;
+        static float[] mountainSurface;
+        static List<Bounds> boats;
 
         static readonly (string prefab, float weight, Vector2 scale)[] Pool =
         {
@@ -143,15 +152,6 @@ namespace ReefRescue.Editor
             return Mathf.Lerp(values[a], values[b], f - a);
         }
 
-        public static float RiseAndHills(float edgeHeight, float x, float z, float d)
-        {
-            var riseLength = Mathf.Max(14f, (BankTop - edgeHeight) * 1.4f);
-            var rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / riseLength));
-            var hills = (Mathf.PerlinNoise(x * 0.03f + 31f, z * 0.03f + 7f) - 0.5f) * 2.4f + (Mathf.PerlinNoise(x * 0.09f, z * 0.09f) - 0.5f) * 0.8f;
-            var y = Mathf.Lerp(edgeHeight - 0.15f, BankTop - 0.4f, rise) + hills * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / 20f));
-            return Mathf.Min(y, BankTop);
-        }
-
         static float OutsideDistance(float x, float z, out float edgeHeight)
         {
             var zc = Mathf.Clamp(z, SurroundStartZ, ScanEndZ) - SurroundStartZ;
@@ -166,12 +166,84 @@ namespace ReefRescue.Editor
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
-        static float SurroundHeight(float x, float z)
+        static bool IsMountain(Collider c) =>
+            c.TryGetComponent<MeshRenderer>(out var r) && r.sharedMaterial && r.sharedMaterial.name == "M_PelangiMountain";
+
+        static bool IsShoreSand(string colliderName) =>
+            colliderName.StartsWith("BeachSandWing") || colliderName == "SM_BeachSand" || colliderName == "Slope";
+
+        static void BuildMountainField()
         {
+            gridNx = Mathf.RoundToInt((GridMaxX - GridMinX) / GridStep) + 1;
+            gridNz = Mathf.RoundToInt((GridMaxZ - SurroundMeshStartZ) / GridStep) + 1;
+            mountainDistance = new float[gridNx * gridNz];
+            mountainSurface = new float[gridNx * gridNz];
+            for (var ix = 0; ix < gridNx; ix++)
+            for (var iz = 0; iz < gridNz; iz++)
+            {
+                var i = ix * gridNz + iz;
+                var top = float.NegativeInfinity;
+                foreach (var hit in Physics.RaycastAll(new Vector3(GridMinX + ix * GridStep, 150f, SurroundMeshStartZ + iz * GridStep), Vector3.down, 170f, ~0, QueryTriggerInteraction.Ignore))
+                    if (IsMountain(hit.collider)) top = Mathf.Max(top, hit.point.y);
+                mountainDistance[i] = float.IsNegativeInfinity(top) ? float.PositiveInfinity : 0f;
+                mountainSurface[i] = float.IsNegativeInfinity(top) ? 0f : top;
+            }
+            var diagonal = GridStep * 1.4142f;
+            void Relax(int ix, int iz, int nx, int nz, float cost)
+            {
+                if (nx < 0 || nz < 0 || nx >= gridNx || nz >= gridNz) return;
+                var i = ix * gridNz + iz;
+                var n = nx * gridNz + nz;
+                if (mountainDistance[n] + cost >= mountainDistance[i]) return;
+                mountainDistance[i] = mountainDistance[n] + cost;
+                mountainSurface[i] = mountainSurface[n];
+            }
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var ix = 0; ix < gridNx; ix++)
+                for (var iz = 0; iz < gridNz; iz++)
+                {
+                    Relax(ix, iz, ix - 1, iz - 1, diagonal);
+                    Relax(ix, iz, ix - 1, iz, GridStep);
+                    Relax(ix, iz, ix - 1, iz + 1, diagonal);
+                    Relax(ix, iz, ix, iz - 1, GridStep);
+                }
+                for (var ix = gridNx - 1; ix >= 0; ix--)
+                for (var iz = gridNz - 1; iz >= 0; iz--)
+                {
+                    Relax(ix, iz, ix + 1, iz + 1, diagonal);
+                    Relax(ix, iz, ix + 1, iz, GridStep);
+                    Relax(ix, iz, ix + 1, iz - 1, diagonal);
+                    Relax(ix, iz, ix, iz + 1, GridStep);
+                }
+            }
+        }
+
+        static float SurroundHeight(int ix, int iz)
+        {
+            var x = GridMinX + ix * GridStep;
+            var z = SurroundMeshStartZ + iz * GridStep;
             var floor = FloorAt(x, z);
             if (floor.HasValue) return floor.Value - 0.3f;
-            var d = OutsideDistance(x, z, out var edgeHeight);
-            return RiseAndHills(edgeHeight, x, z, d);
+            var i = ix * gridNz + iz;
+            float y;
+            if (mountainDistance[i] <= 0f)
+            {
+                y = Mathf.Min(mountainSurface[i] - 0.3f, RampTop);
+            }
+            else
+            {
+                var d = OutsideDistance(x, z, out var edgeHeight);
+                var t = d / (d + mountainDistance[i]);
+                var hills = (Mathf.PerlinNoise(x * 0.03f + 31f, z * 0.03f + 7f) - 0.5f) * 3f + (Mathf.PerlinNoise(x * 0.09f, z * 0.09f) - 0.5f) * 1f;
+                y = Mathf.Lerp(edgeHeight - 0.15f, RampTop, Mathf.SmoothStep(0f, 1f, t)) + hills * 4f * t * (1f - t);
+                y = Mathf.Min(y, RampTop);
+            }
+            foreach (var hit in Physics.RaycastAll(new Vector3(x, 20f, z), Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
+                if (IsShoreSand(hit.collider.name)) y = Mathf.Min(y, hit.point.y - 0.3f);
+            foreach (var boat in boats)
+                if (x > boat.min.x - 3f && x < boat.max.x + 3f && z > boat.min.z - 3f && z < boat.max.z + 3f) y = Mathf.Min(y, boat.min.y - 1.2f);
+            return y;
         }
 
         static float OutsideDistance(float x, float z) => OutsideDistance(x, z, out _);
@@ -267,17 +339,27 @@ namespace ReefRescue.Editor
 
         static void BuildSurround()
         {
-            const float minX = -300f, maxX = 300f, maxZ = 522f, step = 3f;
+            var tempColliders = new List<MeshCollider>();
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!r.sharedMaterial || r.sharedMaterial.name != "M_PelangiMountain" || r.GetComponent<Collider>()) continue;
+                var mc = r.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = r.GetComponent<MeshFilter>().sharedMesh;
+                tempColliders.Add(mc);
+            }
+            Physics.SyncTransforms();
+            boats = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                .Where(r => r.name is "SM_PelangiFerry" or "SM_BaySpeedboat" or "SM_BaySailboat" or "SM_HarborMotorboat")
+                .Select(r => r.bounds).ToList();
+            BuildMountainField();
             SampleEdges();
-            var nx = Mathf.RoundToInt((maxX - minX) / step) + 1;
-            var nz = Mathf.RoundToInt((maxZ - SurroundMeshStartZ) / step) + 1;
+            var nx = gridNx;
+            var nz = gridNz;
             var verts = new Vector3[nx * nz];
             for (var ix = 0; ix < nx; ix++)
             for (var iz = 0; iz < nz; iz++)
             {
-                var x = minX + ix * step;
-                var z = SurroundMeshStartZ + iz * step;
-                verts[ix * nz + iz] = new Vector3(x, SurroundHeight(x, z), z);
+                verts[ix * nz + iz] = new Vector3(GridMinX + ix * GridStep, SurroundHeight(ix, iz), SurroundMeshStartZ + iz * GridStep);
             }
             var tris = new List<int>((nx - 1) * (nz - 1) * 6);
             for (var ix = 0; ix < nx - 1; ix++)
@@ -323,6 +405,7 @@ namespace ReefRescue.Editor
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             var oldDecor = go.transform.Find("SurroundDecor");
             if (oldDecor) Object.DestroyImmediate(oldDecor.gameObject);
+            foreach (var mc in tempColliders) Object.DestroyImmediate(mc);
             Physics.SyncTransforms();
         }
 
@@ -334,6 +417,8 @@ namespace ReefRescue.Editor
             var parent = new GameObject("SurroundDecor").transform;
             parent.SetParent(surround.transform, false);
             var placed = new List<Vector3>();
+            var ground = surround.AddComponent<MeshCollider>();
+            ground.sharedMesh = surround.GetComponent<MeshFilter>().sharedMesh;
             for (var x = -PlayEdgeX - 45f; x <= PlayEdgeX + 45f; x += 4.2f)
             for (var z = SurroundStartZ + 4f; z <= PlayEndZ + 32f; z += 4.2f)
             {
@@ -344,15 +429,16 @@ namespace ReefRescue.Editor
                 if (d < 2f || d > 32f || Mathf.Abs(px) < 43f && pz < PlayEndZ) continue;
                 if (Mathf.PerlinNoise(px * 0.08f + 61f, pz * 0.08f + 13f) < 0.33f) continue;
                 if (rng.NextDouble() < d / 45f) continue;
-                var y = SurroundHeight(px, pz);
-                if (y > BankTop - 2f) continue;
-                var point = new Vector3(px, y, pz);
+                if (!ground.Raycast(new Ray(new Vector3(px, 20f, pz), Vector3.down), out var hit, 80f)) continue;
+                if (hit.normal.y < 0.85f || hit.point.y > -3f) continue;
+                var point = hit.point;
                 var roll = rng.NextDouble();
                 var pick = roll < 0.45 ? rng.Next(0, 3) : roll < 0.75 ? 8 : 3;
                 if (pick == 8 && d > 10f) pick = rng.Next(0, 3);
                 if (pick == 3 && rng.NextDouble() < 0.5) pick = rng.Next(0, 3);
-                Place(prefabs[pick], Pool[pick], parent, point, Vector3.up, placed, null, rng);
+                Place(prefabs[pick], Pool[pick], parent, point, hit.normal, placed, null, rng);
             }
+            Object.DestroyImmediate(ground);
             foreach (var collider in parent.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
             Debug.Log($"REEFDECOR surround placed {placed.Count}");
             return placed.Count;
