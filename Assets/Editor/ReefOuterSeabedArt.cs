@@ -110,7 +110,7 @@ namespace ReefRescue.Editor
                     if (world.z < 0.5f) continue;
                     var lagoon = FloorAt(side * 37f, world.z);
                     if (!lagoon.HasValue) continue;
-                    world.y = lagoon.Value - 0.6f;
+                    world.y = lagoon.Value - Mathf.Lerp(0.02f, 0.6f, Mathf.InverseLerp(-0.5f, -2.5f, lagoon.Value));
                     verts[i] = wing.transform.InverseTransformPoint(world);
                 }
                 mesh.vertices = verts;
