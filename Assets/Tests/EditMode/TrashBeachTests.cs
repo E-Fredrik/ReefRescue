@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Player;
@@ -1236,17 +1237,26 @@ namespace ReefRescue.Tests
 
                 var townRoot = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills");
                 Assert.IsNotNull(townRoot, "CoastalTownAndHills missing");
+                var districts = townRoot.transform.Find("TownSkyline/TownDistricts");
+                Assert.IsNotNull(districts);
+                Assert.GreaterOrEqual(districts.childCount, 5);
                 var cityCount = 0;
-                foreach (var child in townRoot.GetComponentsInChildren<Transform>(true))
-                    if (child.name.StartsWith("CityRow")) cityCount++;
-                Assert.GreaterOrEqual(cityCount, 30, "Expected dense multi-row city behind shops");
+                foreach (var child in districts.GetComponentsInChildren<Transform>(true))
+                    if (child.name.StartsWith("Building_")) cityCount++;
+                Assert.GreaterOrEqual(cityCount, 30, "Expected a full town with distinct districts");
+                Assert.IsNotNull(districts.Find("CivicSquare/PelangiClockHall"));
+                Assert.GreaterOrEqual(townRoot.transform.Find("TownSkyline/TownStreets").childCount, 7);
 
                 var mountainsRoot = FindInScene(scene, "WorldBackdrop/MountainBackdrop");
                 Assert.IsNotNull(mountainsRoot, "MountainBackdrop missing");
-                var mountainCount = 0;
-                foreach (Transform child in mountainsRoot.transform)
-                    if (child.name.Contains("Mountain") || child.name.Contains("HorizonIsland")) mountainCount++;
-                Assert.GreaterOrEqual(mountainCount, 15, "Expected mountains behind city, headlands, and horizon");
+                var ridgeLandscape = mountainsRoot.transform.Find("RidgeLandscape");
+                Assert.IsNotNull(ridgeLandscape);
+                Assert.IsNotNull(ridgeLandscape.Find("InlandEscarpment"));
+                Assert.IsNotNull(ridgeLandscape.Find("DistantRange"));
+                Assert.IsNotNull(ridgeLandscape.Find("WestHeadland"));
+                Assert.IsNotNull(ridgeLandscape.Find("EastHeadland"));
+                Assert.IsFalse(townRoot.GetComponentsInChildren<Transform>(true)
+                    .Any(child => child.name.StartsWith("CityRow")));
 
                 var beachPalms = FindInScene(scene, "BeachDockHut/BeachPalms");
                 Assert.IsNotNull(beachPalms, "BeachPalms missing");

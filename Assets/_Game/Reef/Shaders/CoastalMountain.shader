@@ -112,17 +112,19 @@ Shader "Reef Rescue/Coastal Mountain"
                 float nMacro = Fbm3D(posWS * _NoiseScale);
                 float nDetail = Noise3D(posWS * (_NoiseScale * 3.1));
 
-                float rockMix = saturate(nMacro * 0.85 + nDetail * 0.35 - 0.12);
+                float strata = 0.5 + 0.5 * sin(posWS.y * 0.55 - posWS.x * 0.075 + nMacro * 4.0);
+                float rockMix = saturate(nMacro * 0.72 + nDetail * 0.26 + strata * 0.15);
                 half3 rockCol = lerp(_RockDark.rgb, _RockLight.rgb, rockMix);
                 float steepness = saturate(1.0 - max(0.0, n.y));
                 rockCol *= lerp(1.0, 0.88, steepness * 0.6);
 
                 float wetLine = 1.0 - smoothstep(0.2, 1.6 + nMacro, posWS.y);
 
-                float slopeUp = smoothstep(0.60, 0.84, n.y + (nMacro - 0.5) * 0.14);
+                float slopeUp = smoothstep(0.31, 0.71, n.y + (nMacro - 0.35) * 0.36);
                 float grassAlt = smoothstep(0.9, 3.6, posWS.y + (nMacro - 0.5) * 2.4);
                 float grassMask = saturate(slopeUp * grassAlt);
-                half3 grassCol = lerp(_GrassColor.rgb, _GrassLight.rgb, saturate(nDetail * 0.8 + nMacro * 0.4));
+                half3 forestShade = _GrassColor.rgb * half3(0.58, 0.74, 0.91);
+                half3 grassCol = lerp(forestShade, _GrassLight.rgb, saturate(nMacro * 1.35 + nDetail * 0.25));
 
                 half3 albedo = rockCol * lerp(1.0, 0.72, wetLine);
                 albedo = lerp(albedo, grassCol, grassMask);
@@ -133,6 +135,9 @@ Shader "Reef Rescue/Coastal Mountain"
                 half3 lit = albedo * (mainLight.color * ndotl + ambient * 0.85);
 
                 float eyeDepth = max(0.0, -TransformWorldToView(posWS).z);
+                float distanceHaze = smoothstep(115.0, 385.0, distance(posWS, _WorldSpaceCameraPos));
+                half3 hazeColor = half3(0.38, 0.61, 0.68);
+                lit = lerp(lit, hazeColor, distanceHaze * 0.55);
                 lit = MixFog(lit, ComputeFogFactorZ0ToFar(eyeDepth));
                 return half4(lit, 1.0);
             }
