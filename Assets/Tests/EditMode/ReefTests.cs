@@ -1545,5 +1545,30 @@ namespace ReefRescue.Tests
                 CloseIfOpened(scene, openedByTest);
             }
         }
+
+        [Test]
+        public void SurroundingSeabedBlendsWithTheFloor()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                foreach (var flank in new[] { "SeabedFlank_West", "SeabedFlank_East" })
+                {
+                    var go = FindInScene(scene, "WorldBackdrop/CoastalTownAndHills/" + flank);
+                    if (go) Assert.IsFalse(go.GetComponent<MeshRenderer>().enabled, flank + " should be hidden so it cannot step against the slopes");
+                }
+                var surround = FindInScene(scene, "WorldBackdrop/SeabedSurround").GetComponent<MeshRenderer>();
+                var slope = FindInScene(scene, "Zone1To2Slope").GetComponent<MeshRenderer>();
+                CollectionAssert.AreEqual(slope.sharedMaterials.Select(m => m.name).ToArray(), surround.sharedMaterials.Select(m => m.name).ToArray(), "The surround should use the same sand and caustics as the slopes");
+                foreach (var root in scene.GetRootGameObjects())
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    if (r.name.StartsWith("HeadlandMountain") || r.name.StartsWith("HorizonIsland"))
+                        Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, r.shadowCastingMode, r.name + " casts long shadows over the seabed");
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
     }
 }
