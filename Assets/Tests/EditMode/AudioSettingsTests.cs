@@ -183,5 +183,39 @@ namespace ReefRescue.Tests
                 Assert.LessOrEqual(wrapDelta, 0.06f, $"{clip.name} wrap discontinuity too high: {wrapDelta}");
             }
         }
+
+        [Test]
+        public void EachActionHasItsOwnSound()
+        {
+            var clips = new[]
+            {
+                ReefRescue.Player.UiSounds.Click, ReefRescue.Player.UiSounds.Open, ReefRescue.Player.UiSounds.Blip,
+                ReefRescue.Player.UiSounds.Hover, ReefRescue.Player.UiSounds.Select, ReefRescue.Player.UiSounds.Close,
+                ReefRescue.Player.UiSounds.ShopOpen, ReefRescue.Player.UiSounds.StationOpen, ReefRescue.Player.UiSounds.LogOpen,
+                ReefRescue.Player.UiSounds.HelpOpen, ReefRescue.Player.UiSounds.BoatPanelOpen, ReefRescue.Player.UiSounds.DialogueOpen,
+                ReefRescue.Player.UiSounds.MapOpen, ReefRescue.Player.UiSounds.MapClose, ReefRescue.Player.UiSounds.Objective,
+                ReefRescue.Player.UiSounds.TutorialStep, ReefRescue.Player.UiSounds.TourNext, ReefRescue.Player.UiSounds.Chapter,
+                ReefRescue.Player.UiSounds.CaptionNext, ReefRescue.Player.PlayerSounds.LowOxygen,
+                ReefRescue.TrashBeach.BeachSounds.Purchase, ReefRescue.TrashBeach.BeachSounds.CantAfford,
+                ReefRescue.TrashBeach.BeachSounds.ClinicGreeting, ReefRescue.TrashBeach.BeachSounds.ClinicHeal,
+                ReefRescue.TrashBeach.BeachSounds.SpeedboatLocked, ReefRescue.TrashBeach.BeachSounds.QuickDump,
+                ReefRescue.TrashBeach.BeachSounds.ChairSit, ReefRescue.TrashBeach.BeachSounds.ChairStand,
+                ReefRescue.TrashBeach.SortingSounds.Chime, ReefRescue.TrashBeach.SortingSounds.Coin, ReefRescue.TrashBeach.SortingSounds.Buzz
+            };
+            var names = new System.Collections.Generic.HashSet<string>();
+            foreach (var clip in clips)
+            {
+                Assert.IsNotNull(clip);
+                Assert.Greater(clip.length, 0.02f, clip.name);
+                Assert.IsTrue(names.Add(clip.name), clip.name + " is used twice");
+            }
+            foreach (var file in System.IO.Directory.GetFiles("Assets/_Game/TrashBeach/Scripts", "*.cs"))
+            {
+                var code = System.IO.File.ReadAllText(file);
+                if (file.EndsWith("StationPanel.cs") || file.EndsWith("SortingSounds.cs") || file.EndsWith("TrashLogPanel.cs")) continue;
+                StringAssert.DoesNotContain("SortingSounds.Buzz", code, file);
+                StringAssert.DoesNotContain("SortingSounds.Chime", code, file);
+            }
+        }
     }
 }

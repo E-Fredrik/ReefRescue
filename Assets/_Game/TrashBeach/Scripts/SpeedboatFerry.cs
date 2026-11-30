@@ -122,8 +122,8 @@ namespace ReefRescue.TrashBeach
 
             if (!unlocked)
             {
-                if (sfx) sfx.PlayOneShot(SortingSounds.Buzz, GameAudioSettings.ScaleSfx(settings.LockedBuzzVolume));
-                else if (audioManager) audioManager.PlayOneShot(SortingSounds.Buzz, settings.LockedBuzzVolume);
+                if (sfx) sfx.PlayOneShot(BeachSounds.SpeedboatLocked, GameAudioSettings.ScaleSfx(settings.LockedBuzzVolume));
+                else if (audioManager) audioManager.PlayOneShot(BeachSounds.SpeedboatLocked, settings.LockedBuzzVolume);
                 if (toast)
                     toast.Show(settings.LockedTitle, settings.LockedDetail, settings.LockedToastSeconds, null, true);
                 return;

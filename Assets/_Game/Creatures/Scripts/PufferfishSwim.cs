@@ -11,8 +11,16 @@ namespace ReefRescue.Creatures
         const float PlayerUnderwaterBelowY = 0.25f;
         const float NoZoneDepthRange = 1.8f;
         const float NoZoneCeilingY = -1f;
+        const float GroundProbeAbove = 1.5f;
+        const float GroundProbeBelow = 4f;
+        const float FallbackBodyHalfHeight = 0.35f;
 
         [SerializeField] private CreatureStats stats;
+        [SerializeField] private float groundClearance = 0.12f;
+
+        readonly RaycastHit[] groundHits = new RaycastHit[8];
+        Renderer body;
+        Collider playerCollider;
 
         Vector3 spawnHome;
         Vector3 velocity;
@@ -32,6 +40,7 @@ namespace ReefRescue.Creatures
             InitState();
             if (!zone) zone = GetComponentInParent<CreatureZone>();
             if (!playerTarget) playerTarget = FindAnyObjectByType<PlayerHealth>();
+            if (playerTarget) playerCollider = playerTarget.GetComponent<Collider>();
         }
 
         void InitState()
@@ -39,6 +48,7 @@ namespace ReefRescue.Creatures
             if (initialized || !stats) return;
             initialized = true;
             spawnHome = transform.position;
+            body = GetComponentInChildren<Renderer>();
             baseScale = transform.localScale;
             headingRotation = transform.rotation;
             seed = Mathf.Abs(spawnHome.x * 13.7f + spawnHome.z * 7.3f + (name.GetHashCode() & 0xFF) * 0.11f);
@@ -71,6 +81,13 @@ namespace ReefRescue.Creatures
             if (zone) nextPos = zone.Bounds.ClampInside(nextPos);
             else nextPos.y = Mathf.Clamp(nextPos.y, spawnHome.y - NoZoneDepthRange, Mathf.Min(NoZoneCeilingY, spawnHome.y + NoZoneDepthRange));
 
+            var raisedY = KeepAboveGround(nextPos);
+            if (raisedY > nextPos.y)
+            {
+                nextPos.y = raisedY;
+                velocity.y = Mathf.Max(0f, velocity.y);
+            }
+
             transform.position = nextPos;
             var flatVel = velocity.sqrMagnitude > 0.01f ? velocity.normalized : transform.forward;
             var lookRot = Quaternion.LookRotation(flatVel, Vector3.up);
@@ -90,6 +107,24 @@ namespace ReefRescue.Creatures
                 transform.localScale = Vector3.Lerp(transform.localScale, baseScale, 1f - Mathf.Exp(-10f * dt));
             }
         }
+
+        float KeepAboveGround(Vector3 pos)
+        {
+            var bottomOffset = body ? Mathf.Max(0.05f, transform.position.y - body.bounds.min.y) : FallbackBodyHalfHeight;
+            var origin = pos + Vector3.up * (bottomOffset + GroundProbeAbove);
+            var count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, bottomOffset + GroundProbeAbove + GroundProbeBelow, ~0, QueryTriggerInteraction.Ignore);
+            var groundY = float.NegativeInfinity;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = groundHits[i];
+                if (hit.collider == playerCollider || hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.point.y > pos.y + bottomOffset) continue;
+                groundY = Mathf.Max(groundY, hit.point.y);
+            }
+            return float.IsNegativeInfinity(groundY) ? pos.y : Mathf.Max(pos.y, LowestCentreY(groundY, bottomOffset, groundClearance));
+        }
+
+        public static float LowestCentreY(float groundY, float bottomOffset, float clearance) => groundY + bottomOffset + clearance;
 
         public static Vector3 ComputeSteering(
             Vector3 position,
