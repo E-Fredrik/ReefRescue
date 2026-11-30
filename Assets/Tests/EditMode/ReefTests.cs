@@ -1539,6 +1539,12 @@ namespace ReefRescue.Tests
                 Assert.GreaterOrEqual(mesh.bounds.max.z, 450f);
                 Assert.Less(mesh.bounds.max.y, -1f, "The surrounding seabed must stay under the water");
                 Assert.Greater(surround.transform.Find("SurroundDecor").childCount, 200, "The seabed beyond the bounds should be decorated near the play area");
+                foreach (var v in mesh.vertices)
+                {
+                    var side = Mathf.Abs(v.x) > 74f && Mathf.Abs(v.x) < 80f && v.z > 30f && v.z < 260f;
+                    var end = v.z > 318f && v.z < 324f && Mathf.Abs(v.x) < 40f;
+                    if (side || end) Assert.Greater(v.y, -4f, $"The sand bank has a gap at {v}, the open sea shows through");
+                }
             }
             finally
             {
@@ -1584,7 +1590,7 @@ namespace ReefRescue.Tests
                 foreach (Transform b in bases.transform)
                 {
                     var mesh = b.GetComponent<MeshFilter>().sharedMesh;
-                    Assert.Less(mesh.bounds.min.y, -8f, b.name + " does not reach the seabed");
+                    Assert.Less(mesh.bounds.min.y, -2.5f, b.name + " does not reach the sand bank");
                     Assert.IsNotNull(b.GetComponent<MeshCollider>(), b.name + " should block swimming");
                     Assert.AreEqual("M_MountainBaseSand", b.GetComponent<MeshRenderer>().sharedMaterial.name);
                 }
