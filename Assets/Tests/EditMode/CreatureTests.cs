@@ -1422,16 +1422,17 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void CutsceneFishStartJustOutsideTheCameraView()
+        public void CutsceneFishStartInTheBackgroundOfTheView()
         {
-            var camPos = new Vector3(0f, -4f, 30f);
+            var camPos = new Vector3(0f, -2f, 30f);
+            var focus = new Vector3(0f, -8f, 42f);
             for (var school = 0; school < 6; school++)
             {
-                var entry = FishSchool.CutsceneEntryPosition(camPos, Vector3.forward, Vector3.right, school);
+                var entry = FishSchool.CutsceneEntryPosition(camPos, new Vector3(0f, -0.4f, 1f).normalized, Vector3.right, school, focus);
                 var flat = new Vector3(entry.x - camPos.x, 0f, entry.z - camPos.z);
-                Assert.Greater(Vector3.Angle(Vector3.forward, flat), 55f);
-                Assert.Less(flat.magnitude, 12f);
-                Assert.Greater(flat.magnitude, 6f);
+                Assert.Less(Vector3.Angle(Vector3.forward, flat), 25f, "Fish should start inside the camera view");
+                Assert.Greater(flat.magnitude, 12f + 9f, "Fish should start beyond the reef focus");
+                Assert.Greater(entry.y, focus.y, "Fish should start above the seabed");
             }
         }
 

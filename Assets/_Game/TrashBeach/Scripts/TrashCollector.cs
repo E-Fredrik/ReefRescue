@@ -23,6 +23,8 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private float lineOfSightSlack = 0.3f;
 
         InputAction interact;
+        InputAction leftClick;
+        InputAction rightClick;
         Transform eye;
         SwimController swim;
         TrashItem target;
@@ -40,6 +42,20 @@ namespace ReefRescue.TrashBeach
             Bag = new Bag(settings.StartCapacity);
             swim = GetComponent<SwimController>();
             interact = actions ? actions.FindActionMap("Player", false)?.FindAction("Interact", false) : null;
+            leftClick = new InputAction("PickupLeft", InputActionType.Button, "<Mouse>/leftButton");
+            rightClick = new InputAction("PickupRight", InputActionType.Button, "<Mouse>/rightButton");
+        }
+
+        void OnEnable()
+        {
+            leftClick?.Enable();
+            rightClick?.Enable();
+        }
+
+        void OnDestroy()
+        {
+            leftClick?.Dispose();
+            rightClick?.Dispose();
         }
 
         void Start()
@@ -51,6 +67,8 @@ namespace ReefRescue.TrashBeach
 
         void OnDisable()
         {
+            leftClick?.Disable();
+            rightClick?.Disable();
             SetTarget(null);
             station = null;
             chair = null;
@@ -81,7 +99,15 @@ namespace ReefRescue.TrashBeach
             else
                 SetPrompt(string.Empty, 0);
 
-            if (!looking || interact == null || !interact.WasPressedThisFrame()) return;
+            if (!looking) return;
+            var clickedLeft = leftClick != null && leftClick.WasPressedThisFrame();
+            var clickedRight = rightClick != null && rightClick.WasPressedThisFrame();
+            if (target && (clickedLeft || clickedRight) && PromptCoordinator.TryConsumeInteract(Time.frameCount))
+            {
+                TryCollect(target, clickedLeft && !clickedRight);
+                return;
+            }
+            if (interact == null || !interact.WasPressedThisFrame()) return;
             if (!target && !station && !chair) return;
             if (!PromptCoordinator.TryConsumeInteract(Time.frameCount)) return;
             if (target) TryCollect(target);
@@ -121,7 +147,7 @@ namespace ReefRescue.TrashBeach
         public static bool ShouldShowCollectedToast(bool isFirstDiscovery, bool toastShownThisFrame) =>
             !isFirstDiscovery && !toastShownThisFrame;
 
-        void TryCollect(TrashItem item)
+        void TryCollect(TrashItem item, bool leftHand = false)
         {
             if (!Bag.TryAdd(item.Type))
             {
@@ -132,6 +158,7 @@ namespace ReefRescue.TrashBeach
             var type = item.Type;
             var isFirstDiscovery = log && !log.IsFound(type);
             var wasSpilled = item.IsSpilled;
+            TrashPickupFlight.Launch(item, eye, leftHand);
             item.Collect();
             if (log && !wasSpilled) log.Record(type);
             if (card && ShouldShowCollectedToast(isFirstDiscovery, card.ShownThisFrame))
@@ -139,7 +166,7 @@ namespace ReefRescue.TrashBeach
                 card.Show(settings.CollectedTitle(type.DisplayName), settings.CollectedDetail(type.Rarity.ToString()), settings.CardSeconds, type.Icon);
             }
             SetTarget(null);
-            if (arms) arms.PlayGrab();
+            if (arms) arms.PlayGrab(leftHand);
             Play(pickupSound ? pickupSound : TrashSounds.Pickup(type.Bin));
             RaiseBagChanged();
         }

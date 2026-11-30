@@ -1423,5 +1423,27 @@ namespace ReefRescue.Tests
                 CloseIfOpened(scene, openedByTest);
             }
         }
+
+        [Test]
+        public void PlantedCoralGrowsFromASeedWithASoftOvershoot()
+        {
+            Assert.AreEqual(0.25f, PlantingSpot.GrowScale(0f), 1e-4f);
+            Assert.AreEqual(1f, PlantingSpot.GrowScale(1f), 1e-4f);
+            var peak = 0f;
+            for (var g = 0f; g <= 1f; g += 0.05f) peak = Mathf.Max(peak, PlantingSpot.GrowScale(g));
+            Assert.Greater(peak, 1.02f);
+            Assert.Less(peak, 1.2f);
+        }
+
+        [Test]
+        public void HealCutsceneOnlyGrowsWhatTheCameraSeesAndGlidesBetweenShots()
+        {
+            Assert.IsTrue(ZoneHealedSequence.IsInView(new Vector3(0.5f, 0.5f, 5f)));
+            Assert.IsFalse(ZoneHealedSequence.IsInView(new Vector3(1.4f, 0.5f, 5f)));
+            Assert.IsFalse(ZoneHealedSequence.IsInView(new Vector3(0.5f, 0.5f, -2f)));
+            Assert.AreEqual(0f, ZoneHealedSequence.ShotBlendWeight(0.3f, 0.45f, 0.04f));
+            Assert.AreEqual(0.5f, ZoneHealedSequence.ShotBlendWeight(0.45f, 0.45f, 0.04f), 1e-4f);
+            Assert.AreEqual(1f, ZoneHealedSequence.ShotBlendWeight(0.6f, 0.45f, 0.04f));
+        }
     }
 }

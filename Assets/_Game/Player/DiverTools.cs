@@ -31,6 +31,7 @@ namespace ReefRescue.Player
         [SerializeField] float snipEverySeconds = 0.45f;
         [SerializeField] string needCutterPrompt = "You need a net cutter for this";
         [SerializeField] string cuttingPrompt = "Cutting the net";
+        [SerializeField] float stowCutterAfterSeconds = 0.4f;
 
         readonly HashSet<ToolKind> owned = new HashSet<ToolKind>();
         InputAction interact;
@@ -38,6 +39,7 @@ namespace ReefRescue.Player
         GhostNet target;
         float cutProgress;
         float nextSnip;
+        float lastCutTime = float.NegativeInfinity;
         string prompt = string.Empty;
 
         public event Action Changed;
@@ -112,8 +114,6 @@ namespace ReefRescue.Player
         {
             if (!Has(ToolKind.Torch) || Time.timeScale <= 0f || interact == null || !interact.enabled || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal) return;
             SetTorch(!TorchOn);
-            if (torchAnimator) torchAnimator.SetTrigger(Use);
-            if (arms) arms.PulseToolUse(0.8f);
             if (sfx) sfx.PlayOneShot(ToolSounds.Click, GameAudioSettings.ScaleSfx(1f));
         }
 
@@ -124,6 +124,7 @@ namespace ReefRescue.Player
                 target = null;
                 cutProgress = 0f;
                 SetPrompt(string.Empty);
+                StowCutterSoon();
                 return;
             }
             target = interact != null && interact.enabled ? FindNet() : null;
@@ -131,6 +132,7 @@ namespace ReefRescue.Player
             {
                 cutProgress = 0f;
                 SetPrompt(string.Empty);
+                StowCutterSoon();
                 return;
             }
             if (!Has(ToolKind.NetCutter))
@@ -142,6 +144,7 @@ namespace ReefRescue.Player
             {
                 cutProgress = 0f;
                 SetPrompt(target.CutPrompt);
+                StowCutterSoon();
                 return;
             }
             if (cutProgress <= 0f && PromptCoordinator.IsInteractConsumed(Time.frameCount))
@@ -151,6 +154,17 @@ namespace ReefRescue.Player
             }
             if (interact.WasPressedThisFrame())
                 PromptCoordinator.TryConsumeInteract(Time.frameCount);
+            lastCutTime = Time.time;
+            if (arms)
+            {
+                arms.SetCutterOut(true);
+                arms.SetCutting(arms.CutterReady);
+                if (!arms.CutterReady)
+                {
+                    SetPrompt(target.CutPrompt);
+                    return;
+                }
+            }
             Cut(target, Time.deltaTime);
         }
 
@@ -171,9 +185,18 @@ namespace ReefRescue.Player
             cutProgress = 0f;
             target = null;
             net.Cut();
+            lastCutTime = float.NegativeInfinity;
+            StowCutterSoon();
             if (oxygen) oxygen.Spend(net.AirCost);
             if (sfx) sfx.PlayOneShot(ToolSounds.Freed, GameAudioSettings.ScaleSfx(1f));
             SetPrompt(string.Empty);
+        }
+
+        void StowCutterSoon()
+        {
+            if (!arms) return;
+            arms.SetCutting(false);
+            if (Time.time - lastCutTime > stowCutterAfterSeconds) arms.SetCutterOut(false);
         }
 
         GhostNet FindNet()
@@ -196,12 +219,11 @@ namespace ReefRescue.Player
 
         void Refresh()
         {
-            if (torchModel) torchModel.SetActive(Has(ToolKind.Torch));
-            if (cutterModel) cutterModel.SetActive(Has(ToolKind.NetCutter));
+            if (torchModel) torchModel.SetActive(false);
+            if (cutterModel && !arms) cutterModel.SetActive(Has(ToolKind.NetCutter));
+            if (cutterModel && arms && !Has(ToolKind.NetCutter)) cutterModel.SetActive(false);
             if (arms)
-                arms.SetToolGrip(
-                    torchModel && Has(ToolKind.Torch) ? torchModel.transform : null,
-                    cutterModel && Has(ToolKind.NetCutter) ? cutterModel.transform : null);
+                arms.SetToolGrip(null, cutterModel && Has(ToolKind.NetCutter) ? cutterModel.transform : null);
             SetTorch(TorchOn);
         }
 

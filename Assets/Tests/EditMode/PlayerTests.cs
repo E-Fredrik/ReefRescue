@@ -1238,5 +1238,20 @@ namespace ReefRescue.Tests
                     Assert.IsFalse(text.Contains(word), $"{entry.title} mentions {word}");
             }
         }
+
+        [Test]
+        public void LeftHandGrabMirrorsTheRightAndTheCutterComesFromThePocket()
+        {
+            DiverArms.EvaluateGrab(0.4f, out var arm, out var hand, out _, out _, out _);
+            var mirroredArm = DiverArms.MirrorArmOffset(arm);
+            var mirroredHand = DiverArms.MirrorHandEuler(hand);
+            Assert.AreEqual(-arm.x, mirroredArm.x, 1e-5f);
+            Assert.AreEqual(arm.y, mirroredArm.y, 1e-5f);
+            Assert.AreEqual(-hand.y, mirroredHand.y, 1e-5f);
+            Assert.IsFalse(DiverArms.CutterShown(0.2f));
+            Assert.IsTrue(DiverArms.CutterShown(0.6f));
+            Assert.Less(DiverArms.CutterArmOffset(0.45f).y, -0.05f, "The hand dips to the pocket before the cutter shows");
+            Assert.AreEqual(Vector3.zero, DiverArms.CutterArmOffset(0f));
+        }
     }
 }

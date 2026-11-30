@@ -484,7 +484,7 @@ namespace ReefRescue.Story
                 case TutorialStage.CollectTrash:
                     title = "Step 8 of 11 · Collect Glowing Trash";
                     hint = "Aim at highlighted trash on the slope or seabed and pick it up. The bag counter in the top right shows how much you carry";
-                    keys = "[E] Collect · Tab Trash Log · [H] Hide Guide";
+                    keys = "Click or [E] Collect · Tab Trash Log · [H] Hide Guide";
                     var bestTrash = FindNearestTrash();
                     return new TutorialTarget(bestTrash ? bestTrash.transform : null, new Vector3(0f, -4f, 18f));
 
@@ -713,7 +713,7 @@ namespace ReefRescue.Story
             var drainTrash = FindNearestTrash(ZoneId.Lagoon);
             title = spillTitle;
             hint = spillHint;
-            keys = "[E] Collect Trash";
+            keys = "Click or [E] Collect Trash";
             target = new TutorialTarget(drainTrash ? drainTrash.transform : stormDrainTarget, new Vector3(-16f, -6.5f, 58f));
             return true;
         }
@@ -733,7 +733,7 @@ namespace ReefRescue.Story
                 var item = FindNearestTrash(zoneId);
                 title = $"{prefix} · Clean Trash";
                 hint = $"Collect highlighted trash ({zone.TrashCollectedCount}/{zone.TrashRequiredToHeal}) and sort at bins";
-                keys = "[E] Collect · [Tab] Trash Log · [H] Hide Guide";
+                keys = "Click or [E] Collect · [Tab] Trash Log · [H] Hide Guide";
                 target = new TutorialTarget(item ? item.transform : null, zoneCenter);
                 return true;
             }
