@@ -6,6 +6,7 @@ using ReefRescue.TrashBeach;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ReefRescue.Editor
 {
@@ -14,35 +15,68 @@ namespace ReefRescue.Editor
         const string MainScene = "Assets/Scenes/Main.unity";
         const string PrefabFolder = "Assets/_Game/Reef/Prefabs";
         const string RootName = "OuterSeabed";
-        const float HalfWidth = 40f;
+        const string SurroundName = "SeabedSurround";
+        const string SurroundMeshPath = "Assets/_Game/Reef/Meshes/SM_SeabedSurround.asset";
+        const float HalfWidth = 62f;
         const float Spacing = 2.6f;
-        const float ClearOfExisting = 3.2f;
+        const float ClearOfExisting = 3.0f;
         const float ClearOfGameplay = 3.5f;
+        const float PlayEdgeX = 64f;
+        const float PlayEndZ = 272f;
+        const float SurroundStartZ = 24f;
 
         static readonly (string prefab, float weight, Vector2 scale)[] Pool =
         {
-            ("P_Rock_A", 1.0f, new Vector2(0.6f, 1.7f)),
-            ("P_Rock_B", 1.0f, new Vector2(0.6f, 1.6f)),
-            ("P_Rock_C", 1.0f, new Vector2(0.5f, 1.5f)),
-            ("P_SeaGrass", 2.6f, new Vector2(0.8f, 1.4f)),
-            ("P_Coral_Brain", 0.9f, new Vector2(0.7f, 1.3f)),
-            ("P_Coral_Branching", 0.9f, new Vector2(0.7f, 1.3f)),
-            ("P_Coral_Fan", 0.8f, new Vector2(0.7f, 1.25f)),
-            ("P_Coral_Table", 0.7f, new Vector2(0.7f, 1.2f)),
-            ("P_Kelp", 0.9f, new Vector2(0.8f, 1.35f)),
+            ("P_Rock_A", 1.6f, new Vector2(0.6f, 1.8f)),
+            ("P_Rock_B", 1.6f, new Vector2(0.6f, 1.7f)),
+            ("P_Rock_C", 1.6f, new Vector2(0.5f, 1.6f)),
+            ("P_SeaGrass", 1.2f, new Vector2(0.8f, 1.4f)),
+            ("P_Coral_Brain", 0.8f, new Vector2(0.7f, 1.3f)),
+            ("P_Coral_Branching", 0.8f, new Vector2(0.7f, 1.3f)),
+            ("P_Coral_Fan", 0.7f, new Vector2(0.7f, 1.25f)),
+            ("P_Coral_Table", 0.6f, new Vector2(0.7f, 1.2f)),
+            ("P_Kelp", 1.8f, new Vector2(0.8f, 1.4f)),
         };
 
         static readonly (ZoneId zone, float zMin, float zMax)[] Areas =
         {
             (ZoneId.Lagoon, 22f, 82f),
             (ZoneId.CoralGarden, 118f, 172f),
-            (ZoneId.DropOff, 207f, 266f),
+            (ZoneId.DropOff, 207f, 270f),
         };
+
+        public static float SeabedDepthAtZ(float z)
+        {
+            if (z <= 81f) return -8.0f;
+            if (z <= 119f) return Mathf.Lerp(-8.0f, -14.0f, Mathf.SmoothStep(81f, 119f, z));
+            if (z <= 171f) return -14.0f;
+            if (z <= 206f) return Mathf.Lerp(-14.0f, -22.5f, Mathf.SmoothStep(171f, 206f, z));
+            return -22.5f;
+        }
+
+        public static float DistanceOutsidePlay(float x, float z)
+        {
+            var dx = Mathf.Max(0f, Mathf.Abs(x) - PlayEdgeX);
+            var dz = Mathf.Max(0f, z - PlayEndZ);
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        public static float SurroundHeight(float x, float z)
+        {
+            var baseDepth = SeabedDepthAtZ(Mathf.Min(z, PlayEndZ));
+            if (Mathf.Abs(x) < PlayEdgeX - 0.01f && z < PlayEndZ - 0.01f) return baseDepth - 3f;
+            var d = DistanceOutsidePlay(x, z);
+            var rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / 140f)) * (-2.8f - baseDepth) * 0.9f;
+            var hills = (Mathf.PerlinNoise(x * 0.018f + 31f, z * 0.018f + 7f) - 0.45f) * 6f + (Mathf.PerlinNoise(x * 0.06f, z * 0.06f) - 0.5f) * 1.4f;
+            var y = baseDepth + rise + hills * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / 30f));
+            return Mathf.Min(y, -1.8f);
+        }
 
         [MenuItem("Reef Rescue/Decorate Outer Seabed")]
         public static void Build()
         {
             var scene = EditorSceneManager.OpenScene(MainScene);
+            BuildSurround();
             Physics.SyncTransforms();
             var prefabs = Pool.Select(p => AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabFolder}/{p.prefab}.prefab")).ToArray();
             var zones = Object.FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -75,7 +109,7 @@ namespace ReefRescue.Editor
                 {
                     var p = new Vector3(x + R(-1.3f, 1.3f), 0f, z + R(-1.3f, 1.3f));
                     var cluster = Mathf.PerlinNoise(p.x * 0.075f + offset, p.z * 0.075f + offset);
-                    if (cluster < 0.36f || rng.NextDouble() > Mathf.InverseLerp(0.36f, 0.7f, cluster) + 0.3f) continue;
+                    if (cluster < 0.3f || rng.NextDouble() > Mathf.InverseLerp(0.3f, 0.65f, cluster) + 0.4f) continue;
                     if (!Physics.Raycast(new Vector3(p.x, 5f, p.z), Vector3.down, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     if (hit.normal.y < 0.93f || hit.point.y > -3f) continue;
                     if (hit.collider.GetComponentInParent<TrashItem>()) continue;
@@ -85,7 +119,7 @@ namespace ReefRescue.Editor
                     if (placed.Any(o => (o - p).sqrMagnitude < 2.2f * 2.2f)) continue;
 
                     var pick = Pick(rng);
-                    if (!Place(prefabs[pick], Pool[pick], parent, hit, placed, occupied, rng)) continue;
+                    if (!Place(prefabs[pick], Pool[pick], parent, hit.point, hit.normal, placed, occupied, rng)) continue;
                     var extras = rng.Next(0, 4);
                     for (var e = 0; e < extras; e++)
                     {
@@ -94,40 +128,131 @@ namespace ReefRescue.Editor
                         if (!Physics.Raycast(new Vector3(near.x, p.y + 4f, near.z), Vector3.down, out var nearHit, 10f, ~0, QueryTriggerInteraction.Ignore)) continue;
                         if (nearHit.normal.y < 0.93f || nearHit.collider.GetComponentInParent<TrashItem>()) continue;
                         if (gameplay.Any(o => (o - nearHit.point).sqrMagnitude < ClearOfGameplay * ClearOfGameplay)) continue;
-                        var small = rng.NextDouble() < 0.6 ? 3 : 4 + rng.Next(4);
-                        Place(prefabs[small], Pool[small], parent, nearHit, placed, null, rng);
+                        var small = ExtraPick(rng);
+                        Place(prefabs[small], Pool[small], parent, nearHit.point, nearHit.normal, placed, null, rng);
                     }
                 }
                 total += placed.Count;
                 Debug.Log($"REEFDECOR {zoneId} placed {placed.Count}");
             }
 
+            total += DecorateSurround(prefabs, rng);
+
             var sand = GameObject.Find("SM_BeachSand");
             var seabedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat");
             if (sand && seabedMaterial && sand.TryGetComponent<MeshRenderer>(out var sandRenderer))
-            {
                 sandRenderer.sharedMaterial = seabedMaterial;
-                Debug.Log("REEFDECOR beach sand now uses " + seabedMaterial.name);
-            }
 
             Debug.Log($"REEFDECOR total {total}");
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }
 
-        static bool Place(GameObject prefab, (string prefab, float weight, Vector2 scale) entry, Transform parent, RaycastHit hit, List<Vector3> placed, List<Vector3> occupied, System.Random rng)
+        static void BuildSurround()
+        {
+            const float minX = -300f, maxX = 300f, maxZ = 520f, step = 4f;
+            var nx = Mathf.RoundToInt((maxX - minX) / step) + 1;
+            var nz = Mathf.RoundToInt((maxZ - SurroundStartZ) / step) + 1;
+            var verts = new Vector3[nx * nz];
+            for (var ix = 0; ix < nx; ix++)
+            for (var iz = 0; iz < nz; iz++)
+            {
+                var x = minX + ix * step;
+                var z = SurroundStartZ + iz * step;
+                verts[ix * nz + iz] = new Vector3(x, SurroundHeight(x, z), z);
+            }
+            var tris = new List<int>((nx - 1) * (nz - 1) * 6);
+            for (var ix = 0; ix < nx - 1; ix++)
+            for (var iz = 0; iz < nz - 1; iz++)
+            {
+                var a = ix * nz + iz;
+                var b = (ix + 1) * nz + iz;
+                var c = ix * nz + iz + 1;
+                var d = (ix + 1) * nz + iz + 1;
+                tris.Add(a); tris.Add(c); tris.Add(d);
+                tris.Add(a); tris.Add(d); tris.Add(b);
+            }
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(SurroundMeshPath);
+            var isNew = !mesh;
+            if (isNew) mesh = new Mesh { name = "SM_SeabedSurround" };
+            mesh.Clear();
+            mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = verts;
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            if (isNew) AssetDatabase.CreateAsset(mesh, SurroundMeshPath);
+            else EditorUtility.SetDirty(mesh);
+
+            var parent = GameObject.Find("WorldBackdrop");
+            var existing = parent ? parent.transform.Find(SurroundName) : null;
+            var go = existing ? existing.gameObject : new GameObject(SurroundName);
+            if (parent) go.transform.SetParent(parent.transform, false);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            go.transform.localScale = Vector3.one;
+            var filter = go.GetComponent<MeshFilter>();
+            if (!filter) filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (!renderer) renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat");
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            var oldDecor = go.transform.Find("SurroundDecor");
+            if (oldDecor) Object.DestroyImmediate(oldDecor.gameObject);
+        }
+
+        static int DecorateSurround(GameObject[] prefabs, System.Random rng)
+        {
+            float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+            var surround = GameObject.Find("WorldBackdrop/" + SurroundName);
+            if (!surround) return 0;
+            var parent = new GameObject("SurroundDecor").transform;
+            parent.SetParent(surround.transform, false);
+            var placed = new List<Vector3>();
+            for (var x = -PlayEdgeX - 32f; x <= PlayEdgeX + 32f; x += 4.2f)
+            for (var z = SurroundStartZ + 4f; z <= PlayEndZ + 32f; z += 4.2f)
+            {
+                var px = x + R(-1.6f, 1.6f);
+                var pz = z + R(-1.6f, 1.6f);
+                var d = DistanceOutsidePlay(px, pz);
+                if (d < 1.5f || d > 32f) continue;
+                if (Mathf.PerlinNoise(px * 0.08f + 61f, pz * 0.08f + 13f) < 0.33f) continue;
+                if (rng.NextDouble() < d / 45f) continue;
+                var y = SurroundHeight(px, pz);
+                var point = new Vector3(px, y, pz);
+                var roll = rng.NextDouble();
+                var pick = roll < 0.45 ? rng.Next(0, 3) : roll < 0.75 ? 8 : 3;
+                if (pick == 8 && d > 10f) pick = rng.Next(0, 3);
+                if (pick == 3 && rng.NextDouble() < 0.5) pick = rng.Next(0, 3);
+                Place(prefabs[pick], Pool[pick], parent, point, Vector3.up, placed, null, rng);
+            }
+            foreach (var collider in parent.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
+            Debug.Log($"REEFDECOR surround placed {placed.Count}");
+            return placed.Count;
+        }
+
+        static bool Place(GameObject prefab, (string prefab, float weight, Vector2 scale) entry, Transform parent, Vector3 point, Vector3 normal, List<Vector3> placed, List<Vector3> occupied, System.Random rng)
         {
             if (!prefab) return false;
             float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
             var item = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
             item.name = $"{entry.prefab}_{placed.Count:000}";
-            var tilt = Quaternion.FromToRotation(Vector3.up, Vector3.Lerp(Vector3.up, hit.normal, 0.6f));
-            item.transform.SetPositionAndRotation(hit.point - hit.normal * 0.05f, tilt * Quaternion.Euler(0f, R(0f, 360f), 0f));
+            var tilt = Quaternion.FromToRotation(Vector3.up, Vector3.Lerp(Vector3.up, normal, 0.6f));
+            item.transform.SetPositionAndRotation(point - normal * 0.05f, tilt * Quaternion.Euler(0f, R(0f, 360f), 0f));
             var s = R(entry.scale.x, entry.scale.y);
             item.transform.localScale = Vector3.Scale(item.transform.localScale, new Vector3(s, s * R(0.85f, 1.15f), s));
-            placed.Add(hit.point);
-            occupied?.Add(hit.point);
+            placed.Add(point);
+            occupied?.Add(point);
             return true;
+        }
+
+        static int ExtraPick(System.Random rng)
+        {
+            var roll = rng.NextDouble();
+            if (roll < 0.25) return 3;
+            if (roll < 0.5) return 8;
+            if (roll < 0.8) return rng.Next(0, 3);
+            return 4 + rng.Next(4);
         }
 
         static int Pick(System.Random rng)
