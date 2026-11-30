@@ -182,7 +182,7 @@ namespace ReefRescue.TrashBeach
         {
             if (activeFilter == filter) return;
             activeFilter = filter;
-            Play(UiSounds.Click);
+            Play(UiSounds.Select);
             Refresh();
             ShowDetail();
         }
@@ -205,7 +205,7 @@ namespace ReefRescue.TrashBeach
             toast.AddToClassList("hidden");
             if (swim) swim.SetLocked(this, true);
             foreach (var key in new[] { closeKey, upKey, downKey, leftKey, rightKey }) key.Enable();
-            Play(UiSounds.Open);
+            Play(UiSounds.LogOpen);
         }
 
         public void Close()
@@ -226,7 +226,7 @@ namespace ReefRescue.TrashBeach
             SetOthersVisible(true);
             toast.RemoveFromClassList("hidden");
             if (swim) swim.SetLocked(this, false);
-            Play(UiSounds.Click);
+            Play(UiSounds.Close);
         }
 
         void BuildGrid()
@@ -361,7 +361,7 @@ namespace ReefRescue.TrashBeach
                 ShowDetail();
                 return;
             }
-            Play(UiSounds.Click);
+            Play(UiSounds.Select);
             detail.AddToClassList("swap");
             detail.schedule.Execute(() =>
             {

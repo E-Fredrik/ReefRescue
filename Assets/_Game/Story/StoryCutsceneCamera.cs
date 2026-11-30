@@ -16,6 +16,7 @@ namespace ReefRescue.Story
         [SerializeField] private float minimumShotSeconds = 0.3f;
 
         public bool IsPlaying { get; private set; }
+        GameAudioManager audioManager;
 
         void Awake()
         {
@@ -62,7 +63,12 @@ namespace ReefRescue.Story
                         var dt = Time.deltaTime;
                         shotElapsed += dt;
                         totalElapsed += dt;
-                        elapsed = WasContinuePressed(shotElapsed, minimumShotSeconds) ? dur : elapsed + dt;
+                        if (WasContinuePressed(shotElapsed, minimumShotSeconds))
+                        {
+                            elapsed = dur;
+                            PlayCaptionSound();
+                        }
+                        else elapsed += dt;
                         ApplyShot(shot, ShotProgress(elapsed, dur));
                         yield return null;
                     }
@@ -83,6 +89,7 @@ namespace ReefRescue.Story
                     }
 
                     if (skipped) break;
+                    PlayCaptionSound();
                 }
 
                 if (!skipped && blendEndCamera && endBlendSeconds > 0.01f)
@@ -110,6 +117,12 @@ namespace ReefRescue.Story
             {
                 StopImmediate();
             }
+        }
+
+        void PlayCaptionSound()
+        {
+            if (!audioManager) audioManager = FindFirstObjectByType<GameAudioManager>();
+            if (audioManager) audioManager.PlayOneShot(UiSounds.CaptionNext, 0.6f);
         }
 
         public static float ShotProgress(float elapsed, float duration) =>

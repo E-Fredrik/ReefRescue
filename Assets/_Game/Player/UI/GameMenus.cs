@@ -451,7 +451,7 @@ namespace ReefRescue.Player
             button.RegisterCallback<PointerEnterEvent>(_ => button.Focus());
             button.RegisterCallback<FocusInEvent>(_ =>
             {
-                if (openMenu != null) PlaySfx(UiSounds.Click, hoverVolume);
+                if (openMenu != null) PlaySfx(UiSounds.Hover, hoverVolume);
             });
         }
 
