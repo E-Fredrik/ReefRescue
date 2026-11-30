@@ -95,6 +95,7 @@ namespace ReefRescue.Editor
                 PopulateAllFifteenTrashTypes();
                 RelocateDockAndDryTrashUnderwater();
                 GroundPlayerAndShoreSpawns();
+                ReefEnvironmentArt.Apply();
                 WireFullStoryEndingAndSaveSystem(tuning);
 
                 StoryCutsceneBuilder.ApplyInScene();

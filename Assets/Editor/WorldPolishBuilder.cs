@@ -51,8 +51,8 @@ namespace ReefRescue.Editor
             var scene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
             try
             {
-                SpreadSceneCoralsNaturally();
                 SeatAllSceneTrashNaturally();
+                ReefEnvironmentArt.Apply();
                 NormalizeIvanInMainScene();
                 PopulateLagoonFishAndPufferfish();
                 WireCoreStoryAudioAndMenus();
@@ -61,7 +61,7 @@ namespace ReefRescue.Editor
                 if (!EditorSceneManager.SaveScene(scene))
                     throw new InvalidOperationException($"Failed saving {MainScenePath}");
 
-                Debug.Log("[WorldPolishBuilder] Completed world polish: kelp forests, spread corals, laying trash, NPC scaling, creatures, hero menu camera, save system, tutorial & audio.");
+                Debug.Log("[WorldPolishBuilder] Completed world polish: reef gardens, laying trash, NPC scaling, creatures, hero menu camera, save system, tutorial & audio.");
             }
             catch (Exception ex)
             {
@@ -208,63 +208,6 @@ namespace ReefRescue.Editor
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
-        }
-
-        static void SpreadSceneCoralsNaturally()
-        {
-            var coralsRoot = GameObject.Find("Corals");
-            if (!coralsRoot) return;
-
-            var seabed = GameObject.Find("P_Seabed_Lagoon");
-            var seabedCols = seabed ? seabed.GetComponentsInChildren<Collider>(true) : Array.Empty<Collider>();
-            Physics.SyncTransforms();
-
-            var spots = new[]
-            {
-                new Vector2(-11.5f, 34.5f),
-                new Vector2(-9.2f, 36.8f),
-                new Vector2(10.8f, 33.4f),
-                new Vector2(12.6f, 35.9f),
-                new Vector2(-14.5f, 44.2f),
-                new Vector2(15.2f, 43.1f),
-                new Vector2(-7.8f, 48.5f),
-                new Vector2(7.6f, 46.8f),
-                new Vector2(-13.4f, 55.2f),
-                new Vector2(11.9f, 54.4f),
-                new Vector2(-5.4f, 61.5f),
-                new Vector2(8.3f, 60.2f),
-            };
-
-            var rng = new System.Random(4242);
-            var childIdx = 0;
-            foreach (Transform coral in coralsRoot.transform)
-            {
-                var pt = spots[childIdx % spots.Length];
-                if (childIdx >= spots.Length)
-                    pt += new Vector2((float)(rng.NextDouble() - 0.5) * 4f, (float)(rng.NextDouble() - 0.5) * 4f);
-
-                var hitY = -7.85f;
-                var hitNormal = Vector3.up;
-                var ray = new Ray(new Vector3(pt.x, 4f, pt.y), Vector3.down);
-                foreach (var c in seabedCols)
-                {
-                    if (c && c.enabled && c.Raycast(ray, out var hit, 25f))
-                    {
-                        hitY = hit.point.y;
-                        hitNormal = hit.normal;
-                        break;
-                    }
-                }
-
-                coral.position = new Vector3(pt.x, hitY - 0.03f, pt.y);
-                var yaw = (float)rng.NextDouble() * 360f;
-                coral.rotation = Quaternion.FromToRotation(Vector3.up, hitNormal) * Quaternion.Euler(0f, yaw, 0f);
-                var scale = 0.9f + (float)rng.NextDouble() * 0.45f;
-                coral.localScale = new Vector3(scale, scale, scale);
-                EditorUtility.SetDirty(coral);
-                childIdx++;
-            }
-            Debug.Log($"[WorldPolishBuilder] Spread {childIdx} corals naturally across lagoon reef floor.");
         }
 
         static void SeatAllSceneTrashNaturally()

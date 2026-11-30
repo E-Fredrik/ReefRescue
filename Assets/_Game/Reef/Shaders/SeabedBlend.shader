@@ -84,16 +84,21 @@ Shader "Reef Rescue/Seabed Blend"
             {
                 float3 p = input.positionWS;
                 float3 n = normalize(input.normalWS);
-                float warp = Noise(p.xz * 0.12) * 6.0 + Noise(p.xz * 0.37) * 1.5;
-                float bands = sin((p.x * 0.35 + p.z * 0.94) * _RippleScale + warp);
-                float ripple = smoothstep(0.35, 0.95, bands) * _BandStrength;
-                half3 sand = lerp(_Sand.rgb, _SandShadow.rgb, ripple + (Noise(p.xz * 1.7) - 0.5) * 0.12);
+                float drift = sin(p.z * 0.13) * 2.8 + sin(p.z * 0.057) * 1.4;
+                float channelEdge = abs(p.x - drift);
+                float bank = smoothstep(2.8, 11.0, channelEdge + (Noise(p.xz * 0.17) - 0.5) * 4.0);
+                float warp = Noise(p.xz * 0.16) * 4.5 + Noise(p.xz * 0.43) * 1.4;
+                float bands = sin((p.x * 0.27 + p.z - drift * 0.65) * _RippleScale * 5.0 + warp);
+                float ripple = smoothstep(0.02, 0.95, bands) * _BandStrength;
+                float grain = Noise(p.xz * 1.7);
+                half3 sand = lerp(_Sand.rgb, _SandShadow.rgb, saturate(ripple * 0.78 + bank * 0.39 + (grain - 0.5) * 0.14));
 
                 float rockNoise = Noise(p.xz * 0.21 + p.y * 0.3);
                 half3 rock = lerp(_RockDark.rgb, _Rock.rgb, rockNoise);
                 float steep = 1.0 - saturate(n.y);
                 float rockMask = smoothstep(_RockSlope - _RockSoftness, _RockSlope + _RockSoftness, steep + (rockNoise - 0.5) * 0.25);
-                half3 albedo = lerp(sand, rock, rockMask);
+                float patches = smoothstep(0.27, 0.67, rockNoise) * bank * 0.36;
+                half3 albedo = lerp(sand, rock, max(rockMask, patches));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(p);
                 Light mainLight = GetMainLight(shadowCoord);
