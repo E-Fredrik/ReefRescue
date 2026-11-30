@@ -1523,5 +1523,27 @@ namespace ReefRescue.Tests
                 CloseIfOpened(scene, openedByTest);
             }
         }
+
+        [Test]
+        public void SeabedCarriesOnPastTheBoundsUnderTheWater()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                var surround = FindInScene(scene, "WorldBackdrop/SeabedSurround");
+                Assert.IsNotNull(surround, "The seabed beyond the bounds is missing");
+                var mesh = surround.GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsNotNull(mesh);
+                Assert.LessOrEqual(mesh.bounds.min.x, -250f);
+                Assert.GreaterOrEqual(mesh.bounds.max.x, 250f);
+                Assert.GreaterOrEqual(mesh.bounds.max.z, 450f);
+                Assert.Less(mesh.bounds.max.y, -1f, "The surrounding seabed must stay under the water");
+                Assert.Greater(surround.transform.Find("SurroundDecor").childCount, 200, "The seabed beyond the bounds should be decorated near the play area");
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
     }
 }
