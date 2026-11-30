@@ -17,6 +17,7 @@ namespace ReefRescue.Editor
         const float BuryBelowSeabed = 1.5f;
         const float Flare = 0.35f;
         const float WaterLine = 0f;
+        const float SandLightLift = 1.6f;
 
         [MenuItem("Reef Rescue/Extend Mountain Bases")]
         public static void Build()
@@ -130,28 +131,29 @@ namespace ReefRescue.Editor
             var centre = world.Aggregate(Vector3.zero, (s, v) => s + v) / world.Length;
             var verts = new List<Vector3>();
             var faces = new List<int>();
+            var columns = new Dictionary<int, int>();
+            int Column(int i)
+            {
+                if (columns.TryGetValue(i, out var top)) return top;
+                top = verts.Count;
+                verts.Add(world[i] + Vector3.down * 0.05f);
+                verts.Add(BottomPoint(world[i], centre));
+                columns[i] = top;
+                return top;
+            }
             foreach (var (ia, ib) in rim)
             {
-                var a = world[ia];
-                var b = world[ib];
-                var bottomA = BottomPoint(a, centre);
-                var bottomB = BottomPoint(b, centre);
-                if (bottomA.y >= a.y - 0.05f && bottomB.y >= b.y - 0.05f) continue;
-                var start = verts.Count;
-                verts.Add(a + Vector3.down * 0.05f);
-                verts.Add(b + Vector3.down * 0.05f);
-                verts.Add(bottomB);
-                verts.Add(bottomA);
-                var normal = Vector3.Cross(b - a, bottomA - a);
+                var ta = Column(ia);
+                var tb = Column(ib);
+                if (verts[ta + 1].y >= verts[ta].y && verts[tb + 1].y >= verts[tb].y) continue;
+                var a = verts[ta];
+                var b = verts[tb];
+                var normal = Vector3.Cross(b - a, verts[ta + 1] - a);
                 var outward = new Vector3(a.x - centre.x, 0f, a.z - centre.z);
                 if (Vector3.Dot(normal, outward) < 0f)
-                {
-                    faces.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
-                }
+                    faces.AddRange(new[] { ta, tb, tb + 1, ta, tb + 1, ta + 1 });
                 else
-                {
-                    faces.AddRange(new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
-                }
+                    faces.AddRange(new[] { ta, tb + 1, tb, ta, ta + 1, tb + 1 });
             }
             if (faces.Count == 0) return null;
 
@@ -166,6 +168,7 @@ namespace ReefRescue.Editor
             mesh.SetTriangles(faces, 0);
             mesh.SetTriangles(faces, 1);
             mesh.RecalculateNormals();
+            mesh.SetNormals(mesh.normals.Select(n => (n + Vector3.up * SandLightLift).normalized).ToArray());
             mesh.RecalculateBounds();
             if (isNew) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);

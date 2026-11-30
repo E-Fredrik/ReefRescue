@@ -24,6 +24,8 @@ namespace ReefRescue.Editor
         const float PlayEdgeX = 39f;
         const float PlayEndZ = 270f;
         const float SurroundStartZ = 24f;
+        const float SurroundMeshStartZ = -12f;
+        public const float BankTop = -1.6f;
 
         static readonly (string prefab, float weight, Vector2 scale)[] Pool =
         {
@@ -143,10 +145,11 @@ namespace ReefRescue.Editor
 
         public static float RiseAndHills(float edgeHeight, float x, float z, float d)
         {
-            var rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / 140f)) * (-2.8f - edgeHeight) * 0.9f;
-            var hills = (Mathf.PerlinNoise(x * 0.018f + 31f, z * 0.018f + 7f) - 0.45f) * 6f + (Mathf.PerlinNoise(x * 0.06f, z * 0.06f) - 0.5f) * 1.4f;
-            var y = edgeHeight - 0.15f + rise + hills * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / 30f));
-            return Mathf.Min(y, -1.8f);
+            var riseLength = Mathf.Max(14f, (BankTop - edgeHeight) * 1.4f);
+            var rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / riseLength));
+            var hills = (Mathf.PerlinNoise(x * 0.03f + 31f, z * 0.03f + 7f) - 0.5f) * 2.4f + (Mathf.PerlinNoise(x * 0.09f, z * 0.09f) - 0.5f) * 0.8f;
+            var y = Mathf.Lerp(edgeHeight - 0.15f, BankTop - 0.4f, rise) + hills * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(d / 20f));
+            return Mathf.Min(y, BankTop);
         }
 
         static float OutsideDistance(float x, float z, out float edgeHeight)
@@ -267,13 +270,13 @@ namespace ReefRescue.Editor
             const float minX = -300f, maxX = 300f, maxZ = 522f, step = 3f;
             SampleEdges();
             var nx = Mathf.RoundToInt((maxX - minX) / step) + 1;
-            var nz = Mathf.RoundToInt((maxZ - SurroundStartZ) / step) + 1;
+            var nz = Mathf.RoundToInt((maxZ - SurroundMeshStartZ) / step) + 1;
             var verts = new Vector3[nx * nz];
             for (var ix = 0; ix < nx; ix++)
             for (var iz = 0; iz < nz; iz++)
             {
                 var x = minX + ix * step;
-                var z = SurroundStartZ + iz * step;
+                var z = SurroundMeshStartZ + iz * step;
                 verts[ix * nz + iz] = new Vector3(x, SurroundHeight(x, z), z);
             }
             var tris = new List<int>((nx - 1) * (nz - 1) * 6);
@@ -342,6 +345,7 @@ namespace ReefRescue.Editor
                 if (Mathf.PerlinNoise(px * 0.08f + 61f, pz * 0.08f + 13f) < 0.33f) continue;
                 if (rng.NextDouble() < d / 45f) continue;
                 var y = SurroundHeight(px, pz);
+                if (y > BankTop - 2f) continue;
                 var point = new Vector3(px, y, pz);
                 var roll = rng.NextDouble();
                 var pick = roll < 0.45 ? rng.Next(0, 3) : roll < 0.75 ? 8 : 3;
