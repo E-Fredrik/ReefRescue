@@ -750,5 +750,15 @@ namespace ReefRescue.Tests
             Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.DropOff, StoryChapter.Chapter3_TheGhostNet, false, false));
             Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.TownMeetingReady, false, false));
         }
+
+        [Test]
+        public void CoralGardenWaitsUntilTheStormTrashIsCleared()
+        {
+            Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter2_WhereItComesFrom, true, true, 3));
+            Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter2_WhereItComesFrom, true, true, 0));
+            Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter3_TheGhostNet, true, true, 3));
+            Assert.AreEqual(StoryAccessGate.Gate.Storm, StoryAccessGate.ActiveGate(TutorialStage.Completed, false, false, false, true));
+            Assert.AreEqual(StoryAccessGate.Gate.Talk, StoryAccessGate.ActiveGate(TutorialStage.Completed, false, false, true, true));
+        }
     }
 }

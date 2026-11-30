@@ -23,6 +23,7 @@ namespace ReefRescue.Story
         [Header("Objectives")]
         [SerializeField] private string chapter2TalkObjective;
         [SerializeField] private string chapter2HealObjective;
+        [SerializeField] private string chapter2StormObjective = "Clear the storm trash from the lagoon ({count} left)";
         [SerializeField] private string chapter3Objective;
         [SerializeField] private string freeIvanObjective;
         [SerializeField, FormerlySerializedAs("zone3Objective")] private string healZoneObjective;
@@ -71,6 +72,7 @@ namespace ReefRescue.Story
         public StoryCard SeasonLaterCard => seasonLaterCard;
         public string Chapter2TalkObjective => chapter2TalkObjective;
         public string Chapter2HealObjective => chapter2HealObjective;
+        public string Chapter2StormObjective => chapter2StormObjective;
         public string Chapter3Objective => chapter3Objective;
         public string FreeIvanObjective => freeIvanObjective;
         public string HealZoneObjective => healZoneObjective;

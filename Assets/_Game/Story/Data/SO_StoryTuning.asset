@@ -20,7 +20,7 @@ MonoBehaviour:
   rainSetbackRating: -10
   newGameSpawn: {x: 0, y: 1.2, z: -20}
   newGameSpawnPitch: -4
-  rainZone1HealthDrop: -0.25
+  rainZone1HealthDrop: -0.3
   rainDrainFlow: 2.8
   rainCardSeconds: 2.4
   morningCardSeconds: 1.8

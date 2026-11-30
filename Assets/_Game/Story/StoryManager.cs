@@ -128,16 +128,33 @@ namespace ReefRescue.Story
             return current;
         }
 
-        public static bool IsZoneOpen(ZoneId zone, StoryChapter chapter, bool sariHeard, bool dartoHeard) => zone switch
+        public static bool IsZoneOpen(ZoneId zone, StoryChapter chapter, bool sariHeard, bool dartoHeard, int stormTrashLeft = 0) => zone switch
         {
             ZoneId.Lagoon => true,
-            ZoneId.CoralGarden => chapter >= StoryChapter.Chapter3_TheGhostNet || (chapter >= StoryChapter.Chapter2_WhereItComesFrom && sariHeard && dartoHeard),
+            ZoneId.CoralGarden => chapter >= StoryChapter.Chapter3_TheGhostNet || (chapter >= StoryChapter.Chapter2_WhereItComesFrom && sariHeard && dartoHeard && stormTrashLeft <= 0),
             _ => chapter >= StoryChapter.Chapter3_TheGhostNet
         };
 
-        public bool IsZoneOpen(ZoneId zone) => IsZoneOpen(zone, CurrentChapter, SariSceneHeard, DartoSceneHeard);
+        public bool IsZoneOpen(ZoneId zone) => IsZoneOpen(zone, CurrentChapter, SariSceneHeard, DartoSceneHeard, StormTrashLeft);
 
         public bool TownTalksPending => CurrentChapter == StoryChapter.Chapter2_WhereItComesFrom && !(SariSceneHeard && DartoSceneHeard);
+
+        public bool StormCleanupPending => CurrentChapter == StoryChapter.Chapter2_WhereItComesFrom && StormTrashLeft > 0;
+
+        public int StormTrashLeft
+        {
+            get
+            {
+                if (!RainNightDone || !drainSetbackTrashRoot || !drainSetbackTrashRoot.activeSelf) return 0;
+                stormTrash ??= drainSetbackTrashRoot.GetComponentsInChildren<TrashItem>(true);
+                var left = 0;
+                foreach (var item in stormTrash)
+                    if (item && item.gameObject.activeSelf) left++;
+                return left;
+            }
+        }
+
+        TrashItem[] stormTrash;
 
         public static StoryChapter RestoredChapter(int savedChapter, bool savedRainNightDone)
         {
@@ -164,6 +181,7 @@ namespace ReefRescue.Story
         {
             GameEvents.ChapterStarted += OnChapterEvent;
             GameEvents.ZoneHealed += OnZoneHealed;
+            GameEvents.TrashRemoved += OnTrashRemoved;
             GameEvents.AllZonesHealed += OnAllZonesHealed;
             GameEvents.TurtleFreed += OnTurtleFreed;
             if (trappedIvan)
@@ -178,6 +196,7 @@ namespace ReefRescue.Story
             AbortActiveSequencesForMenu();
             GameEvents.ChapterStarted -= OnChapterEvent;
             GameEvents.ZoneHealed -= OnZoneHealed;
+            GameEvents.TrashRemoved -= OnTrashRemoved;
             GameEvents.AllZonesHealed -= OnAllZonesHealed;
             GameEvents.TurtleFreed -= OnTurtleFreed;
             if (trappedIvan)
@@ -384,7 +403,9 @@ namespace ReefRescue.Story
             switch (CurrentChapter)
             {
                 case StoryChapter.Chapter2_WhereItComesFrom:
-                    return SariSceneHeard && DartoSceneHeard ? script.Chapter2HealObjective : script.Chapter2TalkObjective;
+                    if (!(SariSceneHeard && DartoSceneHeard)) return script.Chapter2TalkObjective;
+                    var stormLeft = StormTrashLeft;
+                    return stormLeft > 0 ? script.Chapter2StormObjective?.Replace("{count}", stormLeft.ToString()) : script.Chapter2HealObjective;
                 case StoryChapter.Chapter3_TheGhostNet:
                     if (IvanFreed) return script.HealZoneObjective?.Replace("{zone}", ZoneToHealName);
                     return AllZonesHealed ? script.FreeIvanObjective : script.Chapter3Objective;
@@ -405,6 +426,11 @@ namespace ReefRescue.Story
         }
 
         void OnTurtleFreed() => turtleFreed = true;
+
+        void OnTrashRemoved(ZoneId zone)
+        {
+            if (zone == ZoneId.Lagoon && CurrentChapter == StoryChapter.Chapter2_WhereItComesFrom) RaiseChapterObjective();
+        }
 
         void OnZoneHealed(ZoneId zone)
         {

@@ -1445,5 +1445,49 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0.5f, ZoneHealedSequence.ShotBlendWeight(0.45f, 0.45f, 0.04f), 1e-4f);
             Assert.AreEqual(1f, ZoneHealedSequence.ShotBlendWeight(0.6f, 0.45f, 0.04f));
         }
+
+        [Test]
+        public void EachZoneHealsOnItsLastPieceOfTrashSoNoneIsLeftBehind()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                var trash = new List<ReefRescue.TrashBeach.TrashItem>();
+                foreach (var root in scene.GetRootGameObjects())
+                    trash.AddRange(root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(false)
+                        .Where(t => !t.transform.parent || (t.transform.parent.name != "DrainSetbackTrash" && t.transform.parent.name != "EndingB_DriftTrash")));
+                foreach (var root in scene.GetRootGameObjects())
+                foreach (var zone in root.GetComponentsInChildren<ZoneHealth>(true))
+                {
+                    zone.Init(zone.Settings);
+                    var inZone = trash.Count(t => t.Zone == zone.Zone);
+                    Assert.AreEqual(zone.TrashRequiredToHeal, inZone, $"{zone.Zone} should hold exactly the trash it needs to heal");
+                    var meter = new ZoneHealthMeter(zone.Settings.TrashGain, zone.Settings.PlantGain, zone.TotalPlantSpots);
+                    for (var i = 0; i < zone.TotalPlantSpots; i++) meter.PlantCoral();
+                    for (var i = 0; i < inZone - 1; i++) meter.RemoveTrash();
+                    Assert.IsFalse(meter.IsHealed, $"{zone.Zone} heals before its last piece");
+                    meter.RemoveTrash();
+                    Assert.IsTrue(meter.IsHealed, $"{zone.Zone} does not heal on its last piece");
+                }
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
+
+        [Test]
+        public void StormTrashBringsTheLagoonBackToFullOnTheLastPiece()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<ZoneSettings>("Assets/_Game/Reef/Data/SO_ZoneSettings.asset");
+            var tuning = AssetDatabase.LoadAssetAtPath<StoryTuning>("Assets/_Game/Story/Data/SO_StoryTuning.asset");
+            var meter = new ZoneHealthMeter(settings.TrashGain, settings.PlantGain, 0);
+            meter.Restore(1f);
+            meter.Add(tuning.RainZone1HealthDrop);
+            for (var i = 0; i < 9; i++) meter.RemoveTrash();
+            Assert.IsFalse(meter.IsHealed, "The lagoon is full again before the last storm piece");
+            meter.RemoveTrash();
+            Assert.IsTrue(meter.IsHealed, "The lagoon is not full after the last storm piece");
+        }
     }
 }
