@@ -1570,5 +1570,38 @@ namespace ReefRescue.Tests
                 CloseIfOpened(scene, openedByTest);
             }
         }
+
+        [Test]
+        public void SeaMountainsReachTheSeabedAndKeepGameplayClear()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                Physics.SyncTransforms();
+                var bases = FindInScene(scene, "WorldBackdrop/MountainBases");
+                Assert.IsNotNull(bases, "Mountain bases are missing");
+                Assert.GreaterOrEqual(bases.transform.childCount, 10);
+                foreach (Transform b in bases.transform)
+                {
+                    var mesh = b.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.Less(mesh.bounds.min.y, -8f, b.name + " does not reach the seabed");
+                    Assert.IsNotNull(b.GetComponent<MeshCollider>(), b.name + " should block swimming");
+                    Assert.AreEqual("M_MountainBaseSand", b.GetComponent<MeshRenderer>().sharedMaterial.name);
+                }
+                var colliders = bases.GetComponentsInChildren<MeshCollider>();
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    var points = root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(true).Select(t => t.transform.position)
+                        .Concat(root.GetComponentsInChildren<PlantingSpot>(true).Select(t => t.transform.position));
+                    foreach (var p in points)
+                    foreach (var hit in Physics.RaycastAll(new Vector3(p.x, 2f, p.z), Vector3.down, 2f - p.y + 0.2f, ~0, QueryTriggerInteraction.Ignore))
+                        Assert.IsFalse(colliders.Contains(hit.collider), $"Something at {p} is inside {hit.collider.name}");
+                }
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
     }
 }
