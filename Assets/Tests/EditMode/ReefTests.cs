@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using ReefRescue.Core;
 using ReefRescue.Creatures;
@@ -1392,6 +1393,35 @@ namespace ReefRescue.Tests
             Assert.Less(ZoneHealedSequence.EvaluateKelpGrowthScale(full, 0.1f).y, 0.2f * full.y);
             Assert.Greater(Quaternion.Angle(Quaternion.identity, ZoneHealedSequence.GrowthSway(0.3f, 2)), 1f);
             Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, ZoneHealedSequence.GrowthSway(1f, 2)), 0.01f);
+        }
+
+        [Test]
+        public void SkyCloudsAreVariedAndScattered()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                var clouds = FindInScene(scene, "WorldBackdrop/SkyClouds").GetComponentsInChildren<CloudDrift>(true);
+                var meshes = new HashSet<string>();
+                var heights = new List<float>();
+                var sizes = new List<float>();
+                var speeds = new HashSet<float>();
+                foreach (var cloud in clouds)
+                {
+                    meshes.Add(cloud.GetComponent<MeshFilter>().sharedMesh.name);
+                    heights.Add(cloud.transform.position.y);
+                    sizes.Add(cloud.transform.localScale.x);
+                }
+                Assert.GreaterOrEqual(meshes.Count, 5, "Clouds reuse too few shapes");
+                Assert.Greater(heights.Max() - heights.Min(), 25f, "Clouds all sit at the same height");
+                Assert.Greater(sizes.Max() / sizes.Min(), 2f, "Clouds are all the same size");
+                var nearest = clouds.Select(a => clouds.Where(b => b != a).Min(b => Vector2.Distance(new Vector2(a.transform.position.x, a.transform.position.z), new Vector2(b.transform.position.x, b.transform.position.z)))).ToList();
+                Assert.Greater(nearest.Max() - nearest.Min(), 40f, "Clouds are evenly spaced like a grid");
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
         }
     }
 }
