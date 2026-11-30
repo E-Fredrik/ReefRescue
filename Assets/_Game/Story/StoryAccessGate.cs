@@ -7,7 +7,7 @@ namespace ReefRescue.Story
 {
     public class StoryAccessGate : MonoBehaviour
     {
-        public enum Gate { None, Shop, Lagoon, Garden }
+        public enum Gate { None, Shop, Lagoon, Talk, Garden }
 
         [SerializeField] private SwimController swim;
         [SerializeField] private TutorialGuide tutorial;
@@ -22,6 +22,7 @@ namespace ReefRescue.Story
         [SerializeField] private string shopFirstPrompt = "Visit the shop before your next dive";
         [SerializeField] private string lagoonFirstPrompt = "The water ahead is too murky. Heal the lagoon first";
         [SerializeField] private string gardenFirstPrompt = "The drop-off is too dangerous for now. Heal the coral garden first";
+        [SerializeField] private string talkFirstPrompt = "Talk to Bu Sari and Pak Darto in town before you swim further out";
 
         CharacterController body;
         bool prompting;
@@ -33,11 +34,11 @@ namespace ReefRescue.Story
 
         void OnDisable() => ClearPrompt();
 
-        public static Gate ActiveGate(TutorialStage stage, bool lagoonPassed, bool gardenHealed)
+        public static Gate ActiveGate(TutorialStage stage, bool gardenOpen, bool dropOffOpen, bool talksPending)
         {
             if (stage == TutorialStage.CheckShop) return Gate.Shop;
-            if (!lagoonPassed) return Gate.Lagoon;
-            return gardenHealed ? Gate.None : Gate.Garden;
+            if (!gardenOpen) return talksPending ? Gate.Talk : Gate.Lagoon;
+            return dropOffOpen ? Gate.None : Gate.Garden;
         }
 
         public static float PushBack(float z, float limit, float margin)
@@ -50,6 +51,7 @@ namespace ReefRescue.Story
         {
             Gate.Shop => shoreLimitZ,
             Gate.Lagoon => lagoonLimitZ,
+            Gate.Talk => lagoonLimitZ,
             Gate.Garden => gardenLimitZ,
             _ => float.PositiveInfinity
         };
@@ -58,16 +60,13 @@ namespace ReefRescue.Story
         {
             Gate.Shop => shopFirstPrompt,
             Gate.Lagoon => lagoonFirstPrompt,
+            Gate.Talk => talkFirstPrompt,
             _ => gardenFirstPrompt
         };
 
-        bool LagoonPassed =>
-            (storyManager && (storyManager.CurrentChapter >= StoryChapter.Chapter2_WhereItComesFrom || storyManager.RainNightDone || storyManager.IsLagoonHealed)) ||
-            (lagoonZone && lagoonZone.Value >= 0.999f);
+        bool GardenOpen => storyManager ? storyManager.IsZoneOpen(ZoneId.CoralGarden) : lagoonZone && lagoonZone.Value >= 0.999f;
 
-        bool GardenHealed =>
-            (storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter3_TheGhostNet) ||
-            (gardenZone && gardenZone.Value >= 0.999f);
+        bool DropOffOpen => storyManager ? storyManager.IsZoneOpen(ZoneId.DropOff) : gardenZone && gardenZone.Value >= 0.999f;
 
         void LateUpdate()
         {
@@ -76,7 +75,7 @@ namespace ReefRescue.Story
                 ClearPrompt();
                 return;
             }
-            var gate = ActiveGate(tutorial ? tutorial.Stage : TutorialStage.Completed, LagoonPassed, GardenHealed);
+            var gate = ActiveGate(tutorial ? tutorial.Stage : TutorialStage.Completed, GardenOpen, DropOffOpen, storyManager && storyManager.TownTalksPending);
             var limit = LimitFor(gate);
             var push = PushBack(swim.transform.position.z, limit, softMargin);
             if (push >= 0f)
