@@ -1434,5 +1434,12 @@ namespace ReefRescue.Tests
                 Assert.Greater(flat.magnitude, 6f);
             }
         }
+
+        [Test]
+        public void PufferfishBodyStaysAboveTheGround()
+        {
+            Assert.AreEqual(-7.5f, PufferfishSwim.LowestCentreY(-8f, 0.38f, 0.12f), 0.0001f);
+            Assert.Greater(PufferfishSwim.LowestCentreY(-8f, 0.6f, 0.12f), PufferfishSwim.LowestCentreY(-8f, 0.38f, 0.12f));
+        }
     }
 }

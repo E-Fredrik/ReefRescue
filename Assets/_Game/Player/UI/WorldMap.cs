@@ -12,6 +12,7 @@ namespace ReefRescue.Player
     [RequireComponent(typeof(UIDocument))]
     public class WorldMap : MonoBehaviour
     {
+        AudioSource sfx;
         [SerializeField] SwimController player;
         [SerializeField] Vector2 worldMin = new Vector2(-80f, -82f);
         [SerializeField] Vector2 worldMax = new Vector2(80f, 270f);
@@ -374,10 +375,17 @@ namespace ReefRescue.Player
             IsOpen = true;
             ModalUiCoordinator.Register(this, Close);
             if (player) player.SetLocked(this, true);
+            PlaySfx(UiSounds.MapOpen);
             RefreshZoneLabels();
             bigScreen.RemoveFromClassList("hidden");
             bigScreen.schedule.Execute(() => bigScreen.EnableInClassList("open", IsOpen)).StartingIn(16);
             nextTrashRefresh = 0f;
+        }
+
+        void PlaySfx(AudioClip clip)
+        {
+            if (!sfx) sfx = GetComponentInParent<AudioSource>();
+            if (sfx && clip) sfx.PlayOneShot(clip, GameAudioSettings.ScaleSfx(1f));
         }
 
         public void Close()
@@ -386,6 +394,7 @@ namespace ReefRescue.Player
             IsOpen = false;
             ModalUiCoordinator.Unregister(this);
             if (player) player.SetLocked(this, false);
+            PlaySfx(UiSounds.MapClose);
             bigScreen.RemoveFromClassList("open");
             bigScreen.schedule.Execute(() =>
             {

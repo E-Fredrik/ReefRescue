@@ -136,6 +136,9 @@ namespace ReefRescue.Player
         int tourIndex = -1;
         int tourStartFrame;
         bool tourShowingTip;
+        AudioSource sfx;
+        bool warningSounded;
+        bool criticalSounded;
 
         public bool IsTouring => tourIndex >= 0;
 
@@ -301,8 +304,15 @@ namespace ReefRescue.Player
             if (!enteredWater) waterDripAlpha = 0.85f;
         }
 
+        void PlaySfx(AudioClip clip)
+        {
+            if (!sfx) sfx = GetComponentInParent<AudioSource>();
+            if (sfx && clip) sfx.PlayOneShot(clip, GameAudioSettings.ScaleSfx(1f));
+        }
+
         public void ShowChapter(string eyebrow, string title)
         {
+            PlaySfx(UiSounds.Chapter);
             if (chapter == null) return;
             if (chapterEyebrow != null) chapterEyebrow.text = eyebrow;
             if (chapterTitle != null) chapterTitle.text = title;
@@ -317,6 +327,7 @@ namespace ReefRescue.Player
             if (tutorialCard == null) return;
             if (tutorialEyebrow != null) tutorialEyebrow.text = string.IsNullOrEmpty(eyebrow) ? tutorialEyebrowText : eyebrow;
             var next = (title, hint, keys);
+            if (!IsTouring && !string.IsNullOrEmpty(title) && title != tutorialPending.title) PlaySfx(UiSounds.TutorialStep);
             tutorialHiding = false;
             if (tutorialCard.ClassListContains("hidden"))
             {
@@ -440,6 +451,7 @@ namespace ReefRescue.Player
         {
             if (!IsTouring) return;
             tourIndex++;
+            PlaySfx(UiSounds.TourNext);
             if (tourIndex >= tourSteps.Length) EndHudTour();
             else ShowTourStep();
         }
@@ -582,6 +594,10 @@ namespace ReefRescue.Player
 
             var lowHealth = showWarnings && health && health.IsLow;
             var warn = low > 0f || lowHealth;
+            if (warn && !warningSounded) PlaySfx(PlayerSounds.LowOxygen);
+            if (critical && !criticalSounded) PlaySfx(PlayerSounds.LowOxygen);
+            warningSounded = warn;
+            criticalSounded = critical;
             if (lowOxygen != null)
             {
                 lowOxygen.EnableInClassList("show", warn);
@@ -739,6 +755,7 @@ namespace ReefRescue.Player
             var next = text ?? string.Empty;
             var changed = next != currentObjective;
             currentObjective = next;
+            if (changed && !string.IsNullOrEmpty(next)) PlaySfx(UiSounds.Objective);
             if (string.IsNullOrEmpty(next))
             {
                 objective.RemoveFromClassList("show");

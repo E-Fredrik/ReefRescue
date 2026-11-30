@@ -141,7 +141,7 @@ namespace ReefRescue.TrashBeach
             SetOthersVisible(false);
             if (swim) swim.SetLocked(this, true);
             SetKeysEnabled(true);
-            Play(UiSounds.Open);
+            Play(UiSounds.ShopOpen);
         }
 
         public void Close()
@@ -164,7 +164,7 @@ namespace ReefRescue.TrashBeach
             SetKeysEnabled(false);
             SetOthersVisible(true);
             if (swim) swim.SetLocked(this, false);
-            Play(UiSounds.Click);
+            Play(UiSounds.Close);
         }
 
         void BuildRows()
@@ -223,7 +223,7 @@ namespace ReefRescue.TrashBeach
                 ShowDetail();
                 return;
             }
-            Play(UiSounds.Click);
+            Play(UiSounds.Select);
             detail.AddToClassList("swap");
             detail.schedule.Execute(() =>
             {
@@ -310,7 +310,7 @@ namespace ReefRescue.TrashBeach
             if (state != PurchaseState.Ready)
             {
                 Shake(buy);
-                Play(SortingSounds.Buzz);
+                Play(BeachSounds.CantAfford);
                 return;
             }
 
@@ -332,8 +332,7 @@ namespace ReefRescue.TrashBeach
                 showingBought = false;
                 ShowBuyState();
             }).StartingIn(boughtMessageMs);
-            Play(SortingSounds.Coin);
-            Play(SortingSounds.Chime);
+            Play(BeachSounds.Purchase);
         }
 
         void CountCoins(int target)

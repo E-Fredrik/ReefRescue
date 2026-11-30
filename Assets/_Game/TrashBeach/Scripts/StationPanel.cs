@@ -141,7 +141,7 @@ namespace ReefRescue.TrashBeach
             SetOthersVisible(false);
             if (swim) swim.SetLocked(this, true);
             SetKeysEnabled(true);
-            Play(UiSounds.Open);
+            Play(UiSounds.StationOpen);
         }
 
         public void Close()
@@ -155,7 +155,7 @@ namespace ReefRescue.TrashBeach
             SetKeysEnabled(false);
             SetOthersVisible(true);
             if (swim) swim.SetLocked(this, false);
-            Play(UiSounds.Click);
+            Play(UiSounds.Close);
         }
 
         void SortInto(BinType bin)
@@ -211,7 +211,7 @@ namespace ReefRescue.TrashBeach
             GameEvents.RaiseTrashDumped(count);
             user.RaiseBagChanged();
             ShowResult(settings.DumpedTitle, pay, settings.DumpedDetail(count), string.Empty, false);
-            if (pay > 0) Play(SortingSounds.Coin);
+            if (pay > 0) Play(BeachSounds.QuickDump);
             Refresh();
         }
 

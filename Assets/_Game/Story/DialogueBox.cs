@@ -110,7 +110,7 @@ namespace ReefRescue.Story
             CutsceneState.Enter(this);
             box.RemoveFromClassList("hidden");
             box.schedule.Execute(() => box.EnableInClassList("open", IsOpen)).StartingIn(16);
-            if (sfx) sfx.PlayOneShot(UiSounds.Open, GameAudioSettings.ScaleSfx(1f));
+            if (sfx) sfx.PlayOneShot(UiSounds.DialogueOpen, GameAudioSettings.ScaleSfx(1f));
             if (swim) swim.SetLocked(this, true);
             advance.Enable();
             ShowLine();

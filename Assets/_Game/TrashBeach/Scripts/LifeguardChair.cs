@@ -442,7 +442,7 @@ namespace ReefRescue.TrashBeach
                 moveAction.Enable();
 
                 var src = swim.GetComponent<AudioSource>();
-                if (src) src.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
+                if (src) src.PlayOneShot(BeachSounds.ChairSit, GameAudioSettings.ScaleSfx(1f));
             }
             else
             {
@@ -470,7 +470,7 @@ namespace ReefRescue.TrashBeach
             occupantArms?.SetSeated(false, false);
 
             var src = occupant ? occupant.GetComponent<AudioSource>() : null;
-            if (src) src.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
+            if (src) src.PlayOneShot(BeachSounds.ChairStand, GameAudioSettings.ScaleSfx(1f));
         }
 
         public void StandUp() => FinishStandUpImmediate();

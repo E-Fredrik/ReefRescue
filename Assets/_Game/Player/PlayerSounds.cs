@@ -22,6 +22,13 @@ namespace ReefRescue.Player
         static AudioClip coralPlant;
         static AudioClip gasp;
 
+        static AudioClip lowOxygen;
+
+        public static AudioClip LowOxygen => lowOxygen ? lowOxygen : lowOxygen = UiSounds.Make("LowOxygenAlarm",
+            UiSounds.ToneSamples(0.12f, 880f, 880f, 0.1f),
+            UiSounds.ToneSamples(0.08f, 0f, 0f, 0.01f),
+            UiSounds.ToneSamples(0.12f, 880f, 880f, 0.1f));
+
         public static AudioClip Hurt => hurt ? hurt : hurt = BuildNoiseToneClip("PlayerHurt", 0.24f, 165f, 75f, 0.08f, 0.28f);
         public static AudioClip ArmorBlock => armorBlock ? armorBlock : armorBlock = RescueClip("ArmorBlock",
             UiSounds.ToneSamples(0.05f, 920f, 1180f, 0.03f),
