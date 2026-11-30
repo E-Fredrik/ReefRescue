@@ -25,11 +25,13 @@ namespace ReefRescue.Editor
         const float PlayEndZ = 270f;
         const float SurroundStartZ = 24f;
         const float SurroundMeshStartZ = -12f;
-        const float RampTop = -1.6f;
+        const float ShoreTop = -0.3f;
+        const float ApronSlope = 0.7f;
+        const int SmoothPasses = 4;
         const float GridMinX = -300f;
         const float GridMaxX = 300f;
         const float GridMaxZ = 522f;
-        const float GridStep = 3f;
+        const float GridStep = 2f;
         static int gridNx;
         static int gridNz;
         static float[] mountainDistance;
@@ -87,10 +89,48 @@ namespace ReefRescue.Editor
             var best = float.NegativeInfinity;
             foreach (var hit in Physics.RaycastAll(new Vector3(x, 10f, z), Vector3.down, 70f, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (!IsSeabedFloor(hit.collider.name) || hit.point.y > -2f) continue;
+                if (!IsSeabedFloor(hit.collider.name) || hit.point.y > 1f) continue;
                 best = Mathf.Max(best, hit.point.y);
             }
             return float.IsNegativeInfinity(best) ? (float?)null : best;
+        }
+
+        static void TuckBeachWingsUnderSeabed()
+        {
+            foreach (var wingName in new[] { "BeachSandWing_West", "BeachSandWing_East" })
+            {
+                var wing = GameObject.Find("WorldBackdrop/CoastalTownAndHills/" + wingName);
+                if (!wing || !wing.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
+                var mesh = filter.sharedMesh;
+                var side = Mathf.Sign(wing.GetComponent<Renderer>().bounds.center.x);
+                var verts = mesh.vertices;
+                for (var i = 0; i < verts.Length; i++)
+                {
+                    var world = wing.transform.TransformPoint(verts[i]);
+                    if (world.z < 0.5f) continue;
+                    var lagoon = FloorAt(side * 37f, world.z);
+                    if (!lagoon.HasValue) continue;
+                    world.y = lagoon.Value - 0.6f;
+                    verts[i] = wing.transform.InverseTransformPoint(world);
+                }
+                mesh.vertices = verts;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                EditorUtility.SetDirty(mesh);
+                if (wing.TryGetComponent<MeshCollider>(out var wingCollider))
+                {
+                    wingCollider.sharedMesh = null;
+                    wingCollider.sharedMesh = mesh;
+                }
+            }
+        }
+
+        static float FloorBottom(float x, float z)
+        {
+            var lowest = float.PositiveInfinity;
+            foreach (var hit in Physics.RaycastAll(new Vector3(x, 10f, z), Vector3.down, 70f, ~0, QueryTriggerInteraction.Ignore))
+                if (IsSeabedFloor(hit.collider.name) && hit.point.y < 1f) lowest = Mathf.Min(lowest, hit.point.y);
+            return lowest;
         }
 
         public static bool IsSeabedFloor(string colliderName) =>
@@ -113,14 +153,14 @@ namespace ReefRescue.Editor
 
         static void SampleEdges()
         {
-            var nz = Mathf.CeilToInt((ScanEndZ - SurroundStartZ) / EdgeStep) + 1;
+            var nz = Mathf.CeilToInt((ScanEndZ - SurroundMeshStartZ) / EdgeStep) + 1;
             westEdgeX = new float[nz];
             eastEdgeX = new float[nz];
             westEdgeY = new float[nz];
             eastEdgeY = new float[nz];
             for (var i = 0; i < nz; i++)
             {
-                var z = SurroundStartZ + i * EdgeStep;
+                var z = SurroundMeshStartZ + i * EdgeStep;
                 (westEdgeX[i], westEdgeY[i]) = ScanSide(z, -1f);
                 (eastEdgeX[i], eastEdgeY[i]) = ScanSide(z, 1f);
             }
@@ -154,7 +194,7 @@ namespace ReefRescue.Editor
 
         static float OutsideDistance(float x, float z, out float edgeHeight)
         {
-            var zc = Mathf.Clamp(z, SurroundStartZ, ScanEndZ) - SurroundStartZ;
+            var zc = Mathf.Clamp(z, SurroundMeshStartZ, ScanEndZ) - SurroundMeshStartZ;
             var sideX = Profile(x < 0f ? westEdgeX : eastEdgeX, zc);
             var sideY = Profile(x < 0f ? westEdgeY : eastEdgeY, zc);
             var xc = Mathf.Clamp(x, -ScanLimitX, ScanLimitX) + ScanLimitX;
@@ -170,7 +210,7 @@ namespace ReefRescue.Editor
             c.TryGetComponent<MeshRenderer>(out var r) && r.sharedMaterial && r.sharedMaterial.name == "M_PelangiMountain";
 
         static bool IsShoreSand(string colliderName) =>
-            colliderName.StartsWith("BeachSandWing") || colliderName == "SM_BeachSand" || colliderName == "Slope";
+            colliderName == "SM_BeachSand";
 
         static void BuildMountainField()
         {
@@ -219,31 +259,68 @@ namespace ReefRescue.Editor
             }
         }
 
-        static float SurroundHeight(int ix, int iz)
+        static float[] SurroundHeights()
         {
-            var x = GridMinX + ix * GridStep;
-            var z = SurroundMeshStartZ + iz * GridStep;
-            var floor = FloorAt(x, z);
-            if (floor.HasValue) return floor.Value - 0.3f;
-            var i = ix * gridNz + iz;
-            float y;
-            if (mountainDistance[i] <= 0f)
+            var n = gridNx * gridNz;
+            var heights = new float[n];
+            var lowest = new float[n];
+            var highest = new float[n];
+            var locked = new bool[n];
+            for (var ix = 0; ix < gridNx; ix++)
+            for (var iz = 0; iz < gridNz; iz++)
             {
-                y = Mathf.Min(mountainSurface[i] - 0.3f, RampTop);
+                var i = ix * gridNz + iz;
+                var x = GridMinX + ix * GridStep;
+                var z = SurroundMeshStartZ + iz * GridStep;
+                var shore = Mathf.Min(mountainSurface[i] - 0.4f, ShoreTop);
+                var cap = ShoreTop;
+                if (mountainDistance[i] <= 0f) cap = Mathf.Min(cap, mountainSurface[i] - 0.4f);
+                foreach (var hit in Physics.RaycastAll(new Vector3(x, 20f, z), Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
+                    if (IsShoreSand(hit.collider.name)) cap = Mathf.Min(cap, hit.point.y - 0.3f);
+                foreach (var boat in boats)
+                    if (x > boat.min.x - 3f && x < boat.max.x + 3f && z > boat.min.z - 3f && z < boat.max.z + 3f) cap = Mathf.Min(cap, boat.min.y - 1.2f);
+                highest[i] = cap;
+                lowest[i] = float.NegativeInfinity;
+                var floor = FloorAt(x, z);
+                if (floor.HasValue)
+                {
+                    lowest[i] = FloorBottom(x, z) - 0.4f;
+                    var apron = shore - ApronSlope * mountainDistance[i];
+                    locked[i] = apron <= lowest[i];
+                    heights[i] = Mathf.Min(Mathf.Max(apron, lowest[i]), cap);
+                    continue;
+                }
+                float y;
+                if (mountainDistance[i] <= 0f)
+                {
+                    y = shore;
+                }
+                else
+                {
+                    var d = OutsideDistance(x, z, out var edgeHeight);
+                    var t = d / (d + mountainDistance[i]);
+                    var hills = (Mathf.PerlinNoise(x * 0.03f + 31f, z * 0.03f + 7f) - 0.5f) * 3f + (Mathf.PerlinNoise(x * 0.09f, z * 0.09f) - 0.5f) * 1f;
+                    y = Mathf.Lerp(edgeHeight - 0.15f, shore, Mathf.SmoothStep(0f, 1f, t)) + hills * 4f * t * (1f - t);
+                }
+                heights[i] = Mathf.Min(y, cap);
             }
-            else
+            var copy = new float[n];
+            for (var pass = 0; pass < SmoothPasses; pass++)
             {
-                var d = OutsideDistance(x, z, out var edgeHeight);
-                var t = d / (d + mountainDistance[i]);
-                var hills = (Mathf.PerlinNoise(x * 0.03f + 31f, z * 0.03f + 7f) - 0.5f) * 3f + (Mathf.PerlinNoise(x * 0.09f, z * 0.09f) - 0.5f) * 1f;
-                y = Mathf.Lerp(edgeHeight - 0.15f, RampTop, Mathf.SmoothStep(0f, 1f, t)) + hills * 4f * t * (1f - t);
-                y = Mathf.Min(y, RampTop);
+                System.Array.Copy(heights, copy, n);
+                for (var ix = 1; ix < gridNx - 1; ix++)
+                for (var iz = 1; iz < gridNz - 1; iz++)
+                {
+                    var i = ix * gridNz + iz;
+                    if (locked[i]) continue;
+                    var sum = 0f;
+                    for (var ox = -1; ox <= 1; ox++)
+                    for (var oz = -1; oz <= 1; oz++)
+                        sum += copy[(ix + ox) * gridNz + iz + oz];
+                    heights[i] = Mathf.Min(Mathf.Max(sum / 9f, lowest[i]), highest[i]);
+                }
             }
-            foreach (var hit in Physics.RaycastAll(new Vector3(x, 20f, z), Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
-                if (IsShoreSand(hit.collider.name)) y = Mathf.Min(y, hit.point.y - 0.3f);
-            foreach (var boat in boats)
-                if (x > boat.min.x - 3f && x < boat.max.x + 3f && z > boat.min.z - 3f && z < boat.max.z + 3f) y = Mathf.Min(y, boat.min.y - 1.2f);
-            return y;
+            return heights;
         }
 
         static float OutsideDistance(float x, float z) => OutsideDistance(x, z, out _);
@@ -252,6 +329,10 @@ namespace ReefRescue.Editor
         public static void Build()
         {
             var scene = EditorSceneManager.OpenScene(MainScene);
+            var oldBases = GameObject.Find("WorldBackdrop/MountainBases");
+            if (oldBases) Object.DestroyImmediate(oldBases);
+            Physics.SyncTransforms();
+            TuckBeachWingsUnderSeabed();
             Physics.SyncTransforms();
             foreach (var flankName in new[] { "SeabedFlank_West", "SeabedFlank_East" })
             {
@@ -266,6 +347,9 @@ namespace ReefRescue.Editor
                     if (r.name.StartsWith("HeadlandMountain") || r.name.StartsWith("HorizonIsland")) r.shadowCastingMode = ShadowCastingMode.Off;
             }
             BuildSurround();
+            var surroundObject = GameObject.Find("WorldBackdrop/" + SurroundName);
+            var ground = surroundObject.AddComponent<MeshCollider>();
+            ground.sharedMesh = surroundObject.GetComponent<MeshFilter>().sharedMesh;
             Physics.SyncTransforms();
             var prefabs = Pool.Select(p => AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabFolder}/{p.prefab}.prefab")).ToArray();
             var zones = Object.FindObjectsByType<ZoneHealth>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -325,7 +409,8 @@ namespace ReefRescue.Editor
                 Debug.Log($"REEFDECOR {zoneId} placed {placed.Count}");
             }
 
-            total += DecorateSurround(prefabs, rng);
+            total += DecorateSurround(prefabs, rng, ground);
+            Object.DestroyImmediate(ground);
 
             var sand = GameObject.Find("SM_BeachSand");
             var seabedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Reef/Materials/M_SeabedBlend.mat");
@@ -335,6 +420,7 @@ namespace ReefRescue.Editor
             Debug.Log($"REEFDECOR total {total}");
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
         }
 
         static void BuildSurround()
@@ -355,12 +441,11 @@ namespace ReefRescue.Editor
             SampleEdges();
             var nx = gridNx;
             var nz = gridNz;
+            var heights = SurroundHeights();
             var verts = new Vector3[nx * nz];
             for (var ix = 0; ix < nx; ix++)
             for (var iz = 0; iz < nz; iz++)
-            {
-                verts[ix * nz + iz] = new Vector3(GridMinX + ix * GridStep, SurroundHeight(ix, iz), SurroundMeshStartZ + iz * GridStep);
-            }
+                verts[ix * nz + iz] = new Vector3(GridMinX + ix * GridStep, heights[ix * nz + iz], SurroundMeshStartZ + iz * GridStep);
             var tris = new List<int>((nx - 1) * (nz - 1) * 6);
             for (var ix = 0; ix < nx - 1; ix++)
             for (var iz = 0; iz < nz - 1; iz++)
@@ -409,7 +494,7 @@ namespace ReefRescue.Editor
             Physics.SyncTransforms();
         }
 
-        static int DecorateSurround(GameObject[] prefabs, System.Random rng)
+        static int DecorateSurround(GameObject[] prefabs, System.Random rng, MeshCollider ground)
         {
             float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
             var surround = GameObject.Find("WorldBackdrop/" + SurroundName);
@@ -417,8 +502,6 @@ namespace ReefRescue.Editor
             var parent = new GameObject("SurroundDecor").transform;
             parent.SetParent(surround.transform, false);
             var placed = new List<Vector3>();
-            var ground = surround.AddComponent<MeshCollider>();
-            ground.sharedMesh = surround.GetComponent<MeshFilter>().sharedMesh;
             for (var x = -PlayEdgeX - 45f; x <= PlayEdgeX + 45f; x += 4.2f)
             for (var z = SurroundStartZ + 4f; z <= PlayEndZ + 32f; z += 4.2f)
             {
@@ -431,6 +514,7 @@ namespace ReefRescue.Editor
                 if (rng.NextDouble() < d / 45f) continue;
                 if (!ground.Raycast(new Ray(new Vector3(px, 20f, pz), Vector3.down), out var hit, 80f)) continue;
                 if (hit.normal.y < 0.85f || hit.point.y > -3f) continue;
+                if (Physics.Raycast(new Vector3(px, 20f, pz), Vector3.down, out var top, 80f, ~0, QueryTriggerInteraction.Ignore) && top.collider != ground) continue;
                 var point = hit.point;
                 var roll = rng.NextDouble();
                 var pick = roll < 0.45 ? rng.Next(0, 3) : roll < 0.75 ? 8 : 3;
@@ -438,7 +522,6 @@ namespace ReefRescue.Editor
                 if (pick == 3 && rng.NextDouble() < 0.5) pick = rng.Next(0, 3);
                 Place(prefabs[pick], Pool[pick], parent, point, hit.normal, placed, null, rng);
             }
-            Object.DestroyImmediate(ground);
             foreach (var collider in parent.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
             Debug.Log($"REEFDECOR surround placed {placed.Count}");
             return placed.Count;
