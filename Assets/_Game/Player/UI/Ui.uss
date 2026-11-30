@@ -336,10 +336,11 @@
 
 .oxygen-fill {
     background-color: rgb(79, 195, 247);
+    transition: background-color 1.5s ease-in-out;
 }
 
-.oxygen-fill.pulse {
-    background-color: rgb(191, 241, 238);
+.oxygen-fill.low {
+    background-color: rgb(255, 110, 110);
 }
 
 .health-fill {
@@ -911,13 +912,9 @@
     border-left-width: 10px;
     border-color: rgb(255, 72, 88);
     scale: 1.06 1.06;
+    transition: translate 0.45s ease-out-back, opacity 0.3s ease-out, background-color 2.5s ease-in-out, border-color 2.5s ease-in-out, scale 1.2s ease-in-out;
 }
 
-.warning.drowning.flash-dark {
-    background-color: rgba(72, 4, 10, 0.98);
-    border-left-color: rgb(255, 195, 195);
-    scale: 1.12 1.12;
-}
 
 .hero-scrim {
     position: absolute;
