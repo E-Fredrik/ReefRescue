@@ -36,7 +36,7 @@ namespace ReefRescue.Reef
 
         public int TrashRequiredToHeal => settings == null
             ? 1
-            : Mathf.Max(1, Mathf.CeilToInt(Mathf.Clamp01(1f - TotalPlantSpots * settings.PlantGain) / Mathf.Max(0.001f, settings.TrashGain)));
+            : Mathf.Max(1, Mathf.CeilToInt(Mathf.Clamp01(1f - TotalPlantSpots * settings.PlantGain) / Mathf.Max(0.001f, settings.TrashGain) - 0.001f));
 
         public int TrashCollectedCount => Value >= 0.999f
             ? TrashRequiredToHeal

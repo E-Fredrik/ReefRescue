@@ -668,7 +668,7 @@ namespace ReefRescue.Story
                     return true;
                 }
 
-                if (lagoonZone && lagoonZone.Value < 0.999f)
+                if (storyManager ? storyManager.StormTrashLeft > 0 : lagoonZone && lagoonZone.Value < 0.999f)
                     return ResolveLagoonSpillTarget("Ch. 2 · Clean Drain Spill", "Storm rain flushed trash from the western pipe. Collect it to restore Zone 1", out target, out title, out hint, out keys);
 
                 if (gardenZone && gardenZone.Value < 0.999f)

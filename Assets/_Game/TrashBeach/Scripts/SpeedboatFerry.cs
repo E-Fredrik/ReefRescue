@@ -159,6 +159,8 @@ namespace ReefRescue.TrashBeach
                 var open = SpeedboatSettings.IsDestinationUnlocked(zone, GardenOpen, DropOffOpen);
                 var detail = zone == ZoneId.CoralGarden && !open && storyManager && storyManager.TownTalksPending
                     ? settings.GardenTalkDetail
+                    : zone == ZoneId.CoralGarden && !open && storyManager && storyManager.StormCleanupPending
+                    ? settings.GardenStormDetail
                     : settings.DetailFor(zone, open);
                 options.Add(new SpeedboatDestinationPanel.Option(zone, settings.TitleFor(zone), detail, open));
             }
