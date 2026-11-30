@@ -1489,5 +1489,39 @@ namespace ReefRescue.Tests
             meter.RemoveTrash();
             Assert.IsTrue(meter.IsHealed, "The lagoon is not full after the last storm piece");
         }
+
+        [Test]
+        public void OuterSeabedIsDecoratedAndKeepsClearOfTrashAndPlantingSpots()
+        {
+            var (scene, openedByTest) = OpenMainAdditive();
+            try
+            {
+                var avoid = new List<Vector3>();
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    avoid.AddRange(root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(true).Select(t => t.transform.position));
+                    avoid.AddRange(root.GetComponentsInChildren<PlantingSpot>(true).Select(t => t.transform.position));
+                }
+                foreach (var root in scene.GetRootGameObjects())
+                foreach (var zone in root.GetComponentsInChildren<ZoneHealth>(true))
+                {
+                    var outer = zone.transform.Find("OuterSeabed");
+                    Assert.IsNotNull(outer, $"{zone.Zone} has no outer seabed decoration");
+                    Assert.Greater(outer.childCount, 100, $"{zone.Zone} outer seabed is too bare");
+                    var kinds = new HashSet<string>();
+                    foreach (Transform piece in outer)
+                    {
+                        kinds.Add(piece.name.Substring(0, piece.name.LastIndexOf('_')));
+                        foreach (var spot in avoid)
+                            Assert.Greater((spot - piece.position).sqrMagnitude, 1.0f, $"{piece.name} sits on a trash item or planting spot");
+                    }
+                    Assert.GreaterOrEqual(kinds.Count, 6, $"{zone.Zone} outer seabed needs coral, kelp, sea grass and rocks");
+                }
+            }
+            finally
+            {
+                CloseIfOpened(scene, openedByTest);
+            }
+        }
     }
 }

@@ -8,6 +8,10 @@ Shader "Reef Rescue/Coastal Mountain"
         _GrassColor("Grass Color", Color) = (0.24, 0.56, 0.36, 1)
         _GrassLight("Grass Highlight Color", Color) = (0.34, 0.67, 0.42, 1)
         _NoiseScale("Noise Scale", Float) = 0.08
+        _PatchScale("Painted Patch Scale", Float) = 0.22
+        _PeakColor("Peak Color", Color) = (0.50, 0.70, 0.62, 1)
+        _ShoreLine("Shore Wet Line Height", Float) = 1.2
+        _ShadowFloor("Darkest Shade", Range(0, 1)) = 0.58
     }
     SubShader
     {
@@ -35,6 +39,10 @@ Shader "Reef Rescue/Coastal Mountain"
                 half4 _GrassColor;
                 half4 _GrassLight;
                 float _NoiseScale;
+                float _PatchScale;
+                half4 _PeakColor;
+                float _ShoreLine;
+                float _ShadowFloor;
             CBUFFER_END
 
             struct Attributes
@@ -110,34 +118,40 @@ Shader "Reef Rescue/Coastal Mountain"
                 float3 n = SafeNormalize(input.normalWS);
 
                 float nMacro = Fbm3D(posWS * _NoiseScale);
-                float nDetail = Noise3D(posWS * (_NoiseScale * 3.1));
+                float patchNoise = Noise3D(posWS * _PatchScale + nMacro * 2.0);
+                float patches = smoothstep(0.38, 0.62, patchNoise);
+                float speckle = Noise3D(posWS * (_PatchScale * 3.4));
 
-                float strata = 0.5 + 0.5 * sin(posWS.y * 0.55 - posWS.x * 0.075 + nMacro * 4.0);
-                float rockMix = saturate(nMacro * 0.72 + nDetail * 0.26 + strata * 0.15);
-                half3 rockCol = lerp(_RockDark.rgb, _RockLight.rgb, rockMix);
-                float steepness = saturate(1.0 - max(0.0, n.y));
-                rockCol *= lerp(1.0, 0.88, steepness * 0.6);
+                float steepness = saturate(1.0 - n.y);
+                float strata = 0.5 + 0.5 * sin(posWS.y * 0.9 + nMacro * 3.0);
+                half3 rockCol = lerp(_RockDark.rgb, _RockLight.rgb, saturate(0.45 + strata * 0.3 + patches * 0.25));
+                rockCol = lerp(rockCol, _GrassColor.rgb, 0.35);
 
-                float wetLine = 1.0 - smoothstep(0.2, 1.6 + nMacro, posWS.y);
+                half3 grassLow = lerp(_GrassColor.rgb, _GrassLight.rgb, patches * 0.7 + speckle * 0.15);
+                float heightBand = smoothstep(6.0, 34.0, posWS.y + (nMacro - 0.5) * 8.0);
+                half3 grassCol = lerp(grassLow, lerp(_GrassLight.rgb, _PeakColor.rgb, 0.55), heightBand);
 
-                float slopeUp = smoothstep(0.31, 0.71, n.y + (nMacro - 0.35) * 0.36);
-                float grassAlt = smoothstep(0.9, 3.6, posWS.y + (nMacro - 0.5) * 2.4);
-                float grassMask = saturate(slopeUp * grassAlt);
-                half3 forestShade = _GrassColor.rgb * half3(0.58, 0.74, 0.91);
-                half3 grassCol = lerp(forestShade, _GrassLight.rgb, saturate(nMacro * 1.35 + nDetail * 0.25));
+                float cliff = smoothstep(0.52, 0.78, steepness + (nMacro - 0.45) * 0.25);
+                half3 albedo = lerp(grassCol, rockCol, cliff * 0.75);
 
-                half3 albedo = rockCol * lerp(1.0, 0.72, wetLine);
-                albedo = lerp(albedo, grassCol, grassMask);
+                float nearShore = smoothstep(-6.0, 4.0, posWS.z);
+                float wetLine = (1.0 - smoothstep(0.1, _ShoreLine + nMacro, posWS.y)) * nearShore;
+                albedo = lerp(albedo, _SandColor.rgb * 0.92, wetLine * 0.55);
+                float baseBlend = (1.0 - smoothstep(0.2, 2.5, posWS.y)) * (1.0 - nearShore);
+                albedo = lerp(albedo, _GrassColor.rgb, baseBlend * 0.6);
 
                 Light mainLight = GetMainLight();
-                float ndotl = saturate(dot(n, mainLight.direction) * 0.65 + 0.35);
-                half3 ambient = SampleSH(n);
-                half3 lit = albedo * (mainLight.color * ndotl + ambient * 0.85);
+                float ndotl = dot(n, mainLight.direction);
+                float ramp = smoothstep(-0.25, 0.65, ndotl);
+                float lightAmount = lerp(_ShadowFloor, 1.0, ramp);
+                half3 ambient = SampleSH(n) * 0.55;
+                float skyRim = pow(saturate(1.0 - abs(dot(n, normalize(_WorldSpaceCameraPos - posWS)))), 3.0) * 0.12;
+                half3 lit = albedo * (mainLight.color * lightAmount + ambient) + skyRim * half3(0.75, 0.9, 0.95);
 
                 float eyeDepth = max(0.0, -TransformWorldToView(posWS).z);
-                float distanceHaze = smoothstep(115.0, 385.0, distance(posWS, _WorldSpaceCameraPos));
-                half3 hazeColor = half3(0.38, 0.61, 0.68);
-                lit = lerp(lit, hazeColor, distanceHaze * 0.55);
+                float distanceHaze = smoothstep(140.0, 420.0, distance(posWS, _WorldSpaceCameraPos));
+                half3 hazeColor = half3(0.62, 0.76, 0.80);
+                lit = lerp(lit, hazeColor, distanceHaze * 0.5);
                 lit = MixFog(lit, ComputeFogFactorZ0ToFar(eyeDepth));
                 return half4(lit, 1.0);
             }
