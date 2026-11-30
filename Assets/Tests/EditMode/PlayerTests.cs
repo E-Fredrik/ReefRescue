@@ -1253,5 +1253,26 @@ namespace ReefRescue.Tests
             Assert.Less(DiverArms.CutterArmOffset(0.45f).y, -0.05f, "The hand dips to the pocket before the cutter shows");
             Assert.AreEqual(Vector3.zero, DiverArms.CutterArmOffset(0f));
         }
+
+        [Test]
+        public void DrowningDarkensSlowlyWithoutBlinkingAndClearsWhenSurfacing()
+        {
+            var amount = 0f;
+            var previous = 0f;
+            for (var frame = 0; frame < 120; frame++)
+            {
+                amount = PlayerFeedback.StepDrowning(amount, 1f, 0.35f, 1.6f, 1f / 60f);
+                Assert.GreaterOrEqual(amount, previous, "The drowning darkness should only deepen, never blink");
+                previous = amount;
+            }
+            Assert.Less(amount, 0.75f, "Darkening should be gradual over a couple of seconds");
+            Assert.Greater(amount, 0.6f);
+            for (var frame = 0; frame < 60; frame++) amount = PlayerFeedback.StepDrowning(amount, 0f, 0.35f, 1.6f, 1f / 60f);
+            Assert.AreEqual(0f, amount, 1e-4f, "Surfacing clears the red within a second");
+            var light = GameHud.DrownOverlayColor(0.1f);
+            var dark = GameHud.DrownOverlayColor(1f);
+            Assert.Less(dark.r + dark.g + dark.b, light.r + light.g + light.b);
+            Assert.Greater(dark.r, dark.g * 4f, "The darkest shade stays red");
+        }
     }
 }

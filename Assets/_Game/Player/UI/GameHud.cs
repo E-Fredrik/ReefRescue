@@ -589,7 +589,7 @@ namespace ReefRescue.Player
             var showWarnings = !CutsceneState.IsActive;
             var low = showWarnings && oxygen ? oxygen.LowAmount : 0f;
             var critical = showWarnings && oxygen && oxygen.Normalized < 0.15f;
-            var pulsePeriod = critical ? 0.36f : lowOxygenPulseSeconds;
+            var pulsePeriod = lowOxygenPulseSeconds;
             var beat = Mathf.Repeat(Time.unscaledTime, pulsePeriod) < pulsePeriod * 0.5f;
 
             var lowHealth = showWarnings && health && health.IsLow;
@@ -601,9 +601,7 @@ namespace ReefRescue.Player
             if (lowOxygen != null)
             {
                 lowOxygen.EnableInClassList("show", warn);
-                lowOxygen.EnableInClassList("pulse", warn && beat);
                 lowOxygen.EnableInClassList("drowning", critical);
-                lowOxygen.EnableInClassList("flash-dark", critical && beat);
             }
             var (title, sub) = WarningText(critical, lowHealth);
             if (warningTitle != null && title != shownWarningTitle)
@@ -617,15 +615,16 @@ namespace ReefRescue.Player
                 warningSub.text = sub;
             }
 
-            if (oxygenFill != null) oxygenFill.EnableInClassList("pulse", low > 0f && beat);
+            if (oxygenFill != null) oxygenFill.EnableInClassList("low", low > 0f);
             if (healthIcon != null && health)
                 healthIcon.EnableInClassList("beat", lowHealth && beat);
 
             if (drownOverlay != null)
             {
-                var drownAlpha = feedback ? feedback.DrowningPulseAmount * 0.42f : low * 0.35f;
+                var drown = feedback ? feedback.DrowningPulseAmount : low;
                 var hitAlpha = feedback ? feedback.DamageFlashAmount * 0.36f : 0f;
-                drownOverlay.style.opacity = showWarnings ? Mathf.Clamp01(Mathf.Max(drownAlpha, hitAlpha)) : 0f;
+                drownOverlay.style.backgroundColor = DrownOverlayColor(drown);
+                drownOverlay.style.opacity = showWarnings ? Mathf.Clamp01(Mathf.Max(drown * 0.62f, hitAlpha)) : 0f;
             }
 
             if (waterDripOverlay != null)
@@ -865,6 +864,9 @@ namespace ReefRescue.Player
             if (fill == null) return;
             fill.style.width = Length.Percent(FillPercent(normalized));
         }
+
+        public static Color DrownOverlayColor(float drown) =>
+            Color.Lerp(new Color(0.55f, 0.03f, 0.07f), new Color(0.12f, 0f, 0.02f), Mathf.Clamp01(drown));
 
         public static (string title, string sub) WarningText(bool drowning, bool lowHealth)
         {

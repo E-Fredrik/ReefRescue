@@ -17,6 +17,9 @@ namespace ReefRescue.Player
         [SerializeField] AudioSource heartbeat;
         [SerializeField] Color damageColor = new Color(0.88f, 0.08f, 0.12f);
         [SerializeField] Color drowningColor = new Color(0.55f, 0.02f, 0.05f);
+        [SerializeField] Color drownedColor = new Color(0.22f, 0f, 0.02f);
+        [SerializeField] float drownDarkenPerSecond = 0.35f;
+        [SerializeField] float drownRecoverPerSecond = 1.6f;
         [SerializeField] float lowOxygenVignette = 0.78f;
         [SerializeField] float damageVignette = 0.72f;
         [SerializeField] float lowHealthVignette = 0.65f;
@@ -69,15 +72,20 @@ namespace ReefRescue.Player
             if (swim) swim.AddCameraShake(0.35f);
         }
 
+        public static float StepDrowning(float current, float lowAmount, float darkenPerSecond, float recoverPerSecond, float deltaTime)
+        {
+            var target = lowAmount > 0f ? Mathf.Pow(Mathf.Clamp01(lowAmount), 0.8f) : 0f;
+            var rate = target > current ? darkenPerSecond : recoverPerSecond;
+            return Mathf.MoveTowards(current, target, rate * Mathf.Max(0f, deltaTime));
+        }
+
         void Update()
         {
             if (!stats || !oxygen || !health) return;
             var low = LowOxygenAmount(oxygen.Normalized, stats.lowOxygenFraction);
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime / Mathf.Max(0.05f, stats.damageFlashSeconds));
 
-            // Drowning alarm pulses stronger and turns darker crimson as air critically drops
-            var drownWave = 0.80f + 0.20f * Mathf.Sin(Time.time * Mathf.Lerp(5.5f, 12.5f, low));
-            DrowningPulseAmount = low > 0f ? Mathf.Pow(low, 0.72f) * drownWave : 0f;
+            DrowningPulseAmount = StepDrowning(DrowningPulseAmount, low, drownDarkenPerSecond, drownRecoverPerSecond, Time.deltaTime);
 
             var hurt = Mathf.Sqrt(LowOxygenAmount(health.Normalized, health.LowFraction));
             var hurtPulse = hurt * (0.75f + 0.25f * Mathf.Sin(Time.time * lowHealthPulseSpeed));
@@ -89,7 +97,8 @@ namespace ReefRescue.Player
                     flash * damageVignette,
                     hurtPulse * lowHealthVignette);
                 var redMix = Mathf.Clamp01(Mathf.Max(flash, hurt, DrowningPulseAmount * 0.95f));
-                var targetRed = Color.Lerp(drowningColor, damageColor, Mathf.Clamp01(flash * 1.15f));
+                var drownRed = Color.Lerp(drowningColor, drownedColor, DrowningPulseAmount);
+                var targetRed = Color.Lerp(drownRed, damageColor, Mathf.Clamp01(flash * 1.15f));
                 vignette.color.value = Color.Lerp(Color.black, targetRed, redMix);
             }
 
