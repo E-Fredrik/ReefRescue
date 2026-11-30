@@ -23,6 +23,10 @@ namespace ReefRescue.Reef
         [SerializeField] private Transform growthRoot;
         [SerializeField] private float growDistance = 3f;
         [SerializeField] private float growSeconds = 4f;
+        [SerializeField] private float cutsceneSeconds = 16f;
+        [SerializeField] private float shotBlendFraction = 0.08f;
+        [SerializeField] private float cameraGroundClearance = 1.1f;
+        [SerializeField] private float cameraWaterCeilingY = -1.6f;
         [SerializeField] private ParticleSystem sparkleRing;
         [SerializeField] private Color groundGlow = new Color(1f, 0.55f, 0.45f, 1f);
         [SerializeField] private float cameraClearance = 2.5f;
@@ -70,6 +74,19 @@ namespace ReefRescue.Reef
         float waveReach;
         SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
         List<FishSchool> arrivingSchools = new List<FishSchool>();
+        readonly List<Shot> shots = new List<Shot>();
+        float clock;
+        float totalSeconds = 9f;
+
+        struct Shot
+        {
+            public float start;
+            public float end;
+            public Vector3 fromPosition;
+            public Vector3 toPosition;
+            public Vector3 fromLook;
+            public Vector3 toLook;
+        }
         readonly HashSet<SkinnedMeshRenderer> cleared = new HashSet<SkinnedMeshRenderer>();
 
         public float WaveRadius => wave * Mathf.Max(waveMaxRadius, waveReach);
@@ -166,13 +183,107 @@ namespace ReefRescue.Reef
             return startTime < 0f ? 0f : Mathf.Clamp01((now - startTime) / Mathf.Max(0.01f, seconds));
         }
 
-        float Growth(float reached, float[] starts, int i)
+        float Growth(float reached, float[] starts, int i, Vector3 position)
         {
             if (!IsPlaying || i >= starts.Length) return reached;
-            var now = (float)director.time;
-            if (reached > 0f && starts[i] < 0f) starts[i] = now;
-            var seconds = Mathf.Min(growSeconds, Mathf.Max(1f, (float)director.duration - 0.15f - starts[i]));
-            return TimedGrowth(reached, ref starts[i], now, seconds);
+            if (reached > 0f && starts[i] < 0f && InCameraView(position)) starts[i] = clock;
+            if (starts[i] < 0f) return 0f;
+            var seconds = Mathf.Min(growSeconds, Mathf.Max(1f, totalSeconds - 0.3f - starts[i]));
+            return TimedGrowth(1f, ref starts[i], clock, seconds);
+        }
+
+        bool InCameraView(Vector3 position)
+        {
+            if (!rigCam) return true;
+            return IsInView(rigCam.WorldToViewportPoint(position));
+        }
+
+        public static bool IsInView(Vector3 viewport) =>
+            viewport.z > 0.3f && viewport.x > 0.03f && viewport.x < 0.97f && viewport.y > 0.02f && viewport.y < 0.97f;
+
+        public static float ShotBlendWeight(float time, float boundary, float blendHalf) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(boundary - blendHalf, boundary + blendHalf, time));
+
+        void BuildShots()
+        {
+            shots.Clear();
+            var centre = waveOrigin ? waveOrigin.position : transform.position;
+            var halfWidth = 6f;
+            var cluster = centre;
+            if (growth.Length > 0)
+            {
+                var minX = float.MaxValue;
+                var maxX = float.MinValue;
+                var nearest = new List<Vector3>();
+                foreach (var piece in growth)
+                {
+                    if (!piece) continue;
+                    minX = Mathf.Min(minX, piece.position.x);
+                    maxX = Mathf.Max(maxX, piece.position.x);
+                    nearest.Add(piece.position);
+                }
+                if (nearest.Count > 0)
+                {
+                    halfWidth = Mathf.Clamp((maxX - minX) * 0.4f, 4f, 12f);
+                    nearest.Sort((a, b) => (a - centre).sqrMagnitude.CompareTo((b - centre).sqrMagnitude));
+                    var sum = Vector3.zero;
+                    var take = Mathf.Min(8, nearest.Count);
+                    for (var i = 0; i < take; i++) sum += nearest[i];
+                    cluster = sum / take;
+                }
+            }
+            void Add(float start, float end, Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook) =>
+                shots.Add(new Shot { start = start, end = end, fromPosition = fromPos, toPosition = toPos, fromLook = fromLook, toLook = toLook });
+            var orbitStart = cluster + Quaternion.Euler(0f, -70f, 0f) * new Vector3(0f, 2f, -5.5f);
+            var orbitEnd = cluster + Quaternion.Euler(0f, 70f, 0f) * new Vector3(0f, 2f, -5.5f);
+            Add(0.00f, 0.20f, centre + new Vector3(-9f, 4.5f, -14f), centre + new Vector3(-4f, 3f, -9f), centre, centre + new Vector3(0f, 0.5f, 2f));
+            Add(0.20f, 0.45f, centre + new Vector3(-halfWidth, 1.8f, -4f), centre + new Vector3(halfWidth, 1.8f, -2.5f), centre + new Vector3(-halfWidth * 0.3f, 0.4f, 4f), centre + new Vector3(halfWidth + 4f, 0.4f, 5f));
+            Add(0.45f, 0.68f, orbitStart, orbitEnd, cluster + Vector3.up * 0.6f, cluster + Vector3.up * 0.6f);
+            Add(0.68f, 0.84f, centre + new Vector3(0f, 2.2f, -5f), centre + new Vector3(0f, 2.6f, -3f), centre + new Vector3(0f, 1.5f, 18f), centre + new Vector3(0f, 1.8f, 16f));
+            Add(0.84f, 1.00f, centre + new Vector3(0f, 2.6f, -4f), centre + new Vector3(1.5f, 4.8f, -13f), centre + new Vector3(0f, 1f, 4f), centre + new Vector3(0f, 0.5f, 2f));
+        }
+
+        void PlaceCamera()
+        {
+            if (!cameraRig) return;
+            if (shots.Count == 0)
+            {
+                if (waveOrigin) cameraRig.LookAt(waveOrigin);
+                return;
+            }
+            var f = Mathf.Clamp01(clock / Mathf.Max(0.01f, totalSeconds));
+            var index = shots.Count - 1;
+            for (var i = 0; i < shots.Count; i++)
+                if (f < shots[i].end) { index = i; break; }
+            EvaluateShot(shots[index], f, out var position, out var look);
+            var half = shotBlendFraction * 0.5f;
+            if (index + 1 < shots.Count && f > shots[index].end - half)
+            {
+                EvaluateShot(shots[index + 1], f, out var nextPosition, out var nextLook);
+                var w = ShotBlendWeight(f, shots[index].end, half);
+                position = Vector3.Lerp(position, nextPosition, w);
+                look = Vector3.Lerp(look, nextLook, w);
+            }
+            else if (index > 0 && f < shots[index].start + half)
+            {
+                EvaluateShot(shots[index - 1], f, out var previousPosition, out var previousLook);
+                var w = ShotBlendWeight(f, shots[index].start, half);
+                position = Vector3.Lerp(previousPosition, position, w);
+                look = Vector3.Lerp(previousLook, look, w);
+            }
+            if (Physics.Raycast(position + Vector3.up * 6f, Vector3.down, out var ground, 30f, ~0, QueryTriggerInteraction.Ignore))
+                position.y = Mathf.Max(position.y, ground.point.y + cameraGroundClearance);
+            position.y = Mathf.Min(position.y, cameraWaterCeilingY);
+            cameraRig.position = position;
+            var direction = look - position;
+            if (direction.sqrMagnitude > 1e-4f) cameraRig.rotation = Quaternion.LookRotation(direction, Vector3.up);
+        }
+
+        static void EvaluateShot(Shot shot, float f, out Vector3 position, out Vector3 look)
+        {
+            var u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(shot.start, shot.end, f));
+            position = Vector3.Lerp(shot.fromPosition, shot.toPosition, u);
+            look = Vector3.Lerp(shot.fromLook, shot.toLook, u);
         }
 
         public static Quaternion GrowthSway(float t, int seed)
@@ -245,7 +356,7 @@ namespace ReefRescue.Reef
                 if (!growth[i]) continue;
                 var flat = growth[i].position - origin;
                 flat.y = 0f;
-                var amount = Growth(GrowAmount(flat.magnitude, activeRadius, effectiveGrow), growthStart, i);
+                var amount = Growth(GrowAmount(flat.magnitude, activeRadius, effectiveGrow), growthStart, i, growth[i].position);
 
                 if (growthIsFlora != null && i < growthIsFlora.Length && growthIsFlora[i])
                 {
@@ -272,7 +383,7 @@ namespace ReefRescue.Reef
                 if (!forestStalks[i]) continue;
                 var flat = forestStalks[i].position - origin;
                 flat.y = 0f;
-                var amount = Growth(wave >= 0.999f && !IsPlaying ? 1f : GrowAmount(flat.magnitude, activeRadius, effectiveGrow), forestStart, i);
+                var amount = Growth(wave >= 0.999f && !IsPlaying ? 1f : GrowAmount(flat.magnitude, activeRadius, effectiveGrow), forestStart, i, forestStalks[i].position);
                 var heightFactor = Mathf.Lerp(0.18f, 1.0f, Mathf.SmoothStep(0f, 1f, amount));
                 var widthFactor = Mathf.Lerp(0.55f, 1.0f, Mathf.SmoothStep(0f, 1f, amount));
                 var baseScale = forestScales[i];
@@ -333,9 +444,14 @@ namespace ReefRescue.Reef
             swayers = FindObjectsByType<SkinnedMeshRenderer>(FindObjectsInactive.Include);
             growthStart = NotStarted(growth.Length);
             forestStart = NotStarted(forestStalks.Length);
+            clock = 0f;
+            totalSeconds = Mathf.Max((float)director.duration, cutsceneSeconds);
             director.Play();
+            if (director.playableGraph.IsValid() && director.playableGraph.GetRootPlayableCount() > 0)
+                director.playableGraph.GetRootPlayable(0).SetSpeed(director.duration / totalSeconds);
             director.Evaluate();
-            if (cameraRig && waveOrigin) cameraRig.LookAt(waveOrigin);
+            BuildShots();
+            PlaceCamera();
             StageZoneFishArrival();
         }
 
@@ -420,9 +536,10 @@ namespace ReefRescue.Reef
         void LateUpdate()
         {
             if (!director || director.state != PlayState.Playing) return;
+            clock += Time.deltaTime;
             Apply();
             ShowGroundWave(true);
-            if (cameraRig && waveOrigin) cameraRig.LookAt(waveOrigin);
+            PlaceCamera();
             ClearCameraView(true);
             StageWaitingSchools();
         }

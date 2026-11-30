@@ -135,7 +135,7 @@ namespace ReefRescue.Creatures
             return entry;
         }
 
-        public static Vector3 CutsceneEntryPosition(Vector3 camPos, Vector3 camForward, Vector3 camRight, int schoolIndex)
+        public static Vector3 CutsceneEntryPosition(Vector3 camPos, Vector3 camForward, Vector3 camRight, int schoolIndex, Vector3 reefFocus)
         {
             var flatForward = new Vector3(camForward.x, 0f, camForward.z);
             if (flatForward.sqrMagnitude < 1e-4f) flatForward = Vector3.forward;
@@ -144,9 +144,10 @@ namespace ReefRescue.Creatures
             if (flatRight.sqrMagnitude < 1e-4f) flatRight = Vector3.right;
             flatRight.Normalize();
             var side = schoolIndex % 2 == 0 ? -1f : 1f;
-            var angle = 62f * Mathf.Deg2Rad;
-            var entry = camPos + (flatForward * Mathf.Cos(angle) + flatRight * side * Mathf.Sin(angle)) * (8f + schoolIndex % 3 * 1.5f);
-            entry.y = camPos.y - 1.2f + schoolIndex % 3 * 0.9f;
+            var toFocus = new Vector3(reefFocus.x - camPos.x, 0f, reefFocus.z - camPos.z);
+            var depth = Mathf.Max(0f, Vector3.Dot(toFocus, flatForward)) + 10f + schoolIndex % 3 * 2.5f;
+            var entry = camPos + flatForward * depth + flatRight * side * (1.5f + schoolIndex % 3 * 1.6f);
+            entry.y = reefFocus.y + 1.2f + schoolIndex % 3 * 0.7f;
             return entry;
         }
 
@@ -259,9 +260,9 @@ namespace ReefRescue.Creatures
             var camForward = cam ? cam.transform.forward : Vector3.forward;
             var camRight = cam ? cam.transform.right : Vector3.right;
             var entryOrigin = cutscene
-                ? bounds.ClampInside(CutsceneEntryPosition(camPos, camForward, camRight, schoolIndex))
+                ? bounds.ClampInside(CutsceneEntryPosition(camPos, camForward, camRight, schoolIndex, reefFocus))
                 : ComputeOffscreenEntryPosition(camPos, camForward, camRight, reefFocus, bounds, schoolIndex, 28f);
-            var cutsceneGoal = Vector3.Lerp(camPos, reefFocus, 0.5f);
+            var cutsceneGoal = reefFocus + Vector3.up * 1.5f;
             var enterCruise = Mathf.Lerp(settings.MinSpeed, settings.MaxSpeed, 0.85f);
 
             var random = new System.Random(seed + 97 + schoolIndex * 31);

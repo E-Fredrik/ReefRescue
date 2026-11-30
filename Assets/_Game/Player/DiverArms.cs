@@ -39,6 +39,32 @@ namespace ReefRescue.Player
         bool postProcessing;
 
         InputAction grab;
+        InputAction rightGrab;
+        bool grabLeft;
+        bool queuedLeft;
+        bool cutterWanted;
+        bool cutting;
+        float cutterDraw;
+        float cutPhase;
+        [SerializeField] float cutterDrawSeconds = 0.6f;
+
+        public bool CutterReady => !heldCutter || cutterDraw >= 1f;
+        public bool CutterVisible => heldCutter && CutterShown(cutterDraw);
+
+        public static bool CutterShown(float draw) => draw >= 0.45f;
+
+        public static Vector3 CutterArmOffset(float draw)
+        {
+            var pocket = new Vector3(0.06f, -0.08f, -0.07f);
+            var hold = new Vector3(0f, 0f, 0.03f);
+            if (draw <= 0f) return Vector3.zero;
+            if (draw < 0.45f) return Vector3.Lerp(Vector3.zero, pocket, Mathf.SmoothStep(0f, 1f, draw / 0.45f));
+            return Vector3.Lerp(pocket, hold, Mathf.SmoothStep(0f, 1f, (draw - 0.45f) / 0.55f));
+        }
+
+        public void SetCutterOut(bool wanted) => cutterWanted = wanted;
+
+        public void SetCutting(bool on) => cutting = on;
         PlayerHealth health;
         float flinchTimer;
         float flinchSign = 1f;
@@ -115,6 +141,7 @@ namespace ReefRescue.Player
         {
             if (actions)
                 grab = actions.FindActionMap("Player", false)?.FindAction("Attack", false);
+            rightGrab = new InputAction("GrabRight", InputActionType.Button, "<Mouse>/rightButton");
             if (swim) health = swim.GetComponent<PlayerHealth>();
             CacheRigTransforms();
             ConfigureFirstPersonCamera();
@@ -172,6 +199,11 @@ namespace ReefRescue.Player
         void OnEnable()
         {
             if (grab != null) grab.performed += OnGrab;
+            if (rightGrab != null)
+            {
+                rightGrab.performed += OnRightGrab;
+                rightGrab.Enable();
+            }
             if (swim) swim.WaterSplashed += OnWaterSplashed;
             if (health) health.Damaged += OnDamaged;
         }
@@ -179,6 +211,11 @@ namespace ReefRescue.Player
         void OnDisable()
         {
             if (grab != null) grab.performed -= OnGrab;
+            if (rightGrab != null)
+            {
+                rightGrab.performed -= OnRightGrab;
+                rightGrab.Disable();
+            }
             if (swim) swim.WaterSplashed -= OnWaterSplashed;
             if (health) health.Damaged -= OnDamaged;
             ResetPose();
@@ -297,11 +334,17 @@ namespace ReefRescue.Player
             emergeSign = -emergeSign;
         }
 
-        void OnGrab(InputAction.CallbackContext context)
+        void OnGrab(InputAction.CallbackContext context) => GrabFromInput(true);
+
+        void OnRightGrab(InputAction.CallbackContext context) => GrabFromInput(false);
+
+        void OnDestroy() => rightGrab?.Dispose();
+
+        void GrabFromInput(bool leftHand)
         {
             if (!swim || swim.IsLocked || Time.timeScale <= 0f || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal || IsSeated)
                 return;
-            PlayGrab();
+            PlayGrab(leftHand);
         }
 
         void OnDamaged(float amount)
@@ -310,13 +353,15 @@ namespace ReefRescue.Player
             flinchSign = -flinchSign;
         }
 
-        public void PlayGrab()
+        public void PlayGrab(bool leftHand = false)
         {
             if (TryTriggerGrab(grabActive, grabElapsed, grabDuration, grabCooldownTimer, ref grabQueued))
             {
                 grabActive = true;
                 grabElapsed = 0f;
+                grabLeft = leftHand;
             }
+            else if (grabQueued) queuedLeft = leftHand;
         }
 
         public void PulseToolUse(float amount = 1f) => toolUsePitch = Mathf.Clamp01(toolUsePitch + amount);
@@ -533,7 +578,7 @@ namespace ReefRescue.Player
                 var curl = seatFingerCurl * seatedBlend;
                 if (!heldTorch)
                     CurlFingerChain(leftFingers, curl, spreadRight);
-                if (!grabActive && !heldCutter)
+                if (!grabActive && !CutterVisible)
                     CurlFingerChain(rightFingers, curl, spreadRight);
             }
 
@@ -557,10 +602,20 @@ namespace ReefRescue.Player
                 else
                 {
                     EvaluateGrab(gt, out var armOff, out var handEuler, out var fingerCurl, out var thumbCurl, out var leftBrace);
-                    leftArmCamOff += new Vector3(0f, -0.016f * leftBrace, -0.022f * leftBrace);
-                    rightArmCamOff += armOff;
-                    if (!heldCutter)
-                        ApplyGrabHandAndFingers(handEuler, fingerCurl, thumbCurl, spreadRight, spreadUp, spreadForward);
+                    var brace = new Vector3(0f, -0.016f * leftBrace, -0.022f * leftBrace);
+                    if (grabLeft)
+                    {
+                        rightArmCamOff += brace;
+                        leftArmCamOff += MirrorArmOffset(armOff);
+                        ApplyGrabHandAndFingers(leftHand, leftFingers, leftThumb, MirrorHandEuler(handEuler), fingerCurl, thumbCurl, spreadRight, spreadUp, spreadForward);
+                    }
+                    else
+                    {
+                        leftArmCamOff += brace;
+                        rightArmCamOff += armOff;
+                        if (!CutterVisible)
+                            ApplyGrabHandAndFingers(rightHand, rightFingers, rightThumb, handEuler, fingerCurl, thumbCurl, spreadRight, spreadUp, spreadForward);
+                    }
                 }
             }
 
@@ -570,6 +625,21 @@ namespace ReefRescue.Player
                 grabQueued = false;
                 grabActive = true;
                 grabElapsed = 0f;
+                grabLeft = queuedLeft;
+            }
+
+            cutterDraw = Mathf.MoveTowards(cutterDraw, cutterWanted && heldCutter ? 1f : 0f, dt / Mathf.Max(0.05f, cutterDrawSeconds));
+            if (heldCutter)
+            {
+                rightArmCamOff += CutterArmOffset(cutterDraw);
+                var shown = CutterShown(cutterDraw);
+                if (heldCutter.gameObject.activeSelf != shown) heldCutter.gameObject.SetActive(shown);
+                if (cutting && cutterDraw >= 1f)
+                {
+                    cutPhase += dt * 14f;
+                    var saw = Mathf.Sin(cutPhase);
+                    rightArmCamOff += new Vector3(0f, saw * 0.008f, saw * 0.03f);
+                }
             }
 
             ReachToward(leftUpperArm, leftHand, ClampArmOffset(leftArmCamOff), spreadRight, spreadUp, spreadForward);
@@ -577,7 +647,7 @@ namespace ReefRescue.Player
 
             var view = animator.transform.parent;
             ApplyToolGrip(heldTorch, leftHand, leftFingers, leftThumb, 0.62f, view, spreadRight);
-            ApplyToolGrip(heldCutter, rightHand, rightFingers, rightThumb, 0.74f, view, spreadRight);
+            if (CutterVisible) ApplyToolGrip(heldCutter, rightHand, rightFingers, rightThumb, 0.74f, view, spreadRight);
             HoldCurrentPose();
         }
 
@@ -672,7 +742,14 @@ namespace ReefRescue.Player
             }
         }
 
+        public static Vector3 MirrorArmOffset(Vector3 offset) => new Vector3(-offset.x, offset.y, offset.z);
+
+        public static Vector3 MirrorHandEuler(Vector3 euler) => new Vector3(euler.x, -euler.y, -euler.z);
+
         void ApplyGrabHandAndFingers(
+            Transform hand,
+            Transform[][] fingers,
+            Transform[] thumb,
             Vector3 handEuler,
             float fingerCurl,
             float thumbCurl,
@@ -680,16 +757,16 @@ namespace ReefRescue.Player
             Vector3 spreadUp,
             Vector3 spreadForward)
         {
-            if (rightHand)
+            if (hand)
             {
                 var handDelta = Quaternion.AngleAxis(handEuler.y, spreadUp)
                               * Quaternion.AngleAxis(handEuler.x, spreadRight)
                               * Quaternion.AngleAxis(handEuler.z, spreadForward);
-                rightHand.rotation = handDelta * rightHand.rotation;
+                hand.rotation = handDelta * hand.rotation;
             }
 
-            var indexBase = rightFingers[0][0];
-            var pinkyBase = rightFingers[3][0];
+            var indexBase = fingers[0][0];
+            var pinkyBase = fingers[3][0];
             var knuckleAxis = spreadRight;
             if (indexBase && pinkyBase)
             {
@@ -701,29 +778,29 @@ namespace ReefRescue.Player
                 }
             }
 
-            for (var f = 0; f < rightFingers.Length; f++)
+            for (var f = 0; f < fingers.Length; f++)
             {
                 for (var j = 0; j < 3; j++)
                 {
-                    var bone = rightFingers[f][j];
+                    var bone = fingers[f][j];
                     if (!bone) continue;
                     var deg = FingerCurlWeights[j] * fingerCurl;
                     bone.rotation = Quaternion.AngleAxis(deg, knuckleAxis) * bone.rotation;
                 }
             }
 
-            var midBase = rightFingers[1][0];
+            var midBase = fingers[1][0];
             var palmTarget = (midBase && pinkyBase)
                 ? (midBase.position + pinkyBase.position) * 0.5f - spreadUp * 0.045f
-                : (rightHand ? rightHand.position + spreadForward * 0.05f - spreadUp * 0.04f : Vector3.zero);
+                : (hand ? hand.position + spreadForward * 0.05f - spreadUp * 0.04f : Vector3.zero);
 
             for (var j = 0; j < 3; j++)
             {
-                var bone = rightThumb[j];
+                var bone = thumb[j];
                 if (!bone) continue;
-                var nextPos = j < 2 && rightThumb[j + 1]
-                    ? rightThumb[j + 1].position
-                    : bone.position + (rightThumb[Mathf.Max(0, j - 1)] ? (bone.position - rightThumb[Mathf.Max(0, j - 1)].position) : spreadForward * 0.03f);
+                var nextPos = j < 2 && thumb[j + 1]
+                    ? thumb[j + 1].position
+                    : bone.position + (thumb[Mathf.Max(0, j - 1)] ? (bone.position - thumb[Mathf.Max(0, j - 1)].position) : spreadForward * 0.03f);
                 var dir = (nextPos - bone.position).normalized;
                 var toPalm = (palmTarget - bone.position).normalized;
                 var axis = Vector3.Cross(dir, toPalm);

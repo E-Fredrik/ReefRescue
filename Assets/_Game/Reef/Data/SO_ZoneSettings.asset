@@ -17,5 +17,5 @@ MonoBehaviour:
   colourBeforeHealed: 0.5
   plantReach: 3
   plantAimDegrees: 35
-  growSeconds: 1.2
+  growSeconds: 1.8
   plantPrompt: '[E] Plant coral'

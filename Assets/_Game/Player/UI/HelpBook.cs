@@ -115,7 +115,7 @@ namespace ReefRescue.Player
             screen.RemoveFromClassList("hidden");
             screen.schedule.Execute(() => screen.EnableInClassList("open", IsOpen)).StartingIn(16);
             foreach (var key in new[] { closeKey, upKey, downKey, leftKey, rightKey }) key.Enable();
-            Play(UiSounds.Open);
+            Play(UiSounds.HelpOpen);
         }
 
         public void Close()
@@ -131,7 +131,7 @@ namespace ReefRescue.Player
                 if (!IsOpen) screen.AddToClassList("hidden");
             }).StartingIn(closeAnimationMs);
             foreach (var key in new[] { closeKey, upKey, downKey, leftKey, rightKey }) key.Disable();
-            Play(UiSounds.Click);
+            Play(UiSounds.Close);
         }
 
         void BuildTabs()
@@ -158,7 +158,7 @@ namespace ReefRescue.Player
             for (var i = 0; i < tabButtons.Count; i++) tabButtons[i].EnableInClassList("active", i == category);
             BuildEntries();
             SelectEntry(changed ? 0 : entry, false);
-            if (sound && changed) Play(UiSounds.Click);
+            if (sound && changed) Play(UiSounds.Select);
         }
 
         void BuildEntries()
@@ -203,7 +203,7 @@ namespace ReefRescue.Player
                 page.RemoveFromClassList("page-in");
                 page.schedule.Execute(() => page.AddToClassList("page-in")).StartingIn(20);
             }
-            if (sound && changed) Play(UiSounds.Click);
+            if (sound && changed) Play(UiSounds.Select);
         }
 
         void Play(AudioClip clip)

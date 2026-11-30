@@ -16,6 +16,7 @@ namespace ReefRescue.Reef
         InputAction interact;
         Transform eye;
         PlantingSpot target;
+        ReefRescue.Player.DiverArms arms;
 
         void Awake()
         {
@@ -26,6 +27,7 @@ namespace ReefRescue.Reef
         void Start()
         {
             if (Camera.main) eye = Camera.main.transform;
+            arms = FindFirstObjectByType<ReefRescue.Player.DiverArms>(FindObjectsInactive.Include);
         }
 
         void OnDisable() => SetTarget(null);
@@ -42,7 +44,8 @@ namespace ReefRescue.Reef
                               !ReefRescue.Story.DialogueBox.WasJustClosed;
             SetTarget(canInteract ? FindSpot() : null);
             if (!canInteract || !target || !interact.WasPressedThisFrame() || !PromptCoordinator.TryConsumeInteract(Time.frameCount)) return;
-            zone.Plant(target);
+            if (arms) arms.PlayGrab(false);
+            zone.Plant(target, eye.TransformPoint(new Vector3(0.2f, -0.18f, 0.42f)));
             SetTarget(null);
         }
 

@@ -73,7 +73,7 @@ namespace ReefRescue.TrashBeach
             screen.RemoveFromClassList("hidden");
             screen.schedule.Execute(() => screen.EnableInClassList("open", IsOpen)).StartingIn(16);
             if (swim) swim.SetLocked(this, true);
-            if (sfx) sfx.PlayOneShot(UiSounds.Open, GameAudioSettings.ScaleSfx(1f));
+            if (sfx) sfx.PlayOneShot(UiSounds.BoatPanelOpen, GameAudioSettings.ScaleSfx(1f));
         }
 
         VisualElement BuildOption(Option option)
@@ -112,7 +112,7 @@ namespace ReefRescue.TrashBeach
                 if (!IsOpen) screen.AddToClassList("hidden");
             }).StartingIn(closeAnimationMs);
             if (swim) swim.SetLocked(this, false);
-            if (sfx) sfx.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
+            if (sfx) sfx.PlayOneShot(UiSounds.Close, GameAudioSettings.ScaleSfx(1f));
         }
     }
 }

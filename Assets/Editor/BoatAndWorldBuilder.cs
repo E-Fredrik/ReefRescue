@@ -856,7 +856,99 @@ namespace ReefRescue.Editor
             return go;
         }
 
-        static Mesh BuildCumulusCloudMesh(string meshName, string assetPath, (Vector3 center, float radius)[] lobes, float flatBottomY)
+        public static readonly string[] CloudMeshNames = { "A", "B", "C", "D", "E", "F" };
+
+        public static (Vector3 center, float radius)[] CloudLobes(int seed)
+        {
+            var rng = new System.Random(seed);
+            float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+            var lobes = new List<(Vector3, float)>();
+            var halfWidth = R(1.3f, 2.0f);
+            var baseCount = 4 + rng.Next(3);
+            for (var i = 0; i < baseCount; i++)
+            {
+                var x = Mathf.Lerp(-halfWidth, halfWidth, (float)i / (baseCount - 1)) + R(-0.2f, 0.2f);
+                var edge = 1f - Mathf.Abs(x) / (halfWidth + 0.5f);
+                lobes.Add((new Vector3(x, R(0.0f, 0.2f), R(-0.55f, 0.55f)), R(0.62f, 0.85f) * (0.75f + 0.35f * edge)));
+            }
+            var peakX = R(-0.5f, 0.5f);
+            var topCount = 2 + rng.Next(3);
+            for (var i = 0; i < topCount; i++)
+            {
+                var x = peakX + R(-0.85f, 0.85f);
+                var centre = 1f - Mathf.Abs(x - peakX);
+                lobes.Add((new Vector3(x, R(0.55f, 0.85f) + 0.35f * centre, R(-0.4f, 0.4f)), R(0.75f, 1.05f)));
+            }
+            var bumpCount = 2 + rng.Next(3);
+            for (var i = 0; i < bumpCount; i++)
+            {
+                var x = peakX + R(-1.1f, 1.1f);
+                var centre = Mathf.Clamp01(1f - Mathf.Abs(x - peakX) * 0.6f);
+                lobes.Add((new Vector3(x, R(0.9f, 1.25f) * centre + 0.35f, R(-0.45f, 0.45f)), R(0.45f, 0.65f)));
+            }
+            lobes.Sort((a, b) => b.Item2.CompareTo(a.Item2));
+            return lobes.ToArray();
+        }
+
+        public static void BuildSkyClouds(Transform parent, Material cloudMaterial)
+        {
+            var meshes = new Mesh[CloudMeshNames.Length];
+            for (var i = 0; i < meshes.Length; i++)
+                meshes[i] = BuildCumulusCloudMesh($"SM_Cloud_{CloudMeshNames[i]}", $"Assets/_Game/Reef/Meshes/SM_Cloud_{CloudMeshNames[i]}.asset", CloudLobes(4100 + i * 37), -0.35f, 0.26f, 4);
+
+            var cloudsRoot = new GameObject("SkyClouds");
+            cloudsRoot.transform.SetParent(parent, false);
+            var rng = new System.Random(2027);
+            float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+            var bayCentre = new Vector2(0f, 40f);
+            var placed = new List<Vector3>();
+            var clusterCount = 0;
+            for (var attempt = 0; attempt < 400 && placed.Count < 17; attempt++)
+            {
+                var centre = new Vector2(R(-300f, 300f), R(-230f, 310f));
+                var groupSize = 1 + rng.Next(clusterCount % 3 == 0 ? 4 : 2);
+                clusterCount++;
+                for (var member = 0; member < groupSize && placed.Count < 17; member++)
+                {
+                    var angle = R(0f, Mathf.PI * 2f);
+                    var offset = member == 0 ? Vector2.zero : new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * R(32f, 58f);
+                    var flat = centre + offset;
+                    if (Mathf.Abs(flat.x) > 320f) continue;
+                    var tooClose = false;
+                    foreach (var other in placed)
+                        if (Vector2.Distance(flat, new Vector2(other.x, other.z)) < 30f) tooClose = true;
+                    if (tooClose) continue;
+                    if (member == 0)
+                    {
+                        var clearOfGroups = true;
+                        foreach (var other in placed)
+                            if (Vector2.Distance(flat, new Vector2(other.x, other.z)) < 95f) clearOfGroups = false;
+                        if (!clearOfGroups) break;
+                    }
+                    var horizon = Mathf.InverseLerp(90f, 300f, Vector2.Distance(flat, bayCentre));
+                    var height = Mathf.Lerp(R(96f, 118f), R(58f, 72f), horizon);
+                    placed.Add(new Vector3(flat.x, height, flat.y));
+
+                    var index = placed.Count - 1;
+                    var cloud = new GameObject($"Cloud_{index:00}");
+                    cloud.transform.SetParent(cloudsRoot.transform, false);
+                    cloud.transform.position = placed[index];
+                    cloud.transform.rotation = Quaternion.Euler(0f, R(0f, 360f), 0f);
+                    var size = Mathf.Lerp(R(3.6f, 6.2f), R(8.5f, 12.5f), horizon);
+                    cloud.transform.localScale = new Vector3(size * R(1.0f, 1.2f), size * R(0.85f, 1.05f), size * R(0.9f, 1.1f));
+
+                    var mf = cloud.AddComponent<MeshFilter>();
+                    mf.sharedMesh = meshes[rng.Next(meshes.Length)];
+                    var mr = cloud.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = cloudMaterial;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                    cloud.AddComponent<CloudDrift>().Configure(R(0.6f, 1.25f), 340f);
+                }
+            }
+        }
+
+        static Mesh BuildCumulusCloudMesh(string meshName, string assetPath, (Vector3 center, float radius)[] lobes, float flatBottomY, float blend = 0.55f, int subdivisions = 3)
         {
             float SmoothMin(float a, float b, float k)
             {
@@ -872,7 +964,7 @@ namespace ReefRescue.Editor
                 for (var i = 0; i < lobes.Length; i++)
                 {
                     var sd = Vector3.Distance(p, lobes[i].center) - lobes[i].radius;
-                    d = i == 0 ? sd : SmoothMin(d, sd, 0.55f);
+                    d = i == 0 ? sd : SmoothMin(d, sd, blend);
                 }
                 var bottomPlane = flatBottomY - p.y;
                 return SmoothMax(d, bottomPlane, 0.28f);
@@ -906,7 +998,7 @@ namespace ReefRescue.Editor
                 midpointCache[k] = idx;
                 return idx;
             }
-            for (var sub = 0; sub < 3; sub++)
+            for (var sub = 0; sub < subdivisions; sub++)
             {
                 var nextTris = new List<int>(triList.Count * 4);
                 for (var i = 0; i < triList.Count; i += 3)
@@ -1239,66 +1331,7 @@ namespace ReefRescue.Editor
             AddPart("LanternGlass", PrimitiveType.Cylinder, lh.transform, new Vector3(0f, 10.6f, 0f), new Vector3(2.0f, 0.9f, 2.0f), mats.windowGlass);
             AddPart("LanternCap", PrimitiveType.Sphere, lh.transform, new Vector3(0f, 11.7f, 0f), new Vector3(2.4f, 1.4f, 2.4f), mats.redBuoy);
 
-            var cloudMeshA = BuildCumulusCloudMesh("SM_Cloud_A", "Assets/_Game/Reef/Meshes/SM_Cloud_A.asset", new[]
-            {
-                (new Vector3(0f, 0.65f, 0f), 1.45f),
-                (new Vector3(-1.35f, 0.25f, 0.1f), 1.05f),
-                (new Vector3(1.30f, 0.30f, -0.1f), 1.10f),
-                (new Vector3(0.15f, 0.15f, 0.95f), 0.95f),
-                (new Vector3(-0.20f, 0.15f, -0.90f), 0.90f),
-            }, -0.35f);
-            var cloudMeshB = BuildCumulusCloudMesh("SM_Cloud_B", "Assets/_Game/Reef/Meshes/SM_Cloud_B.asset", new[]
-            {
-                (new Vector3(-0.75f, 0.55f, 0f), 1.25f),
-                (new Vector3(0.85f, 0.68f, 0.05f), 1.35f),
-                (new Vector3(-1.85f, 0.15f, 0f), 0.85f),
-                (new Vector3(1.90f, 0.20f, -0.1f), 0.92f),
-                (new Vector3(0.10f, 0.15f, 0.85f), 0.90f),
-            }, -0.35f);
-            var cloudMeshC = BuildCumulusCloudMesh("SM_Cloud_C", "Assets/_Game/Reef/Meshes/SM_Cloud_C.asset", new[]
-            {
-                (new Vector3(0f, 0.55f, 0f), 1.30f),
-                (new Vector3(-1.05f, 0.22f, -0.15f), 0.95f),
-                (new Vector3(1.00f, 0.18f, 0.20f), 0.92f),
-                (new Vector3(0f, 0.18f, 0.78f), 0.82f),
-            }, -0.30f);
-            Mesh[] cloudMeshes = { cloudMeshA, cloudMeshB, cloudMeshC };
-
-            var cloudsRoot = new GameObject("SkyClouds");
-            cloudsRoot.transform.SetParent(root.transform, false);
-            float[] laneZs = { -195f, -105f, -15f, 75f, 165f, 265f };
-            var cloudRng = new System.Random(2026);
-            var cloudIndex = 0;
-            for (var lane = 0; lane < laneZs.Length; lane++)
-            {
-                var laneSpeed = 0.85f + (lane % 3) * 0.18f;
-                var laneOffsetX = (lane % 2) * 105f - 290f;
-                for (var slot = 0; slot < 3; slot++)
-                {
-                    var cx = laneOffsetX + slot * 210f;
-                    if (cx > 310f) cx -= 640f;
-                    var cy = 74f + ((lane * 7 + slot * 13) % 5) * 9.5f;
-                    var cz = laneZs[lane] + ((float)cloudRng.NextDouble() - 0.5f) * 14f;
-
-                    var cluster = new GameObject($"Cloud_{cloudIndex:00}");
-                    cluster.transform.SetParent(cloudsRoot.transform, false);
-                    cluster.transform.position = new Vector3(cx, cy, cz);
-                    cluster.transform.rotation = Quaternion.Euler(0f, ((lane * 17 + slot * 29) % 30) - 15f, 0f);
-                    var s = 6.2f + ((lane + slot) % 3) * 1.4f;
-                    cluster.transform.localScale = new Vector3(s, s * 0.82f, s);
-
-                    var mf = cluster.AddComponent<MeshFilter>();
-                    mf.sharedMesh = cloudMeshes[(lane + slot) % cloudMeshes.Length];
-                    var mr = cluster.AddComponent<MeshRenderer>();
-                    mr.sharedMaterial = mats.cloud;
-                    mr.shadowCastingMode = ShadowCastingMode.Off;
-                    mr.receiveShadows = false;
-
-                    var drift = cluster.AddComponent<CloudDrift>();
-                    drift.Configure(laneSpeed, 340f);
-                    cloudIndex++;
-                }
-            }
+            BuildSkyClouds(root.transform, mats.cloud);
 
             var buoysRoot = new GameObject("PerimeterBuoys");
             buoysRoot.transform.SetParent(root.transform, false);

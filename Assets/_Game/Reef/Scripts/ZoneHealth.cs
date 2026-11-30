@@ -97,11 +97,11 @@ namespace ReefRescue.Reef
             GameEvents.RaiseZoneHealthChanged(zone, Value);
         }
 
-        public void Plant(PlantingSpot spot)
+        public void Plant(PlantingSpot spot, Vector3? from = null)
         {
             if (spot.IsPlanted) return;
             var before = Value;
-            spot.Plant(settings.GrowSeconds);
+            spot.Plant(settings.GrowSeconds, from);
             meter.PlantCoral();
             Announce(before);
         }

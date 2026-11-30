@@ -55,7 +55,7 @@ namespace ReefRescue.TrashBeach
         {
             if (!health || !NeedsHealing)
             {
-                if (sfx) sfx.PlayOneShot(UiSounds.Click, GameAudioSettings.ScaleSfx(1f));
+                if (sfx) sfx.PlayOneShot(BeachSounds.ClinicGreeting, GameAudioSettings.ScaleSfx(1f));
                 if (toast) toast.Show("Pelangi Bay Clinic", greeting, toastSeconds, null, false);
                 return false;
             }
@@ -64,7 +64,7 @@ namespace ReefRescue.TrashBeach
             var missing = MissingHealth;
             if (wallet && !wallet.CanAfford(cost))
             {
-                if (sfx) sfx.PlayOneShot(SortingSounds.Buzz, GameAudioSettings.ScaleSfx(1f));
+                if (sfx) sfx.PlayOneShot(BeachSounds.CantAfford, GameAudioSettings.ScaleSfx(1f));
                 if (toast) toast.Show("Not enough coins", $"Treatment costs {cost} coins (you have {wallet.Balance}).", toastSeconds, null, true);
                 return false;
             }
@@ -73,8 +73,7 @@ namespace ReefRescue.TrashBeach
             health.RestoreFull();
             if (sfx)
             {
-                sfx.PlayOneShot(SortingSounds.Coin, GameAudioSettings.ScaleSfx(1f));
-                sfx.PlayOneShot(SortingSounds.Chime, GameAudioSettings.ScaleSfx(1f));
+                sfx.PlayOneShot(BeachSounds.ClinicHeal, GameAudioSettings.ScaleSfx(1f));
             }
             if (toast) toast.Show("Healed at Pelangi Clinic", $"+{missing} HP restored · -{charged} coins", toastSeconds, null, false);
             return true;

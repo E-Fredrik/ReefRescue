@@ -1396,5 +1396,15 @@ namespace ReefRescue.Tests
             }
             Assert.Greater(checkedCount, 20);
         }
+
+        [Test]
+        public void PickedUpTrashFliesToTheClickedHandAndShrinksAway()
+        {
+            Assert.Less(TrashPickupFlight.HandOffset(true).x, 0f);
+            Assert.Greater(TrashPickupFlight.HandOffset(false).x, 0f);
+            Assert.AreEqual(1f, TrashPickupFlight.ShrinkAt(0f), 1e-5f);
+            Assert.AreEqual(0f, TrashPickupFlight.ShrinkAt(1f), 1e-5f);
+            Assert.Less(TrashPickupFlight.ShrinkAt(0.7f), TrashPickupFlight.ShrinkAt(0.3f));
+        }
     }
 }
