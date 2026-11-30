@@ -703,11 +703,12 @@ namespace ReefRescue.Tests
         [Test]
         public void PlayerStaysOnTheBeachUntilTheShopAndOutOfZonesNotYetUnlocked()
         {
-            Assert.AreEqual(StoryAccessGate.Gate.Shop, StoryAccessGate.ActiveGate(TutorialStage.CheckShop, false, false));
-            Assert.AreEqual(StoryAccessGate.Gate.Lagoon, StoryAccessGate.ActiveGate(TutorialStage.SortAtBins, false, false));
-            Assert.AreEqual(StoryAccessGate.Gate.Lagoon, StoryAccessGate.ActiveGate(TutorialStage.Completed, false, false));
-            Assert.AreEqual(StoryAccessGate.Gate.Garden, StoryAccessGate.ActiveGate(TutorialStage.Completed, true, false));
-            Assert.AreEqual(StoryAccessGate.Gate.None, StoryAccessGate.ActiveGate(TutorialStage.Completed, true, true));
+            Assert.AreEqual(StoryAccessGate.Gate.Shop, StoryAccessGate.ActiveGate(TutorialStage.CheckShop, false, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.Lagoon, StoryAccessGate.ActiveGate(TutorialStage.SortAtBins, false, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.Lagoon, StoryAccessGate.ActiveGate(TutorialStage.Completed, false, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.Talk, StoryAccessGate.ActiveGate(TutorialStage.Completed, false, false, true));
+            Assert.AreEqual(StoryAccessGate.Gate.Garden, StoryAccessGate.ActiveGate(TutorialStage.Completed, true, false, false));
+            Assert.AreEqual(StoryAccessGate.Gate.None, StoryAccessGate.ActiveGate(TutorialStage.Completed, true, true, false));
             Assert.AreEqual(0f, StoryAccessGate.PushBack(80f, 86f, 3f));
             Assert.Less(StoryAccessGate.PushBack(85f, 86f, 3f), 0f);
             Assert.AreEqual(-1f, StoryAccessGate.PushBack(90f, 86f, 3f));
@@ -730,6 +731,24 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0f, StoryCutsceneCamera.ShotProgress(0f, 3f));
             Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(3f, 3f));
             Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(9f, 3f));
+        }
+
+        [Test]
+        public void EachZoneOpensOnlyAfterTheStoryBeforeItIsFinished()
+        {
+            foreach (var chapter in new[] { StoryChapter.Prologue, StoryChapter.Chapter1_FirstDive })
+            {
+                Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.Lagoon, chapter, false, false));
+                Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.CoralGarden, chapter, true, true));
+                Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.DropOff, chapter, true, true));
+            }
+            Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter2_WhereItComesFrom, false, false), "Garden waits for both town talks");
+            Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter2_WhereItComesFrom, true, false));
+            Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter2_WhereItComesFrom, false, true));
+            Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.Chapter2_WhereItComesFrom, true, true));
+            Assert.IsFalse(StoryManager.IsZoneOpen(ZoneId.DropOff, StoryChapter.Chapter2_WhereItComesFrom, true, true), "Drop-off waits for chapter 3");
+            Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.DropOff, StoryChapter.Chapter3_TheGhostNet, false, false));
+            Assert.IsTrue(StoryManager.IsZoneOpen(ZoneId.CoralGarden, StoryChapter.TownMeetingReady, false, false));
         }
     }
 }

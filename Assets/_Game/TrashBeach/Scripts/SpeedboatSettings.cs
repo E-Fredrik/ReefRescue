@@ -44,6 +44,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private string gardenDetail = "The coral garden past the lagoon";
         [SerializeField] private string dropOffDetail = "The dark water beyond the garden";
         [SerializeField] private string gardenLockedDetail = "Heal Zone 1 Lagoon first";
+        [SerializeField] private string gardenTalkDetail = "Talk to Bu Sari and Pak Darto in town first";
         [SerializeField] private string dropOffLockedDetail = "Heal Zone 2 Coral Garden first";
         [SerializeField] private string skipHint = "Press [Space] or Click to Skip";
 
@@ -54,6 +55,7 @@ namespace ReefRescue.TrashBeach
         public float LockedToastSeconds => lockedToastSeconds;
         public string LockedTitle => lockedTitle;
         public string LockedDetail => lockedDetail;
+        public string GardenTalkDetail => gardenTalkDetail;
         public string SkipHint => skipHint;
 
         public string PromptFor(bool unlocked, bool fromZone2)

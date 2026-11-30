@@ -139,6 +139,10 @@ namespace ReefRescue.TrashBeach
 
         bool GardenHealed => (storyManager && storyManager.CurrentChapter >= StoryChapter.Chapter3_TheGhostNet) || (gardenZone && gardenZone.Value >= 0.999f);
 
+        bool GardenOpen => storyManager ? storyManager.IsZoneOpen(ZoneId.CoralGarden) : LagoonPassed;
+
+        bool DropOffOpen => storyManager ? storyManager.IsZoneOpen(ZoneId.DropOff) : GardenHealed;
+
         SpeedboatEndpoint EndpointFor(ZoneId zone) => zone switch
         {
             ZoneId.Lagoon => mainlandEndpoint,
@@ -152,8 +156,11 @@ namespace ReefRescue.TrashBeach
             foreach (ZoneId zone in System.Enum.GetValues(typeof(ZoneId)))
             {
                 if (zone == from.Zone || !EndpointFor(zone)) continue;
-                var open = SpeedboatSettings.IsDestinationUnlocked(zone, LagoonPassed, GardenHealed);
-                options.Add(new SpeedboatDestinationPanel.Option(zone, settings.TitleFor(zone), settings.DetailFor(zone, open), open));
+                var open = SpeedboatSettings.IsDestinationUnlocked(zone, GardenOpen, DropOffOpen);
+                var detail = zone == ZoneId.CoralGarden && !open && storyManager && storyManager.TownTalksPending
+                    ? settings.GardenTalkDetail
+                    : settings.DetailFor(zone, open);
+                options.Add(new SpeedboatDestinationPanel.Option(zone, settings.TitleFor(zone), detail, open));
             }
             if (options.Count == 0) return;
             var departure = from.Zone;

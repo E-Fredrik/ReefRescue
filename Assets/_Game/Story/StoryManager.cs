@@ -128,6 +128,17 @@ namespace ReefRescue.Story
             return current;
         }
 
+        public static bool IsZoneOpen(ZoneId zone, StoryChapter chapter, bool sariHeard, bool dartoHeard) => zone switch
+        {
+            ZoneId.Lagoon => true,
+            ZoneId.CoralGarden => chapter >= StoryChapter.Chapter3_TheGhostNet || (chapter >= StoryChapter.Chapter2_WhereItComesFrom && sariHeard && dartoHeard),
+            _ => chapter >= StoryChapter.Chapter3_TheGhostNet
+        };
+
+        public bool IsZoneOpen(ZoneId zone) => IsZoneOpen(zone, CurrentChapter, SariSceneHeard, DartoSceneHeard);
+
+        public bool TownTalksPending => CurrentChapter == StoryChapter.Chapter2_WhereItComesFrom && !(SariSceneHeard && DartoSceneHeard);
+
         public static StoryChapter RestoredChapter(int savedChapter, bool savedRainNightDone)
         {
             var chapter = (StoryChapter)Mathf.Clamp(savedChapter, 0, (int)StoryChapter.EndingComplete);
