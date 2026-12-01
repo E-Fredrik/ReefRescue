@@ -95,6 +95,55 @@ namespace ReefRescue.Editor
             return float.IsNegativeInfinity(best) ? (float?)null : best;
         }
 
+        static float? TileTop(float x, float z)
+        {
+            var best = float.NegativeInfinity;
+            foreach (var hit in Physics.RaycastAll(new Vector3(x, 10f, z), Vector3.down, 70f, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.collider.name.StartsWith("Tile_")) best = Mathf.Max(best, hit.point.y);
+            return float.IsNegativeInfinity(best) ? null : best;
+        }
+
+        static void SinkRampsUnderTiles()
+        {
+            foreach (var rampName in new[] { "Slope", "Zone1To2Slope" })
+            {
+                var ramp = GameObject.Find(rampName);
+                if (!ramp || !ramp.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
+                var mesh = filter.sharedMesh;
+                var verts = mesh.vertices;
+                var sunk = 0;
+                for (var i = 0; i < verts.Length; i++)
+                {
+                    var world = ramp.transform.TransformPoint(verts[i]);
+                    var tile = TileTop(world.x, world.z);
+                    if (!tile.HasValue || tile.Value - world.y > 0.3f) continue;
+                    var lowestNearby = tile.Value;
+                    var inside = true;
+                    foreach (var (ox, oz) in new[] { (-1.2f, 0f), (1.2f, 0f), (0f, -1.2f), (0f, 1.2f) })
+                    {
+                        var near = TileTop(world.x + ox, world.z + oz);
+                        if (near.HasValue) lowestNearby = Mathf.Min(lowestNearby, near.Value);
+                        else inside = false;
+                    }
+                    var target = inside ? lowestNearby - 0.1f : tile.Value - 0.04f;
+                    if (world.y <= target) continue;
+                    world.y = target;
+                    verts[i] = ramp.transform.InverseTransformPoint(world);
+                    sunk++;
+                }
+                if (sunk == 0) continue;
+                mesh.vertices = verts;
+                mesh.RecalculateBounds();
+                EditorUtility.SetDirty(mesh);
+                if (ramp.TryGetComponent<MeshCollider>(out var rampCollider))
+                {
+                    rampCollider.sharedMesh = null;
+                    rampCollider.sharedMesh = mesh;
+                }
+                Debug.Log($"REEFDECOR sank {sunk} {rampName} vertices under the floor tiles");
+            }
+        }
+
         static void TuckBeachWingsUnderSeabed()
         {
             foreach (var wingName in new[] { "BeachSandWing_West", "BeachSandWing_East" })
@@ -277,6 +326,7 @@ namespace ReefRescue.Editor
                 if (mountainDistance[i] <= 0f) cap = Mathf.Min(cap, mountainSurface[i] - 0.4f);
                 foreach (var hit in Physics.RaycastAll(new Vector3(x, 20f, z), Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
                     if (IsShoreSand(hit.collider.name)) cap = Mathf.Min(cap, hit.point.y - 0.3f);
+                    else if (hit.collider.name.StartsWith("BeachSandWing") && hit.point.y > -1f) cap = Mathf.Min(cap, hit.point.y - 0.15f);
                 foreach (var boat in boats)
                     if (x > boat.min.x - 3f && x < boat.max.x + 3f && z > boat.min.z - 3f && z < boat.max.z + 3f) cap = Mathf.Min(cap, boat.min.y - 1.2f);
                 highest[i] = cap;
@@ -332,6 +382,7 @@ namespace ReefRescue.Editor
             var oldBases = GameObject.Find("WorldBackdrop/MountainBases");
             if (oldBases) Object.DestroyImmediate(oldBases);
             Physics.SyncTransforms();
+            SinkRampsUnderTiles();
             TuckBeachWingsUnderSeabed();
             Physics.SyncTransforms();
             foreach (var flankName in new[] { "SeabedFlank_West", "SeabedFlank_East" })
