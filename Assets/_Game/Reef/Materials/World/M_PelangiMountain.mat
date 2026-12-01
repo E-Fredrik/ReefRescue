@@ -31,6 +31,6 @@ Material:
     - _GrassLight: {r: 0.34, g: 0.67, b: 0.42, a: 1}
     - _RockDark: {r: 0.3, g: 0.37, b: 0.41, a: 1}
     - _RockLight: {r: 0.45, g: 0.51, b: 0.54, a: 1}
-    - _SandColor: {r: 0.9, g: 0.83, b: 0.64, a: 1}
+    - _SandColor: {r: 0.933, g: 0.827, b: 0.631, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
