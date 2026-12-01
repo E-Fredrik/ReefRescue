@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: SO_Sorting
   m_EditorClassIdentifier: ReefRescue::ReefRescue.TrashBeach.SortingSettings
   correctBonus: 2
+  wrongPayShare: 0.5
   dumpShare: 0.5
   stationReach: 3
   stationAimDegrees: 45
@@ -30,7 +31,7 @@ MonoBehaviour:
   wrongTitle: Not quite
   coins: +{0} coins
   correctDetail: "{0} sorted \u2022 Includes {1} bonus coins"
-  wrongDetail: "{0} goes in the {1} bin next time \u2022 No bonus"
+  wrongDetail: "{0} goes in the {1} bin next time \u2022 Half pay"
   bargeEyebrow: SCRAP BARGE
   bargeTitle: Quick dump
   bargeItems: '{0} items in your bag'

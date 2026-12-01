@@ -83,7 +83,7 @@ namespace ReefRescue.Player
             }
 
             if (shore && swim) swim.Teleport(shore.position, shore.rotation);
-            var charged = wallet ? wallet.Charge(settings.FeeFor(cause)) : 0;
+            var charged = wallet ? wallet.Charge(settings.FeeFor(cause, wallet.Balance)) : 0;
             var spilled = spill ? spill.LastSpillCount : 0;
             GameEvents.RaisePlayerRescued();
             if (card) yield return card.Fade(0f, settings.fadeSeconds);

@@ -252,7 +252,7 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void WrongBinPaysPriceWithoutBonus()
+        public void WrongBinPaysHalfPriceWithoutBonus()
         {
             var can = MakeType(BinType.Metal, 6);
             try
@@ -261,7 +261,7 @@ namespace ReefRescue.Tests
                 bag.TryAdd(can);
                 var outcome = Sorting.Sort(bag, BinType.Plastic);
                 Assert.IsFalse(outcome.Correct);
-                Assert.AreEqual(6, outcome.Pay);
+                Assert.AreEqual(3, outcome.Pay, "A wrong bin pays half so sorting right is clearly worth it");
                 Assert.AreEqual(0, outcome.Bonus);
             }
             finally
@@ -500,6 +500,24 @@ namespace ReefRescue.Tests
             var tank = new ShopUpgrade(UpgradeKind.Tank, "Tank", new[] { 60f, 75f }, new[] { 80 });
             Assert.AreEqual(15, ShopSettings.Shortfall(tank, 0, 65));
             Assert.AreEqual(0, ShopSettings.Shortfall(tank, 0, 500));
+        }
+
+        [Test]
+        public void CheckingAnyUpgradeNeverThrows()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<ShopSettings>("Assets/_Game/TrashBeach/Data/SO_Shop.asset");
+            var go = new GameObject("Shop");
+            try
+            {
+                var shop = go.AddComponent<Shop>();
+                shop.Init(settings, go.AddComponent<Wallet>());
+                foreach (UpgradeKind kind in System.Enum.GetValues(typeof(UpgradeKind)))
+                    Assert.DoesNotThrow(() => shop.Check(kind), kind + " should be safe to check even when the shop does not sell it");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         [Test]
