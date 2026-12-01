@@ -156,6 +156,13 @@ namespace ReefRescue.Editor
                 for (var i = 0; i < verts.Length; i++)
                 {
                     var world = wing.transform.TransformPoint(verts[i]);
+                    if (world.z < -38f)
+                    {
+                        foreach (var hit in Physics.RaycastAll(new Vector3(world.x, 5f, world.z), Vector3.down, 10f, ~0, QueryTriggerInteraction.Ignore))
+                            if (hit.collider.name == "BoardwalkRoad") world.y = Mathf.Min(world.y, hit.point.y - 0.1f);
+                        verts[i] = wing.transform.InverseTransformPoint(world);
+                        continue;
+                    }
                     if (world.z < 0.5f) continue;
                     var lagoon = FloorAt(side * 37f, world.z);
                     if (!lagoon.HasValue) continue;
