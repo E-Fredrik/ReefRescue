@@ -11,8 +11,8 @@ namespace ReefRescue.Story
         [SerializeField] private Camera cutsceneCam;
         [SerializeField] private StoryOverlaysUi overlays;
         [SerializeField] private DiverArms diverArms;
-        [SerializeField] private string playingHint = "[Space] Next · [Backspace] Skip";
-        [SerializeField] private string waitingHint = "Press [Space] or Click to continue";
+        [SerializeField] private string playingHint = "[Space] or [E] Next · [Backspace] Skip";
+        [SerializeField] private string waitingHint = "Press [Space], [E] or Click to continue";
         [SerializeField] private float minimumShotSeconds = 0.3f;
 
         public bool IsPlaying { get; private set; }
@@ -178,7 +178,7 @@ namespace ReefRescue.Story
         {
             if (shownSeconds < minimumSeconds || Time.timeScale <= 0f) return false;
             var keyboard = Keyboard.current;
-            var key = keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame);
+            var key = keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame);
             var click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
             var pad = Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame;
             return key || click || pad;

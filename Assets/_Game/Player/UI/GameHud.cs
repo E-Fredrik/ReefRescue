@@ -59,6 +59,7 @@ namespace ReefRescue.Player
         VisualElement gear;
         VisualElement armorFill;
         VisualElement tutorialCard;
+        ReefRescue.Story.DialogueBox dialogueBox;
         VisualElement ivanAir;
         VisualElement ivanAirFill;
         VisualElement objectiveChecklist;
@@ -229,6 +230,7 @@ namespace ReefRescue.Player
             if (trashIndexBtn != null) trashIndexBtn.clicked += OpenTrashIndex;
             if (!trashLog) trashLog = FindAnyObjectByType<TrashLog>();
             if (!trashLogPanel) trashLogPanel = FindAnyObjectByType<TrashLogPanel>();
+            if (!dialogueBox) dialogueBox = FindAnyObjectByType<ReefRescue.Story.DialogueBox>();
             if (trashLog)
             {
                 trashLog.Changed += RefreshTrashIndexCount;
@@ -598,6 +600,7 @@ namespace ReefRescue.Player
             if (critical && !criticalSounded) PlaySfx(PlayerSounds.LowOxygen);
             warningSounded = warn;
             criticalSounded = critical;
+            tutorialCard?.EnableInClassList("tutorial-muted", warn || (dialogueBox && dialogueBox.IsOpen));
             if (lowOxygen != null)
             {
                 lowOxygen.EnableInClassList("show", warn);

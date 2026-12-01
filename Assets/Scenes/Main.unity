@@ -100263,8 +100263,8 @@ MonoBehaviour:
   cutsceneCam: {fileID: 1580228897}
   overlays: {fileID: 1047376520}
   diverArms: {fileID: 761057171}
-  playingHint: "[Space] Next \xB7 [Backspace] Skip"
-  waitingHint: Press [Space] or Click to continue
+  playingHint: "[Space] or [E] Next \xB7 [Backspace] Skip"
+  waitingHint: Press [Space], [E] or Click to continue
   minimumShotSeconds: 0.3
 --- !u!20 &1580228897
 Camera:

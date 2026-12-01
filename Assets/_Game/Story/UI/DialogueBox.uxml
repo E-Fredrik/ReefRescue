@@ -11,7 +11,7 @@
                 <ui:Label name="text" class="dialogue-text" picking-mode="Ignore" />
                 <ui:VisualElement name="continue" class="continue" picking-mode="Ignore">
                     <ui:Label text="E" class="key" picking-mode="Ignore" />
-                    <ui:Label text="Click or E to continue" class="small" picking-mode="Ignore" />
+                    <ui:Label text="Space, E or Click to continue" class="small" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>

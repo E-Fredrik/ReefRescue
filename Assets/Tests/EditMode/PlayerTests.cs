@@ -457,6 +457,16 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void RescueFeeNeverTakesMoreThanHalfTheCoins()
+        {
+            Assert.AreEqual(9, RescueSettings.CappedFee(50, 19, 0.5f));
+            Assert.AreEqual(50, RescueSettings.CappedFee(50, 300, 0.5f));
+            Assert.AreEqual(0, RescueSettings.CappedFee(50, 0, 0.5f));
+            var settings = AssetDatabase.LoadAssetAtPath<RescueSettings>("Assets/_Game/Player/Data/SO_Rescue.asset");
+            Assert.AreEqual(10, settings.FeeFor(BlackoutCause.Oxygen, 20));
+        }
+
+        [Test]
         public void FirstRescueIsALessonThenLinesFollowTheCause()
         {
             var settings = ScriptableObject.CreateInstance<RescueSettings>();

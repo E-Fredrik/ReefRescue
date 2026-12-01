@@ -1039,7 +1039,7 @@
 .tutorial-card {
     position: absolute;
     left: 50%;
-    bottom: 132px;
+    top: 18px;
     width: 640px;
     max-width: 70%;
     padding: 14px 24px 16px 24px;
@@ -1049,7 +1049,7 @@
     background-color: rgba(11, 56, 86, 0.92);
     overflow: hidden;
     opacity: 0;
-    translate: -50% 28px;
+    translate: -50% -28px;
     transition: translate 0.45s ease-out-back, opacity 0.35s ease-out, background-color 0.2s, border-color 0.3s;
 }
 
@@ -1060,7 +1060,12 @@
 
 .tutorial-card.tutorial-in.tutorial-swap {
     opacity: 0;
-    translate: -50% 14px;
+    translate: -50% -14px;
+}
+
+.tutorial-card.tutorial-in.tutorial-muted {
+    opacity: 0;
+    translate: -50% -14px;
 }
 
 .tutorial-eyebrow-row {

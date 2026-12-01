@@ -9,6 +9,7 @@ namespace ReefRescue.TrashBeach
     {
         [Header("Money")]
         [SerializeField, Min(0)] private int correctBonus = 2;
+        [SerializeField, Range(0f, 1f)] private float wrongPayShare = 0.5f;
         [SerializeField, Range(0f, 1f)] private float dumpShare = 0.5f;
 
         [Header("Reach")]
@@ -32,7 +33,7 @@ namespace ReefRescue.TrashBeach
         [SerializeField] private string wrongTitle = "Not quite";
         [SerializeField] private string coins = "+{0} coins";
         [SerializeField] private string correctDetail = "{0} sorted • Includes {1} bonus coins";
-        [SerializeField] private string wrongDetail = "{0} goes in the {1} bin next time • No bonus";
+        [SerializeField] private string wrongDetail = "{0} goes in the {1} bin next time • Half pay";
 
         [Header("Scrap barge text")]
         [SerializeField] private string bargeEyebrow = "SCRAP BARGE";
@@ -96,7 +97,7 @@ namespace ReefRescue.TrashBeach
             return null;
         }
 
-        public int SortPay(TrashType type, bool correct) => type ? type.Value + (correct ? correctBonus : 0) : 0;
+        public int SortPay(TrashType type, bool correct) => type ? (correct ? type.Value + correctBonus : Mathf.FloorToInt(type.Value * wrongPayShare)) : 0;
 
         public int DumpPay(IReadOnlyList<TrashType> items)
         {

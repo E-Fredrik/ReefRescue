@@ -44,6 +44,8 @@ namespace ReefRescue.Story
             typer = new DialogueTyper(charactersPerSecond);
             advance = new InputAction("AdvanceDialogue", InputActionType.Button);
             advance.AddBinding("<Keyboard>/e");
+            advance.AddBinding("<Keyboard>/space");
+            advance.AddBinding("<Keyboard>/enter");
             advance.AddBinding("<Mouse>/leftButton");
             advance.AddBinding("<Gamepad>/buttonSouth");
         }

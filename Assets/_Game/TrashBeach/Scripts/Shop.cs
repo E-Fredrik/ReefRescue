@@ -63,7 +63,9 @@ namespace ReefRescue.TrashBeach
         {
             if (kind == UpgradeKind.Armor && NeedsArmorRepair)
                 return wallet && wallet.Balance >= CurrentCost(kind) ? PurchaseState.Ready : PurchaseState.TooPoor;
-            return ShopSettings.Check(settings.Upgrade(kind), Level(kind), wallet.Balance);
+            var upgrade = settings ? settings.Upgrade(kind) : null;
+            if (upgrade == null) return PurchaseState.Maxed;
+            return ShopSettings.Check(upgrade, Level(kind), wallet ? wallet.Balance : 0);
         }
 
         public PurchaseState TryBuy(UpgradeKind kind)
