@@ -1261,7 +1261,7 @@ namespace ReefRescue.Editor
 
             var skyline = new GameObject("TownSkyline").transform;
             skyline.SetParent(townRoot.transform, false);
-            AddPart("TownGround", PrimitiveType.Cube, skyline, new Vector3(0f, -0.5f, -112f), new Vector3(360f, 2f, 152f), mats.grassHill, keepCollider: true);
+            AddPart("TownGround", PrimitiveType.Cube, skyline, new Vector3(0f, -0.5f, -114.5f), new Vector3(360f, 2f, 147f), mats.grassHill, keepCollider: true);
             AddPart("BoardwalkRoad", PrimitiveType.Cube, skyline, new Vector3(0f, 0.55f, -43.5f), new Vector3(220f, 0.22f, 7.5f), mats.pastelCream, keepCollider: true);
 
             var westWingMesh = BuildBeachWingMesh("SM_BeachWing_West", "Assets/_Game/Reef/Meshes/SM_BeachWing_West.asset", -39.5f, -130f, sampleWestEdge: true, SampleBeachSandEdgeProfile(true));

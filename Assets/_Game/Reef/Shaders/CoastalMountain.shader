@@ -134,10 +134,11 @@ Shader "Reef Rescue/Coastal Mountain"
                 float cliff = smoothstep(0.52, 0.78, steepness + (nMacro - 0.45) * 0.25);
                 half3 albedo = lerp(grassCol, rockCol, cliff * 0.75);
 
-                float nearShore = smoothstep(-6.0, 4.0, posWS.z);
-                float wetLine = (1.0 - smoothstep(0.1, _ShoreLine + nMacro, posWS.y)) * nearShore;
-                albedo = lerp(albedo, _SandColor.rgb * 0.92, wetLine * 0.55);
-                float baseBlend = (1.0 - smoothstep(0.2, 2.5, posWS.y)) * (1.0 - nearShore);
+                float beachZone = smoothstep(-54.0, -44.0, posWS.z);
+                float sandEdge = 0.75 + _ShoreLine + (nMacro - 0.5) * 1.6 + (speckle - 0.5) * 0.35;
+                float sandFoot = (1.0 - smoothstep(0.45, sandEdge, posWS.y)) * beachZone;
+                albedo = lerp(albedo, _SandColor.rgb, sandFoot);
+                float baseBlend = (1.0 - smoothstep(0.2, 2.5, posWS.y)) * (1.0 - beachZone);
                 albedo = lerp(albedo, _GrassColor.rgb, baseBlend * 0.6);
 
                 Light mainLight = GetMainLight();

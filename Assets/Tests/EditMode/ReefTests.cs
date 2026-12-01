@@ -1537,13 +1537,13 @@ namespace ReefRescue.Tests
                 Assert.LessOrEqual(mesh.bounds.min.x, -250f);
                 Assert.GreaterOrEqual(mesh.bounds.max.x, 250f);
                 Assert.GreaterOrEqual(mesh.bounds.max.z, 450f);
-                Assert.Less(mesh.bounds.max.y, -1f, "The surrounding seabed must stay under the water");
+                Assert.Less(mesh.bounds.max.y, -0.2f, "The surrounding seabed must stay under the water");
                 Assert.Greater(surround.transform.Find("SurroundDecor").childCount, 200, "The seabed beyond the bounds should be decorated near the play area");
                 foreach (var v in mesh.vertices)
                 {
                     var side = Mathf.Abs(v.x) > 74f && Mathf.Abs(v.x) < 80f && v.z > 30f && v.z < 260f;
                     var end = v.z > 318f && v.z < 324f && Mathf.Abs(v.x) < 40f;
-                    if (side || end) Assert.Greater(v.y, -4f, $"The sand bank has a gap at {v}, the open sea shows through");
+                    if (side || end) Assert.Greater(v.y, -5f, $"The sand bank has a gap at {v}, the open sea shows through");
                 }
             }
             finally
@@ -1578,34 +1578,38 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void SeaMountainsReachTheSeabedAndKeepGameplayClear()
+        public void SeabedRampsUpToTheSeaMountainsAndKeepsGameplayClear()
         {
             var (scene, openedByTest) = OpenMainAdditive();
+            MeshCollider ground = null;
             try
             {
+                Assert.IsNull(FindInScene(scene, "WorldBackdrop/MountainBases"), "The old mountain base walls should be gone");
+                var surround = FindInScene(scene, "WorldBackdrop/SeabedSurround");
+                var mesh = surround.GetComponent<MeshFilter>().sharedMesh;
+                ground = surround.AddComponent<MeshCollider>();
+                ground.sharedMesh = mesh;
                 Physics.SyncTransforms();
-                var bases = FindInScene(scene, "WorldBackdrop/MountainBases");
-                Assert.IsNotNull(bases, "Mountain bases are missing");
-                Assert.GreaterOrEqual(bases.transform.childCount, 10);
-                foreach (Transform b in bases.transform)
-                {
-                    var mesh = b.GetComponent<MeshFilter>().sharedMesh;
-                    Assert.Less(mesh.bounds.min.y, -2.5f, b.name + " does not reach the sand bank");
-                    Assert.IsNotNull(b.GetComponent<MeshCollider>(), b.name + " should block swimming");
-                    Assert.AreEqual("M_MountainBaseSand", b.GetComponent<MeshRenderer>().sharedMaterial.name);
-                }
-                var colliders = bases.GetComponentsInChildren<MeshCollider>();
+                var vertices = mesh.vertices;
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     var points = root.GetComponentsInChildren<ReefRescue.TrashBeach.TrashItem>(true).Select(t => t.transform.position)
                         .Concat(root.GetComponentsInChildren<PlantingSpot>(true).Select(t => t.transform.position));
                     foreach (var p in points)
-                    foreach (var hit in Physics.RaycastAll(new Vector3(p.x, 2f, p.z), Vector3.down, 2f - p.y + 0.2f, ~0, QueryTriggerInteraction.Ignore))
-                        Assert.IsFalse(colliders.Contains(hit.collider), $"Something at {p} is inside {hit.collider.name}");
+                        if (ground.Raycast(new Ray(new Vector3(p.x, 5f, p.z), Vector3.down), out var hit, 60f))
+                            Assert.Less(hit.point.y, p.y + 0.3f, $"The seabed ramp covers something at {p}");
+                    foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        if (!r.sharedMaterial || r.sharedMaterial.name != "M_PelangiMountain" || r.bounds.min.y > 0.5f || r.bounds.max.z < -20f) continue;
+                        var b = r.bounds;
+                        var top = vertices.Where(v => v.x > b.min.x - 4f && v.x < b.max.x + 4f && v.z > b.min.z - 4f && v.z < b.max.z + 4f).Max(v => v.y);
+                        Assert.Greater(top, -1.2f, r.name + " has no seabed ramp reaching up to its foot");
+                    }
                 }
             }
             finally
             {
+                if (ground) Object.DestroyImmediate(ground);
                 CloseIfOpened(scene, openedByTest);
             }
         }

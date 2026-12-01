@@ -16,6 +16,14 @@ Shader "Reef Rescue/Caustics"
             ZWrite Off
             ZTest LEqual
             Offset -1, -1
+            Stencil
+            {
+                Ref 128
+                ReadMask 128
+                WriteMask 128
+                Comp NotEqual
+                Pass Replace
+            }
 
             HLSLPROGRAM
             #pragma vertex Vertex
