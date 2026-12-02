@@ -15,3 +15,12 @@ MonoBehaviour:
   speaker: "Pak Hadi"
   portrait: {fileID: 2800000, guid: d02ea4a48c91140d3aa9136735d79752, type: 3}
   text: "Thank you all for coming. The reef is glowing again, but the council wants to know why it got sick."
+  cutaway: 1
+  cutawayShot:
+    startPos: {x: -6, y: -5.2, z: 44}
+    endPos: {x: -4.5, y: -5.4, z: 46.5}
+    startLook: {x: 0, y: -7.2, z: 52}
+    endLook: {x: 0, y: -7.2, z: 52}
+    duration: 6
+    eyebrow: 
+    caption: 

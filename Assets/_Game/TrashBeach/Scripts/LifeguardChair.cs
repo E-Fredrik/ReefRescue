@@ -131,9 +131,19 @@ namespace ReefRescue.TrashBeach
             }
         }
 
+        public bool CanSitFrom(Vector3 feet)
+        {
+            if (!StandsOnSeatFloor(feet.y, StandWorldPosition.y)) return false;
+            if (useCustomSeat) return true;
+            return Physics.Raycast(feet + Vector3.up * 0.3f, Vector3.down, out var floor, 0.9f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && floor.transform.IsChildOf(transform);
+        }
+
+        public static bool StandsOnSeatFloor(float feetY, float floorY) => Mathf.Abs(feetY - floorY) < 0.6f;
+
         public bool HasClearView(Vector3 eye)
         {
-            if (needsClearView && Physics.Linecast(eye, SeatWorldPosition + Vector3.up * clearViewHeight,
+            if ((needsClearView || !useCustomSeat) && Physics.Linecast(eye, SeatWorldPosition + Vector3.up * clearViewHeight,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return false;
             if (!IsCounterStool) return true;
@@ -404,6 +414,7 @@ namespace ReefRescue.TrashBeach
         public bool TrySit(SwimController swim, Transform eye)
         {
             if (IsOccupied || !swim || !eye || CutsceneState.IsActive || ModalUiCoordinator.HasOpenModal) return false;
+            if (!CanSitFrom(swim.transform.position)) return false;
             EnsureLayout();
 
             IsOccupied = true;

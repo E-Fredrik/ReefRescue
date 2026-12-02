@@ -15,3 +15,12 @@ MonoBehaviour:
   speaker: "Trash Log"
   portrait: {fileID: 0}
   text: "Torn fishing nets and line from the boats, still catching fish at the drop-off."
+  cutaway: 1
+  cutawayShot:
+    startPos: {x: -2.8, y: -20.8, z: 235}
+    endPos: {x: -2.2, y: -21.1, z: 234.2}
+    startLook: {x: -0.3, y: -21.9, z: 232.4}
+    endLook: {x: -0.3, y: -21.9, z: 232.4}
+    duration: 6
+    eyebrow: 
+    caption: 

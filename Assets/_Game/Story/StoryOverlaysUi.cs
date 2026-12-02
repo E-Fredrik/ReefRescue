@@ -19,6 +19,7 @@ namespace ReefRescue.Story
         VisualElement choiceACard;
         VisualElement cutsceneLetterbox;
         VisualElement screenFade;
+        VisualElement endingTitle;
 
         Label rainEyebrow;
         Label rainTitle;
@@ -81,6 +82,7 @@ namespace ReefRescue.Story
             cutsceneCaption = root.Q<Label>("cutscene-caption");
             cutsceneSkip = root.Q<Label>("cutscene-skip");
             screenFade = root.Q("screen-fade");
+            endingTitle = root.Q("ending-title");
 
             meetingScreen = root.Q("meeting-screen");
             choiceACard = root.Q("choice-a-card");
@@ -281,6 +283,25 @@ namespace ReefRescue.Story
             var a = Mathf.Clamp01(alpha);
             screenFade.style.opacity = a;
             screenFade.EnableInClassList("hidden", a <= 0.001f);
+        }
+
+        public IEnumerator EndingTitleRoutine(float showSeconds, float toBlackSeconds, float fromBlackSeconds)
+        {
+            if (endingTitle != null)
+            {
+                endingTitle.RemoveFromClassList("hidden");
+                yield return null;
+                endingTitle.AddToClassList("ending-title-in");
+            }
+            yield return new WaitForSeconds(showSeconds);
+            yield return FadeRoutine(0f, 1f, toBlackSeconds);
+            if (endingTitle != null)
+            {
+                endingTitle.RemoveFromClassList("ending-title-in");
+                endingTitle.AddToClassList("hidden");
+            }
+            yield return new WaitForSeconds(0.5f);
+            yield return FadeRoutine(1f, 0f, fromBlackSeconds);
         }
 
         public IEnumerator FadeRoutine(float fromAlpha, float toAlpha, float seconds)

@@ -33,58 +33,58 @@ MonoBehaviour:
   pelangiPlanBalanceShare: 0.6
   seasonLaterCardSeconds: 2.6
   openingTourShots:
-  - startPos: {x: -28, y: 34, z: -110}
-    endPos: {x: 22, y: 20, z: -45}
-    startLook: {x: 0, y: 3, z: -72}
-    endLook: {x: 0, y: 2.5, z: -35}
-    duration: 3.2
+  - startPos: {x: -17, y: 23, z: -68}
+    endPos: {x: -15, y: 19.5, z: -63}
+    startLook: {x: 0, y: 1, z: -12}
+    endLook: {x: 0, y: 1, z: -10}
+    duration: 6
     eyebrow: "PELANGI BAY \xB7 THE COASTAL TOWN"
     caption: Beyond the palm-lined shore sits Pelangi Bay, a town whose living depends on a healthy sea.
-  - startPos: {x: 24, y: 6.5, z: -26}
-    endPos: {x: -22, y: 5.5, z: -6}
-    startLook: {x: -4, y: 2.2, z: -18}
-    endLook: {x: -2, y: 2, z: -10}
-    duration: 3.2
+  - startPos: {x: 10, y: 2.6, z: 3}
+    endPos: {x: 2, y: 2.4, z: 4}
+    startLook: {x: 2, y: 1.8, z: -16}
+    endLook: {x: -4, y: 1.8, z: -15}
+    duration: 6
     eyebrow: "BEACHFRONT \xB7 SHACK, SHOP & TOWER"
     caption: Bu Sari's Shack, the Gear Shop and Ivan's lifeguard tower stand quiet along the shore.
-  - startPos: {x: 7, y: -3.2, z: 20}
-    endPos: {x: -5, y: -4.6, z: 38}
-    startLook: {x: 0, y: -7.2, z: 34}
-    endLook: {x: -3, y: -7.6, z: 50}
-    duration: 3.4
+  - startPos: {x: -1, y: -5.4, z: 48.5}
+    endPos: {x: -0.6, y: -5.5, z: 46.8}
+    startLook: {x: -1, y: -7.6, z: 40}
+    endLook: {x: -1.5, y: -7.7, z: 39}
+    duration: 5.5
     eyebrow: THE SHALLOW LAGOON
     caption: Cups, bags and bottles from town litter the seabed, and the coral has turned grey.
-  - startPos: {x: -8, y: -3.5, z: 46}
-    endPos: {x: -15, y: -6.2, z: 54}
-    startLook: {x: -18.5, y: -7.8, z: 59}
-    endLook: {x: -18.5, y: -7.8, z: 59}
-    duration: 2.6
+  - startPos: {x: -16.4, y: -5.4, z: 66.7}
+    endPos: {x: -17.0, y: -5.9, z: 64.4}
+    startLook: {x: -18.5, y: -7.4, z: 59}
+    endLook: {x: -18.5, y: -7.4, z: 59}
+    duration: 5.5
     eyebrow: THE STORM DRAIN
     caption: When it rains, the town drain empties straight into the lagoon.
-  - startPos: {x: 12, y: -4.5, z: 56}
-    endPos: {x: -2, y: 3.2, z: 2}
-    startLook: {x: 0, y: -5.5, z: 44}
+  - startPos: {x: -2.6, y: 1.95, z: -12.4}
+    endPos: {x: -3.7, y: 1.9, z: -11.2}
+    startLook: {x: -5.5, y: 1.5, z: -8}
     endLook: {x: -5.5, y: 1.5, z: -8}
-    duration: 3.2
+    duration: 5.5
     eyebrow: YOUR FIRST SHIFT BEGINS
     caption: Ivan is waiting on the sand. Dive in, recover the trash, and help the lagoon bloom again.
-  openingEndBlendSeconds: 0.65
+  openingEndBlendSeconds: 1.4
   zone2PreviewShots:
-  - startPos: {x: -12, y: -5, z: 52}
-    endPos: {x: 14, y: 5, z: 20}
-    startLook: {x: -18.5, y: -7.8, z: 59}
-    endLook: {x: 16, y: 1.2, z: 16.5}
-    duration: 2.8
+  - startPos: {x: -10.4, y: -5.4, z: 57.2}
+    endPos: {x: -11.6, y: -5.8, z: 57.6}
+    startLook: {x: -18.5, y: -7.4, z: 59}
+    endLook: {x: -18.5, y: -7.4, z: 59}
+    duration: 5.5
     eyebrow: "ZONE 1 \xB7 STORM DRAIN SPILL"
     caption: Clear the fresh spill in the lagoon, then board the dock speedboat out to deeper water.
-  - startPos: {x: 14, y: 6, z: 70}
-    endPos: {x: -8, y: -8.5, z: 134}
-    startLook: {x: 0, y: -6, z: 118}
-    endLook: {x: 0, y: -12, z: 144}
-    duration: 3.2
+  - startPos: {x: -2, y: -9.5, z: 125}
+    endPos: {x: -4, y: -10, z: 131}
+    startLook: {x: 0, y: -12.5, z: 145}
+    endLook: {x: -1, y: -12.5, z: 146}
+    duration: 6
     eyebrow: "ZONE 2 \xB7 CORAL GARDEN"
     caption: Follow the runoff trail into the Coral Garden and find out where Pelangi Bay's litter comes from.
-  zone2PreviewEndBlendSeconds: 0.55
+  zone2PreviewEndBlendSeconds: 1.2
   tutorialLookDegrees: 90
   tutorialWalkMeters: 4
   tutorialSprintSeconds: 1.5

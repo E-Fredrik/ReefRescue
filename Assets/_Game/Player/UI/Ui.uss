@@ -1,6 +1,6 @@
 .root {
     flex-grow: 1;
-    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Nunito-Bold.ttf");
+    -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
     font-size: 24px;
     color: rgb(255, 255, 255);
 }
@@ -15,6 +15,18 @@
 
 .display {
     -unity-font: url("project://database/Assets/_Game/Core/Fonts/Fredoka-SemiBold.ttf");
+    color: rgb(244, 240, 230);
+    -unity-text-outline-width: 1.5px;
+    -unity-text-outline-color: rgb(18, 50, 63);
+    text-shadow: 0 3px 0 rgb(191, 241, 238);
+}
+
+.menu-logo {
+    width: 560px;
+    height: 104px;
+    margin: 4px 0 6px 0;
+    background-image: url("project://database/Assets/_Game/Core/Branding/ReefRescueLogo.png");
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 .small {
@@ -601,7 +613,10 @@
     font-size: 44px;
     letter-spacing: 2px;
     -unity-text-align: middle-left;
-    color: rgb(255, 255, 255);
+    color: rgb(244, 240, 230);
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(18, 50, 63);
+    text-shadow: 0 2px 0 rgb(18, 50, 63);
     padding: 0;
     margin: 0;
 }
@@ -791,10 +806,13 @@
 
 .speaker {
     font-size: 36px;
+    text-shadow: 0 2px 0 rgb(191, 241, 238);
 }
 
 .dialogue-text {
     font-size: 28px;
+    color: rgb(244, 240, 230);
+    text-shadow: 0 2px 2px rgba(18, 50, 63, 0.8);
     white-space: normal;
     flex-grow: 1;
 }

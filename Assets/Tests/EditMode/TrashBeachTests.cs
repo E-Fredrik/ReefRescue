@@ -807,6 +807,10 @@ namespace ReefRescue.Tests
             try
             {
                 var chair = towerGo.AddComponent<LifeguardChair>();
+                var deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                deck.transform.SetParent(towerGo.transform, false);
+                deck.transform.position = chair.StandWorldPosition + Vector3.down * 0.08f;
+                deck.transform.localScale = new Vector3(4f, 0.16f, 3f);
 
                 var actionsPath = AssetDatabase.GUIDToAssetPath("052faaac586de48259a63d0c4782560b");
                 var actionsAsset = AssetDatabase.LoadMainAssetAtPath(actionsPath);
@@ -827,6 +831,8 @@ namespace ReefRescue.Tests
                     .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                     .Invoke(swim, null);
 
+                playerGo.transform.position = chair.StandWorldPosition;
+                Physics.SyncTransforms();
                 Assert.IsTrue(chair.TrySit(swim, pivot));
                 Assert.IsTrue(chair.IsOccupied);
                 Assert.IsTrue(swim.IsLocked);
@@ -1314,6 +1320,57 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void LifeguardChairOnlySeatsYouFromItsOwnDeck()
+        {
+            var towerGo = new GameObject("MockTower");
+            var deckGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            deckGo.transform.SetParent(towerGo.transform, false);
+            var chair = towerGo.AddComponent<LifeguardChair>();
+            deckGo.transform.position = chair.StandWorldPosition + Vector3.down * 0.08f;
+            deckGo.transform.localScale = new Vector3(4f, 0.16f, 3f);
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.transform.position = new Vector3(0f, -0.5f, 0f);
+            ground.transform.localScale = new Vector3(40f, 1f, 40f);
+            Physics.SyncTransforms();
+            try
+            {
+                var stand = chair.StandWorldPosition;
+                Assert.IsTrue(chair.CanSitFrom(stand), "Standing on the deck should allow sitting");
+                Assert.IsFalse(chair.CanSitFrom(new Vector3(stand.x, 0f, stand.z)), "Standing on the sand under the tower must not reach the chair");
+                Assert.IsFalse(chair.CanSitFrom(stand + new Vector3(6f, 0f, 0f)), "Standing level with the deck but outside the post must not reach the chair");
+                Assert.IsTrue(LifeguardChair.StandsOnSeatFloor(3.1f, 3.14f));
+                Assert.IsFalse(LifeguardChair.StandsOnSeatFloor(0.5f, 3.14f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(towerGo);
+                Object.DestroyImmediate(ground);
+            }
+        }
+
+        [Test]
+        public void RecyclingSignBoardIsSolid()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/TrashBeach/Prefabs/P_RecyclingStation.prefab");
+            var board = prefab.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "SignBoardBacking");
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            try
+            {
+                Physics.SyncTransforms();
+                var liveBoard = instance.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "SignBoardBacking");
+                var centre = liveBoard.bounds.center;
+                var solid = instance.GetComponentsInChildren<Collider>(true).Where(c => !c.isTrigger).ToList();
+                Assert.IsTrue(solid.Any(c => c.bounds.Contains(centre)), "The sign board above the bins needs a solid collider so the player cannot walk through it");
+                Assert.IsTrue(solid.Any(c => c.bounds.Contains(new Vector3(centre.x, liveBoard.bounds.max.y - 0.05f, centre.z))));
+                Assert.IsNotNull(board);
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
         public void LifeguardChairStandUpWithRoofColliderOverheadStaysOnDeck()
         {
             var towerGo = new GameObject("MockTower");
@@ -1349,6 +1406,7 @@ namespace ReefRescue.Tests
                 .GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .Invoke(swim, null);
 
+            playerGo.transform.position = chair.StandWorldPosition;
             Physics.SyncTransforms();
             try
             {

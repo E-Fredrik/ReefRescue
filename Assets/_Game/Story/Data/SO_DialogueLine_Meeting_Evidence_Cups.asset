@@ -15,3 +15,12 @@ MonoBehaviour:
   speaker: "Trash Log"
   portrait: {fileID: 0}
   text: "Cups and straws stamped with the Sari's Shack logo, found all over the lagoon."
+  cutaway: 1
+  cutawayShot:
+    startPos: {x: 11.6, y: 1.6, z: -13.2}
+    endPos: {x: 12.2, y: 1.55, z: -13.8}
+    startLook: {x: 14.3, y: 1.4, z: -16.8}
+    endLook: {x: 14.3, y: 1.4, z: -16.8}
+    duration: 6
+    eyebrow: 
+    caption: 

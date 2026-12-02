@@ -6,7 +6,7 @@
             <ui:VisualElement class="menu-side hero-side">
                 <rr:RisingBubbles />
                 <ui:Label text="PELANGI BAY · SDG 14" class="hero-badge" />
-                <ui:Label text="REEF RESCUE" class="display menu-title" />
+                <ui:VisualElement name="menu-logo" class="menu-title menu-logo" picking-mode="Ignore" />
                 <ui:Label text="Clean the ocean, plant new coral, and bring the reef back to life." class="menu-tagline" />
                 <ui:VisualElement class="menu-rule" />
                 <ui:Button name="continue" class="menu-item delay-1 hidden">

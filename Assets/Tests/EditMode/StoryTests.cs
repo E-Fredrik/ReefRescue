@@ -731,6 +731,55 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0f, StoryCutsceneCamera.ShotProgress(0f, 3f));
             Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(3f, 3f));
             Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(9f, 3f));
+            Assert.Less(StoryCutsceneCamera.ShotProgress(0.3f, 3f), 0.03f, "Shots ease in gently instead of lurching");
+            Assert.AreEqual(1f, StoryCutsceneCamera.RushRate(3f, 3f, 0.6f));
+            Assert.AreEqual(5f, StoryCutsceneCamera.RushRate(0f, 3f, 0.6f), 1e-4f, "Pressing continue finishes the move in a fraction of a second instead of snapping");
+        }
+
+        [Test]
+        public void BrandingUsesTheLogoTitleCardAndFredokaEverywhere()
+        {
+            StringAssert.Contains("menu-logo", System.IO.File.ReadAllText("Assets/_Game/Player/UI/GameMenus.uxml"));
+            StringAssert.Contains("ending-title", System.IO.File.ReadAllText("Assets/_Game/Story/UI/StoryOverlays.uxml"));
+            var uss = System.IO.File.ReadAllText("Assets/_Game/Player/UI/Ui.uss");
+            StringAssert.DoesNotContain("Nunito", uss, "Every UI text uses Fredoka");
+            Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Core/Branding/ReefRescueLogo.png"));
+            Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Core/Branding/ReefRescueTitleCard.png"));
+        }
+
+        [Test]
+        public void TownTalksCutAwayToWhatTheSpeakerIsTalkingAbout()
+        {
+            foreach (var name in new[] { "Chapter2_Sari_01", "Chapter2_Sari_02", "Chapter2_Darto_01", "Chapter2_Darto_02", "Chapter2_Darto_03", "Meeting_Hadi_01",
+                         "Meeting_Evidence_Cups", "Meeting_Evidence_Drain", "Meeting_Evidence_Nets", "Meeting_Evidence_Turtle", "Meeting_Evidence_Tourists", "Meeting_Darto", "Meeting_Darto_Turtle" })
+            {
+                var line = UnityEditor.AssetDatabase.LoadAssetAtPath<DialogueLine>($"Assets/_Game/Story/Data/SO_DialogueLine_{name}.asset");
+                Assert.IsNotNull(line, name);
+                Assert.IsTrue(line.cutaway, name + " should cut to what is being talked about");
+                Assert.GreaterOrEqual(line.cutawayShot.duration, 4f, name);
+                Assert.Less(Vector3.Distance(line.cutawayShot.startPos, line.cutawayShot.endPos), 3f, name + " should drift slowly, not fly");
+                Assert.Greater(Vector3.Distance(line.cutawayShot.endPos, line.cutawayShot.endLook), 0.6f, name);
+            }
+            Assert.IsFalse(UnityEditor.AssetDatabase.LoadAssetAtPath<DialogueLine>("Assets/_Game/Story/Data/SO_DialogueLine_Chapter2_Sari_03.asset").cutaway, "Promises stay on the speaker's face");
+        }
+
+        [Test]
+        public void CinematicCameraDissolvesOnBigJumpsAndFramesSpeakersFromOneSide()
+        {
+            Assert.IsTrue(ReefRescue.Core.CinematicMotion.NeedsDissolve(new Vector3(0f, -5f, 0f), new Vector3(0f, 3f, 2f), 12f), "Crossing the water surface should dissolve");
+            Assert.IsTrue(ReefRescue.Core.CinematicMotion.NeedsDissolve(Vector3.up, Vector3.up + Vector3.forward * 30f, 12f));
+            Assert.IsFalse(ReefRescue.Core.CinematicMotion.NeedsDissolve(Vector3.up, Vector3.up + Vector3.forward * 4f, 12f));
+            Assert.AreEqual(0f, ReefRescue.Core.CinematicMotion.Ease(0f));
+            Assert.AreEqual(1f, ReefRescue.Core.CinematicMotion.Ease(1f));
+            Assert.AreEqual(0.5f, ReefRescue.Core.CinematicMotion.Ease(0.5f), 1e-4f);
+            var head = new Vector3(0f, 1.7f, 0f);
+            var listener = new Vector3(0f, 1.6f, 5f);
+            var right = ReefRescue.Core.CinematicMotion.SpeakerFraming(head, listener, 1f, 28f, 1.7f, out var lookRight);
+            var left = ReefRescue.Core.CinematicMotion.SpeakerFraming(head, listener, -1f, 28f, 1.7f, out _);
+            Assert.Greater(right.z, head.z, "The camera stays on the listener's side of the speaker");
+            Assert.Less(right.x * left.x, 0f, "The two sides mirror each other across the line of action");
+            Assert.AreEqual(1.7f, Vector3.Distance(new Vector3(right.x, head.y, right.z), head), 0.05f);
+            Assert.Less(lookRight.y, head.y, "Framing leaves headroom by aiming just below the eyes");
         }
 
         [Test]
