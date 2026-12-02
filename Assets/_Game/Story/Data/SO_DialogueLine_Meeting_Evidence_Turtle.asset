@@ -15,3 +15,12 @@ MonoBehaviour:
   speaker: "Trash Log"
   portrait: {fileID: 0}
   text: "A ghost net that had trapped a sea turtle. You cut it free."
+  cutaway: 1
+  cutawayShot:
+    startPos: {x: 6.8, y: -20.2, z: 225.6}
+    endPos: {x: 6, y: -20.5, z: 226.4}
+    startLook: {x: 3.6, y: -21, z: 229}
+    endLook: {x: 3.6, y: -21, z: 229}
+    duration: 6
+    eyebrow: 
+    caption: 

@@ -506,6 +506,11 @@ namespace ReefRescue.Story
         void FrameSpeaker(DialogueLine line)
         {
             if (!cutsceneCamera) return;
+            if (line.cutaway)
+            {
+                cutsceneCamera.ShowCutaway(line.cutawayShot);
+                return;
+            }
             var target = line.speaker switch
             {
                 BuSari => buSariTransform,

@@ -24,7 +24,6 @@ namespace ReefRescue.Reef
         [SerializeField] private float growDistance = 3f;
         [SerializeField] private float growSeconds = 4f;
         [SerializeField] private float cutsceneSeconds = 16f;
-        [SerializeField] private float shotBlendFraction = 0.08f;
         [SerializeField] private float cameraGroundClearance = 1.1f;
         [SerializeField] private float cameraWaterCeilingY = -1.6f;
         [SerializeField] private ParticleSystem sparkleRing;
@@ -75,7 +74,7 @@ namespace ReefRescue.Reef
         SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
         List<FishSchool> arrivingSchools = new List<FishSchool>();
         readonly List<Shot> shots = new List<Shot>();
-        Camera rigCamera;
+        float shotClearance;
         float clock;
         float totalSeconds = 9f;
 
@@ -87,6 +86,7 @@ namespace ReefRescue.Reef
             public Vector3 toPosition;
             public Vector3 fromLook;
             public Vector3 toLook;
+            public float clearance;
         }
         readonly HashSet<SkinnedMeshRenderer> cleared = new HashSet<SkinnedMeshRenderer>();
 
@@ -202,9 +202,6 @@ namespace ReefRescue.Reef
         public static bool IsInView(Vector3 viewport) =>
             viewport.z > 0.3f && viewport.x > 0.03f && viewport.x < 0.97f && viewport.y > 0.02f && viewport.y < 0.97f;
 
-        public static float ShotBlendWeight(float time, float boundary, float blendHalf) =>
-            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(boundary - blendHalf, boundary + blendHalf, time));
-
         void BuildShots()
         {
             shots.Clear();
@@ -216,12 +213,13 @@ namespace ReefRescue.Reef
                 var minX = float.MaxValue;
                 var maxX = float.MinValue;
                 var nearest = new List<Vector3>();
-                foreach (var piece in growth)
+                for (var i = 0; i < growth.Length; i++)
                 {
-                    if (!piece) continue;
-                    minX = Mathf.Min(minX, piece.position.x);
-                    maxX = Mathf.Max(maxX, piece.position.x);
-                    nearest.Add(piece.position);
+                    if (!growth[i]) continue;
+                    var rest = growthRoot.TransformPoint(growthRestPos[i]);
+                    minX = Mathf.Min(minX, rest.x);
+                    maxX = Mathf.Max(maxX, rest.x);
+                    nearest.Add(rest);
                 }
                 if (nearest.Count > 0)
                 {
@@ -233,16 +231,98 @@ namespace ReefRescue.Reef
                     cluster = sum / take;
                 }
             }
-            void Add(float start, float end, Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook) =>
-                shots.Add(new Shot { start = start, end = end, fromPosition = fromPos, toPosition = toPos, fromLook = fromLook, toLook = toLook });
-            var orbitStart = cluster + Quaternion.Euler(0f, -32f, 0f) * new Vector3(0f, 1.6f, -5f);
-            var orbitEnd = cluster + Quaternion.Euler(0f, 32f, 0f) * new Vector3(0f, 1.6f, -5f);
-            var truck = halfWidth * 0.35f;
-            Add(0.00f, 0.20f, centre + new Vector3(-8f, 4f, -13f), centre + new Vector3(-6f, 3.4f, -11f), centre, centre + new Vector3(0f, 0.4f, 1.5f));
-            Add(0.20f, 0.45f, centre + new Vector3(-truck, 1.6f, -4f), centre + new Vector3(truck, 1.6f, -3.4f), centre + new Vector3(-truck * 0.5f, 0.4f, 4f), centre + new Vector3(truck * 0.5f, 0.4f, 4.5f));
-            Add(0.45f, 0.68f, orbitStart, orbitEnd, cluster + Vector3.up * 0.5f, cluster + Vector3.up * 0.5f);
-            Add(0.68f, 0.84f, centre + new Vector3(0f, 2.2f, -5f), centre + new Vector3(0f, 2.4f, -3.8f), centre + new Vector3(0f, 1.5f, 18f), centre + new Vector3(0f, 1.7f, 17f));
-            Add(0.84f, 1.00f, centre + new Vector3(0f, 2.8f, -6f), centre + new Vector3(0.8f, 3.6f, -10f), centre + new Vector3(0f, 1f, 4f), centre + new Vector3(0f, 0.7f, 3f));
+            void Add(float start, float end, Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook, float clearance = -1f) =>
+                shots.Add(new Shot { start = start, end = end, fromPosition = fromPos, toPosition = toPos, fromLook = fromLook, toLook = toLook, clearance = clearance < 0f ? cameraClearance : clearance });
+            var subject = cluster + Vector3.up * 0.5f;
+            Add(0.00f, 0.18f, centre + new Vector3(-8f, 4f, -13f), centre + new Vector3(-6f, 3.4f, -11f), centre, centre + new Vector3(0f, 0.4f, 1.5f));
+
+            if (NearestFlora(cluster, out var stalk))
+            {
+                var away = Flat(stalk - cluster);
+                var side = Vector3.Cross(Vector3.up, away);
+                var from = stalk + away * 1.5f + side * 0.5f + Vector3.up * 1.1f;
+                Add(0.18f, 0.40f, from, from - side * 1.0f, subject, subject + side * 0.4f, 0.4f);
+            }
+            else
+            {
+                var truck = halfWidth * 0.35f;
+                Add(0.18f, 0.40f, centre + new Vector3(-truck, 1.6f, -4f), centre + new Vector3(truck, 1.6f, -3.4f), centre + new Vector3(-truck * 0.5f, 0.4f, 4f), centre + new Vector3(truck * 0.5f, 0.4f, 4.5f));
+            }
+
+            var coral = NearestHealingCoral(centre);
+            var macroAway = Quaternion.Euler(0f, 140f, 0f) * Flat(coral - centre + new Vector3(0.01f, 0f, 0.01f));
+            var macroFrom = coral + macroAway * 1.9f + Vector3.up * 0.7f;
+            Add(0.40f, 0.60f, macroFrom, macroFrom - macroAway * 0.5f, coral + Vector3.up * 0.25f, coral + Vector3.up * 0.3f);
+
+            var rock = NearestDecor(FindObjectsByType<MeshRenderer>(), "rock", centre);
+            if (rock)
+            {
+                var b = rock.bounds;
+                var away = Flat(b.center - cluster);
+                var side = Vector3.Cross(Vector3.up, away);
+                var from = new Vector3(b.center.x, b.center.y, b.center.z) + away * (Mathf.Max(b.extents.x, b.extents.z) + 0.9f);
+                Add(0.60f, 0.82f, from, from + Vector3.up * 1.5f + side * 0.9f, subject, subject + Vector3.up * 0.3f, 0.6f);
+            }
+            else
+            {
+                Add(0.60f, 0.82f, cluster + Quaternion.Euler(0f, -32f, 0f) * new Vector3(0f, 1.6f, -5f), cluster + Quaternion.Euler(0f, 32f, 0f) * new Vector3(0f, 1.6f, -5f), subject, subject);
+            }
+
+            Add(0.82f, 1.00f, centre + new Vector3(0f, 2.8f, -6f), centre + new Vector3(0.8f, 3.6f, -10f), centre + new Vector3(0f, 1f, 4f), centre + new Vector3(0f, 0.7f, 3f));
+        }
+
+        static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude > 1e-4f ? v.normalized : Vector3.back;
+        }
+
+        T NearestDecor<T>(T[] renderers, string kind, Vector3 around) where T : Renderer
+        {
+            T best = null;
+            var bestDistance = float.MaxValue;
+            foreach (var r in renderers)
+            {
+                if (!r || !r.enabled || !r.name.ToLowerInvariant().Contains(kind) || (growthRoot && r.transform.IsChildOf(growthRoot))) continue;
+                var size = r.bounds.size;
+                if (Mathf.Max(size.x, size.z) < 0.9f || Mathf.Max(size.x, size.z) > 4f) continue;
+                var distance = Vector3.Distance(r.bounds.center, around);
+                if (distance < 3f || distance > 14f || distance >= bestDistance) continue;
+                best = r;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        bool NearestFlora(Vector3 around, out Vector3 stalk)
+        {
+            stalk = around;
+            var bestScore = float.MaxValue;
+            for (var i = 0; i < growth.Length; i++)
+            {
+                if (!growth[i] || !growthIsFlora[i]) continue;
+                var rest = growthRoot.TransformPoint(growthRestPos[i]);
+                var score = Mathf.Abs(Vector3.Distance(rest, around) - 5f);
+                if (score >= bestScore) continue;
+                stalk = rest;
+                bestScore = score;
+            }
+            return bestScore < 3f;
+        }
+
+        Vector3 NearestHealingCoral(Vector3 around)
+        {
+            var best = around;
+            var bestDistance = float.MaxValue;
+            foreach (var coral in corals)
+            {
+                if (!coral) continue;
+                var distance = (coral.transform.position - around).sqrMagnitude;
+                if (distance >= bestDistance) continue;
+                best = coral.transform.position;
+                bestDistance = distance;
+            }
+            return best;
         }
 
         void PlaceCamera()
@@ -258,32 +338,13 @@ namespace ReefRescue.Reef
             for (var i = 0; i < shots.Count; i++)
                 if (f < shots[i].end) { index = i; break; }
             EvaluateShot(shots[index], f, out var position, out var look);
-            var half = shotBlendFraction * 0.5f;
-            if (index + 1 < shots.Count && f > shots[index].end - half && Joins(shots[index], shots[index + 1]))
-            {
-                EvaluateShot(shots[index + 1], f, out var nextPosition, out var nextLook);
-                var w = ShotBlendWeight(f, shots[index].end, half);
-                position = Vector3.Lerp(position, nextPosition, w);
-                look = Vector3.Lerp(look, nextLook, w);
-            }
-            else if (index > 0 && f < shots[index].start + half && Joins(shots[index - 1], shots[index]))
-            {
-                EvaluateShot(shots[index - 1], f, out var previousPosition, out var previousLook);
-                var w = ShotBlendWeight(f, shots[index].start, half);
-                position = Vector3.Lerp(previousPosition, position, w);
-                look = Vector3.Lerp(previousLook, look, w);
-            }
+            shotClearance = shots[index].clearance;
             if (Physics.Raycast(position + Vector3.up * 6f, Vector3.down, out var ground, 30f, ~0, QueryTriggerInteraction.Ignore))
                 position.y = Mathf.Max(position.y, ground.point.y + cameraGroundClearance);
             position.y = Mathf.Min(position.y, cameraWaterCeilingY);
             cameraRig.SetPositionAndRotation(position, CinematicMotion.Frame(position, look, clock, 0.8f));
-            if (!rigCamera) rigCamera = cameraRig.GetComponentInChildren<Camera>();
-            if (rigCamera) CinematicLens.Focus(rigCamera, look);
+            if (rigCam) CinematicLens.Focus(rigCam, look);
         }
-
-        public static bool JoinsSmoothly(Vector3 endOfShot, Vector3 startOfNext) => (startOfNext - endOfShot).sqrMagnitude < 2.5f * 2.5f;
-
-        static bool Joins(Shot shot, Shot next) => JoinsSmoothly(shot.toPosition, next.fromPosition);
 
         static void EvaluateShot(Shot shot, float f, out Vector3 position, out Vector3 look)
         {
@@ -559,7 +620,7 @@ namespace ReefRescue.Reef
             foreach (var swayer in swayers)
             {
                 if (!swayer) continue;
-                var blocks = active && rigCam && BlocksCamera(swayer.bounds, eye, cameraClearance);
+                var blocks = active && rigCam && BlocksCamera(swayer.bounds, eye, shotClearance > 0f ? shotClearance : cameraClearance);
                 if (blocks && !swayer.forceRenderingOff && cleared.Add(swayer)) swayer.forceRenderingOff = true;
                 else if (!blocks && cleared.Remove(swayer)) swayer.forceRenderingOff = false;
             }

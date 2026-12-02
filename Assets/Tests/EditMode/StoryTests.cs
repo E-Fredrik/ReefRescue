@@ -737,6 +737,22 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void TownTalksCutAwayToWhatTheSpeakerIsTalkingAbout()
+        {
+            foreach (var name in new[] { "Chapter2_Sari_01", "Chapter2_Sari_02", "Chapter2_Darto_01", "Chapter2_Darto_02", "Chapter2_Darto_03", "Meeting_Hadi_01",
+                         "Meeting_Evidence_Cups", "Meeting_Evidence_Drain", "Meeting_Evidence_Nets", "Meeting_Evidence_Turtle", "Meeting_Evidence_Tourists", "Meeting_Darto", "Meeting_Darto_Turtle" })
+            {
+                var line = UnityEditor.AssetDatabase.LoadAssetAtPath<DialogueLine>($"Assets/_Game/Story/Data/SO_DialogueLine_{name}.asset");
+                Assert.IsNotNull(line, name);
+                Assert.IsTrue(line.cutaway, name + " should cut to what is being talked about");
+                Assert.GreaterOrEqual(line.cutawayShot.duration, 4f, name);
+                Assert.Less(Vector3.Distance(line.cutawayShot.startPos, line.cutawayShot.endPos), 3f, name + " should drift slowly, not fly");
+                Assert.Greater(Vector3.Distance(line.cutawayShot.endPos, line.cutawayShot.endLook), 2f, name);
+            }
+            Assert.IsFalse(UnityEditor.AssetDatabase.LoadAssetAtPath<DialogueLine>("Assets/_Game/Story/Data/SO_DialogueLine_Chapter2_Sari_03.asset").cutaway, "Promises stay on the speaker's face");
+        }
+
+        [Test]
         public void CinematicCameraDissolvesOnBigJumpsAndFramesSpeakersFromOneSide()
         {
             Assert.IsTrue(ReefRescue.Core.CinematicMotion.NeedsDissolve(new Vector3(0f, -5f, 0f), new Vector3(0f, 3f, 2f), 12f), "Crossing the water surface should dissolve");

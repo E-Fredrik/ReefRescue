@@ -15,3 +15,12 @@ MonoBehaviour:
   speaker: "Trash Log"
   portrait: {fileID: 0}
   text: "Litter left on the beach by visitors, carried out by the tide."
+  cutaway: 1
+  cutawayShot:
+    startPos: {x: 2, y: 1.6, z: 7}
+    endPos: {x: 1.6, y: 1.7, z: 5.5}
+    startLook: {x: 0, y: 1, z: -12}
+    endLook: {x: 0, y: 1, z: -12}
+    duration: 6
+    eyebrow: 
+    caption: 

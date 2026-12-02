@@ -15,3 +15,12 @@ MonoBehaviour:
   speaker: "Bu Sari"
   portrait: {fileID: 2800000, guid: 259b366ea4b0e484a9c7225d4e17d3b2, type: 3}
   text: "Reusable cups cost far more than plastic. With so few tourists, I can't pay for them alone."
+  cutaway: 1
+  cutawayShot:
+    startPos: {x: 11.2, y: 1.5, z: -13.6}
+    endPos: {x: 11.9, y: 1.45, z: -14.2}
+    startLook: {x: 14.3, y: 1.25, z: -16.6}
+    endLook: {x: 14.3, y: 1.25, z: -16.6}
+    duration: 6
+    eyebrow: 
+    caption: 

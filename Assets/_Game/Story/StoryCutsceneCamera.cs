@@ -34,6 +34,9 @@ namespace ReefRescue.Story
         Vector3 focusLook;
         float focusElapsed;
         float focusSide;
+        bool showingCutaway;
+        CutsceneShot cutaway;
+        float cutawayElapsed;
 
         void Awake()
         {
@@ -186,7 +189,8 @@ namespace ReefRescue.Story
         public void FocusSpeaker(Transform speaker)
         {
             if (!cutsceneCam || !speaker || runningShots) return;
-            if (speaker == focusTarget && IsPlaying) return;
+            if (speaker == focusTarget && IsPlaying && !showingCutaway) return;
+            showingCutaway = false;
             var head = SpeakerHead(speaker);
             var listener = Camera.main && Camera.main != cutsceneCam ? Camera.main.transform.position : head + speaker.forward * 2f;
             if (!IsPlaying || focusTarget == null) focusSide = Vector3.Dot(Vector3.Cross(Vector3.up, listener - head), speaker.forward) >= 0f ? 1f : -1f;
@@ -194,6 +198,22 @@ namespace ReefRescue.Story
             focusTarget = speaker;
             focusElapsed = 0f;
             PlaceSpeakerShot();
+            BeginFraming();
+        }
+
+        public void ShowCutaway(CutsceneShot shot)
+        {
+            if (!cutsceneCam || runningShots) return;
+            cutaway = shot;
+            cutawayElapsed = 0f;
+            showingCutaway = true;
+            focusTarget = null;
+            ApplyShot(cutaway, 0f);
+            BeginFraming();
+        }
+
+        void BeginFraming()
+        {
             CutsceneState.SetHudHidden(this, true);
             if (IsPlaying) return;
             IsPlaying = true;
@@ -238,7 +258,14 @@ namespace ReefRescue.Story
 
         void LateUpdate()
         {
-            if (!IsPlaying || runningShots || !focusTarget) return;
+            if (!IsPlaying || runningShots) return;
+            if (showingCutaway)
+            {
+                cutawayElapsed += Time.deltaTime;
+                ApplyShot(cutaway, ShotProgress(cutawayElapsed, cutaway.duration));
+                return;
+            }
+            if (!focusTarget) return;
             focusElapsed += Time.deltaTime;
             PlaceSpeakerShot();
         }
@@ -255,6 +282,7 @@ namespace ReefRescue.Story
         {
             IsPlaying = false;
             focusTarget = null;
+            showingCutaway = false;
             CutsceneState.SetHudHidden(this, false);
             if (cutsceneCam)
             {

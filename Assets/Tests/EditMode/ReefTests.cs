@@ -1436,14 +1436,11 @@ namespace ReefRescue.Tests
         }
 
         [Test]
-        public void HealCutsceneOnlyGrowsWhatTheCameraSeesAndGlidesBetweenShots()
+        public void HealCutsceneOnlyGrowsWhatTheCameraSees()
         {
             Assert.IsTrue(ZoneHealedSequence.IsInView(new Vector3(0.5f, 0.5f, 5f)));
             Assert.IsFalse(ZoneHealedSequence.IsInView(new Vector3(1.4f, 0.5f, 5f)));
             Assert.IsFalse(ZoneHealedSequence.IsInView(new Vector3(0.5f, 0.5f, -2f)));
-            Assert.AreEqual(0f, ZoneHealedSequence.ShotBlendWeight(0.3f, 0.45f, 0.04f));
-            Assert.AreEqual(0.5f, ZoneHealedSequence.ShotBlendWeight(0.45f, 0.45f, 0.04f), 1e-4f);
-            Assert.AreEqual(1f, ZoneHealedSequence.ShotBlendWeight(0.6f, 0.45f, 0.04f));
         }
 
         [Test]
