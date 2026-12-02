@@ -75,6 +75,7 @@ namespace ReefRescue.Reef
         SkinnedMeshRenderer[] swayers = Array.Empty<SkinnedMeshRenderer>();
         List<FishSchool> arrivingSchools = new List<FishSchool>();
         readonly List<Shot> shots = new List<Shot>();
+        Camera rigCamera;
         float clock;
         float totalSeconds = 9f;
 
@@ -234,13 +235,14 @@ namespace ReefRescue.Reef
             }
             void Add(float start, float end, Vector3 fromPos, Vector3 toPos, Vector3 fromLook, Vector3 toLook) =>
                 shots.Add(new Shot { start = start, end = end, fromPosition = fromPos, toPosition = toPos, fromLook = fromLook, toLook = toLook });
-            var orbitStart = cluster + Quaternion.Euler(0f, -70f, 0f) * new Vector3(0f, 2f, -5.5f);
-            var orbitEnd = cluster + Quaternion.Euler(0f, 70f, 0f) * new Vector3(0f, 2f, -5.5f);
-            Add(0.00f, 0.20f, centre + new Vector3(-9f, 4.5f, -14f), centre + new Vector3(-4f, 3f, -9f), centre, centre + new Vector3(0f, 0.5f, 2f));
-            Add(0.20f, 0.45f, centre + new Vector3(-halfWidth, 1.8f, -4f), centre + new Vector3(halfWidth, 1.8f, -2.5f), centre + new Vector3(-halfWidth * 0.3f, 0.4f, 4f), centre + new Vector3(halfWidth + 4f, 0.4f, 5f));
-            Add(0.45f, 0.68f, orbitStart, orbitEnd, cluster + Vector3.up * 0.6f, cluster + Vector3.up * 0.6f);
-            Add(0.68f, 0.84f, centre + new Vector3(0f, 2.2f, -5f), centre + new Vector3(0f, 2.6f, -3f), centre + new Vector3(0f, 1.5f, 18f), centre + new Vector3(0f, 1.8f, 16f));
-            Add(0.84f, 1.00f, centre + new Vector3(0f, 2.6f, -4f), centre + new Vector3(1.5f, 4.8f, -13f), centre + new Vector3(0f, 1f, 4f), centre + new Vector3(0f, 0.5f, 2f));
+            var orbitStart = cluster + Quaternion.Euler(0f, -32f, 0f) * new Vector3(0f, 1.6f, -5f);
+            var orbitEnd = cluster + Quaternion.Euler(0f, 32f, 0f) * new Vector3(0f, 1.6f, -5f);
+            var truck = halfWidth * 0.35f;
+            Add(0.00f, 0.20f, centre + new Vector3(-8f, 4f, -13f), centre + new Vector3(-6f, 3.4f, -11f), centre, centre + new Vector3(0f, 0.4f, 1.5f));
+            Add(0.20f, 0.45f, centre + new Vector3(-truck, 1.6f, -4f), centre + new Vector3(truck, 1.6f, -3.4f), centre + new Vector3(-truck * 0.5f, 0.4f, 4f), centre + new Vector3(truck * 0.5f, 0.4f, 4.5f));
+            Add(0.45f, 0.68f, orbitStart, orbitEnd, cluster + Vector3.up * 0.5f, cluster + Vector3.up * 0.5f);
+            Add(0.68f, 0.84f, centre + new Vector3(0f, 2.2f, -5f), centre + new Vector3(0f, 2.4f, -3.8f), centre + new Vector3(0f, 1.5f, 18f), centre + new Vector3(0f, 1.7f, 17f));
+            Add(0.84f, 1.00f, centre + new Vector3(0f, 2.8f, -6f), centre + new Vector3(0.8f, 3.6f, -10f), centre + new Vector3(0f, 1f, 4f), centre + new Vector3(0f, 0.7f, 3f));
         }
 
         void PlaceCamera()
@@ -257,14 +259,14 @@ namespace ReefRescue.Reef
                 if (f < shots[i].end) { index = i; break; }
             EvaluateShot(shots[index], f, out var position, out var look);
             var half = shotBlendFraction * 0.5f;
-            if (index + 1 < shots.Count && f > shots[index].end - half)
+            if (index + 1 < shots.Count && f > shots[index].end - half && Joins(shots[index], shots[index + 1]))
             {
                 EvaluateShot(shots[index + 1], f, out var nextPosition, out var nextLook);
                 var w = ShotBlendWeight(f, shots[index].end, half);
                 position = Vector3.Lerp(position, nextPosition, w);
                 look = Vector3.Lerp(look, nextLook, w);
             }
-            else if (index > 0 && f < shots[index].start + half)
+            else if (index > 0 && f < shots[index].start + half && Joins(shots[index - 1], shots[index]))
             {
                 EvaluateShot(shots[index - 1], f, out var previousPosition, out var previousLook);
                 var w = ShotBlendWeight(f, shots[index].start, half);
@@ -274,14 +276,18 @@ namespace ReefRescue.Reef
             if (Physics.Raycast(position + Vector3.up * 6f, Vector3.down, out var ground, 30f, ~0, QueryTriggerInteraction.Ignore))
                 position.y = Mathf.Max(position.y, ground.point.y + cameraGroundClearance);
             position.y = Mathf.Min(position.y, cameraWaterCeilingY);
-            cameraRig.position = position;
-            var direction = look - position;
-            if (direction.sqrMagnitude > 1e-4f) cameraRig.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            cameraRig.SetPositionAndRotation(position, CinematicMotion.Frame(position, look, clock, 0.8f));
+            if (!rigCamera) rigCamera = cameraRig.GetComponentInChildren<Camera>();
+            if (rigCamera) CinematicLens.Focus(rigCamera, look);
         }
+
+        public static bool JoinsSmoothly(Vector3 endOfShot, Vector3 startOfNext) => (startOfNext - endOfShot).sqrMagnitude < 2.5f * 2.5f;
+
+        static bool Joins(Shot shot, Shot next) => JoinsSmoothly(shot.toPosition, next.fromPosition);
 
         static void EvaluateShot(Shot shot, float f, out Vector3 position, out Vector3 look)
         {
-            var u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(shot.start, shot.end, f));
+            var u = CinematicMotion.Ease(Mathf.InverseLerp(shot.start, shot.end, f));
             position = Vector3.Lerp(shot.fromPosition, shot.toPosition, u);
             look = Vector3.Lerp(shot.fromLook, shot.toLook, u);
         }

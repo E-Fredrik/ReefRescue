@@ -114586,7 +114586,7 @@ MonoBehaviour:
   - {fileID: 2120918966}
   - {fileID: 122925698}
   - {fileID: 1361068696}
-  flyoverSeconds: 11
+  flyoverSeconds: 17.5
   endingBLagoonHealth: 0.55
   endingBLagoonLook: 0.42
   healedShaftBrightness: 1.3

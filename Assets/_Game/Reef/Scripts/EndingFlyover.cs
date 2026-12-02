@@ -26,7 +26,8 @@ namespace ReefRescue.Reef
         [SerializeField] private Transform badgeHoldAnchor;
         [SerializeField] private ZoneAtmosphere[] zoneAtmospheres;
         [SerializeField] private ZoneHealth[] zoneHealths;
-        [SerializeField] private float flyoverSeconds = 11f;
+        [SerializeField] private float flyoverSeconds = 17.5f;
+        [SerializeField] private float shotPushMetres = 4f;
         [SerializeField, Range(0f, 1f)] private float endingBLagoonHealth = 0.55f;
         [SerializeField, Range(0f, 1f)] private float endingBLagoonLook = 0.42f;
         [SerializeField] private float healedShaftBrightness = 1.3f;
@@ -43,6 +44,10 @@ namespace ReefRescue.Reef
         };
 
         public bool IsPlaying { get; private set; }
+        Vector3 badgeCameraStart;
+        Vector3 badgeLook;
+        float badgeElapsed;
+        bool showingBadge;
         public event Action Completed;
 
         void Awake()
@@ -94,30 +99,31 @@ namespace ReefRescue.Reef
                 ActiveCameraResolver.Push(flyoverCamera);
             }
 
-            var segments = waypoints.Length - 1;
             var total = Mathf.Max(4f, flyoverSeconds);
             var elapsed = 0f;
-            while (elapsed < total)
+            while (elapsed < total && waypoints.Length > 0)
             {
                 elapsed += Time.deltaTime;
-                var u = Mathf.Clamp01(elapsed / total);
-                var scaled = u * segments;
-                var segIdx = Mathf.Min(segments - 1, Mathf.FloorToInt(scaled));
-                var localT = Mathf.SmoothStep(0f, 1f, scaled - segIdx);
-
-                var from = waypoints[segIdx];
-                var to = waypoints[segIdx + 1];
+                var shot = Mathf.Clamp01(elapsed / total) * waypoints.Length;
+                var index = Mathf.Min(waypoints.Length - 1, Mathf.FloorToInt(shot));
+                var position = ShotPosition(waypoints[index].position, waypoints[index].lookTarget, shot - index, shotPushMetres);
                 if (flyoverCamera)
                 {
-                    flyoverCamera.transform.position = Vector3.Lerp(from.position, to.position, localT);
-                    var lookAt = Vector3.Lerp(from.lookTarget, to.lookTarget, localT);
-                    flyoverCamera.transform.rotation = Quaternion.LookRotation((lookAt - flyoverCamera.transform.position).normalized, Vector3.up);
+                    flyoverCamera.transform.SetPositionAndRotation(position, CinematicMotion.Frame(position, waypoints[index].lookTarget, elapsed, 0.7f));
+                    CinematicLens.Focus(flyoverCamera, waypoints[index].lookTarget);
                 }
                 yield return null;
             }
 
             IsPlaying = false;
             Completed?.Invoke();
+        }
+
+        public static Vector3 ShotPosition(Vector3 from, Vector3 subject, float progress, float pushMetres)
+        {
+            var toSubject = subject - from;
+            var push = Mathf.Min(pushMetres, toSubject.magnitude * 0.4f);
+            return from + toSubject.normalized * push * CinematicMotion.Ease(progress);
         }
 
         public void ShowBadgeCloseUp(Transform ivanTransform)
@@ -137,13 +143,24 @@ namespace ReefRescue.Reef
                 awardBadgeObject.SetActive(true);
             }
 
-            flyoverCamera.transform.position = badgePos + ivanFwd * 1.15f + Vector3.up * 0.22f + (ivanTransform ? ivanTransform.right : Vector3.right) * 0.35f;
-            flyoverCamera.transform.LookAt(badgePos + Vector3.up * 0.05f);
+            badgeCameraStart = badgePos + ivanFwd * 1.25f + Vector3.up * 0.22f + (ivanTransform ? ivanTransform.right : Vector3.right) * 0.35f;
+            badgeLook = badgePos + Vector3.up * 0.05f;
+            badgeElapsed = 0f;
+            showingBadge = true;
+            PlaceBadgeCamera();
+        }
+
+        void PlaceBadgeCamera()
+        {
+            var position = ShotPosition(badgeCameraStart, badgeLook, badgeElapsed / 6f, 0.25f);
+            flyoverCamera.transform.SetPositionAndRotation(position, CinematicMotion.Frame(position, badgeLook, badgeElapsed, 0.5f));
+            CinematicLens.Focus(flyoverCamera, badgeLook);
         }
 
         public void EndCinematic()
         {
             IsPlaying = false;
+            showingBadge = false;
             if (awardBadgeObject) awardBadgeObject.SetActive(false);
             if (flyoverCamera)
             {
@@ -162,6 +179,9 @@ namespace ReefRescue.Reef
         {
             if (awardBadgeObject && awardBadgeObject.activeSelf)
                 awardBadgeObject.transform.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
+            if (!showingBadge || !flyoverCamera) return;
+            badgeElapsed += Time.deltaTime;
+            PlaceBadgeCamera();
         }
 
         public static float RecoverableHealth(float lowest, int driftItems, float trashGain) =>

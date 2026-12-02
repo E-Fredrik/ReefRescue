@@ -731,6 +731,28 @@ namespace ReefRescue.Tests
             Assert.AreEqual(0f, StoryCutsceneCamera.ShotProgress(0f, 3f));
             Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(3f, 3f));
             Assert.AreEqual(1f, StoryCutsceneCamera.ShotProgress(9f, 3f));
+            Assert.Less(StoryCutsceneCamera.ShotProgress(0.3f, 3f), 0.03f, "Shots ease in gently instead of lurching");
+            Assert.AreEqual(1f, StoryCutsceneCamera.RushRate(3f, 3f, 0.6f));
+            Assert.AreEqual(5f, StoryCutsceneCamera.RushRate(0f, 3f, 0.6f), 1e-4f, "Pressing continue finishes the move in a fraction of a second instead of snapping");
+        }
+
+        [Test]
+        public void CinematicCameraDissolvesOnBigJumpsAndFramesSpeakersFromOneSide()
+        {
+            Assert.IsTrue(ReefRescue.Core.CinematicMotion.NeedsDissolve(new Vector3(0f, -5f, 0f), new Vector3(0f, 3f, 2f), 12f), "Crossing the water surface should dissolve");
+            Assert.IsTrue(ReefRescue.Core.CinematicMotion.NeedsDissolve(Vector3.up, Vector3.up + Vector3.forward * 30f, 12f));
+            Assert.IsFalse(ReefRescue.Core.CinematicMotion.NeedsDissolve(Vector3.up, Vector3.up + Vector3.forward * 4f, 12f));
+            Assert.AreEqual(0f, ReefRescue.Core.CinematicMotion.Ease(0f));
+            Assert.AreEqual(1f, ReefRescue.Core.CinematicMotion.Ease(1f));
+            Assert.AreEqual(0.5f, ReefRescue.Core.CinematicMotion.Ease(0.5f), 1e-4f);
+            var head = new Vector3(0f, 1.7f, 0f);
+            var listener = new Vector3(0f, 1.6f, 5f);
+            var right = ReefRescue.Core.CinematicMotion.SpeakerFraming(head, listener, 1f, 28f, 1.7f, out var lookRight);
+            var left = ReefRescue.Core.CinematicMotion.SpeakerFraming(head, listener, -1f, 28f, 1.7f, out _);
+            Assert.Greater(right.z, head.z, "The camera stays on the listener's side of the speaker");
+            Assert.Less(right.x * left.x, 0f, "The two sides mirror each other across the line of action");
+            Assert.AreEqual(1.7f, Vector3.Distance(new Vector3(right.x, head.y, right.z), head), 0.05f);
+            Assert.Less(lookRight.y, head.y, "Framing leaves headroom by aiming just below the eyes");
         }
 
         [Test]

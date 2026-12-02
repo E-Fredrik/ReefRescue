@@ -248,6 +248,7 @@ namespace ReefRescue.TrashBeach
             foreach (var candidate in LifeguardChair.Active)
             {
                 if (!candidate || candidate.IsOccupied) continue;
+                if (swim && !candidate.CanSitFrom(swim.transform.position)) continue;
                 var point = candidate.SeatWorldPosition;
                 var distance = Vector3.Distance(eye.position, point);
                 if (distance >= bestDistance || !CanReach(eye.position, eye.forward, point, candidate.Reach, candidate.AimDegrees) || !candidate.HasClearView(eye.position)) continue;
