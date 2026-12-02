@@ -118,6 +118,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
+        <ui:VisualElement name="ending-title" class="ending-title hidden" picking-mode="Ignore" />
         <ui:VisualElement name="screen-fade" class="screen-fade hidden" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

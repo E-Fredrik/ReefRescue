@@ -531,6 +531,7 @@ namespace ReefRescue.Story
             Wait(Mathf.Max(tunedSeconds, overlays ? overlays.CardSpellSecondsLeft + CardReadSeconds : 0f));
 
         const float CardReadSeconds = 1.6f;
+        const float EndingTitleSeconds = 4.5f;
 
         static IEnumerator WaitForHealAnimation(ZoneHealedSequence sequence)
         {
@@ -833,6 +834,11 @@ namespace ReefRescue.Story
                 }
                 EnterStep(StoryStep.EndingFlyover);
                 if (endingFlyover) yield return endingFlyover.PlayFlyoverRoutine(fundPlan);
+                if (fundPlan && overlays)
+                {
+                    if (endingFlyover) endingFlyover.HoldLastShot();
+                    yield return overlays.EndingTitleRoutine(EndingTitleSeconds, 1.6f, 1.1f);
+                }
                 EnterStep(StoryStep.EndingLines);
                 yield return PlayLines(script ? (fundPlan ? script.EndingATownLines : script.EndingBTownLines) : null);
                 if (endingFlyover) endingFlyover.ShowBadgeCloseUp(ivanTransform);

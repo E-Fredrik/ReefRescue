@@ -330,7 +330,10 @@
 
 .cutscene-caption {
     font-size: 24px;
-    color: rgb(240, 250, 252);
+    color: rgb(244, 240, 230);
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(18, 50, 63);
+    text-shadow: 0 2px 0 rgb(18, 50, 63);
     white-space: normal;
     -unity-text-align: middle-center;
 }
@@ -346,6 +349,25 @@
 .cutscene-skip.waiting {
     font-size: 22px;
     color: rgb(255, 224, 130);
+}
+
+.ending-title {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 1100px;
+    height: 482px;
+    translate: -50% -50%;
+    scale: 0.94 0.94;
+    background-image: url("project://database/Assets/_Game/Core/Branding/ReefRescueTitleCard.png");
+    -unity-background-scale-mode: scale-to-fit;
+    opacity: 0;
+    transition: opacity 1.2s ease-out, scale 3.5s ease-out;
+}
+
+.ending-title.ending-title-in {
+    opacity: 1;
+    scale: 1 1;
 }
 
 .screen-fade {

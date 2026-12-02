@@ -48,6 +48,8 @@ namespace ReefRescue.Reef
         Vector3 badgeLook;
         float badgeElapsed;
         bool showingBadge;
+        bool holdingLast;
+        float holdElapsed;
         public event Action Completed;
 
         void Awake()
@@ -126,8 +128,15 @@ namespace ReefRescue.Reef
             return from + toSubject.normalized * push * CinematicMotion.Ease(progress);
         }
 
+        public void HoldLastShot()
+        {
+            holdingLast = waypoints.Length > 0;
+            holdElapsed = 0f;
+        }
+
         public void ShowBadgeCloseUp(Transform ivanTransform)
         {
+            holdingLast = false;
             CutsceneState.SetHudHidden(this, true);
             if (!flyoverCamera) return;
             flyoverCamera.enabled = true;
@@ -161,6 +170,7 @@ namespace ReefRescue.Reef
         {
             IsPlaying = false;
             showingBadge = false;
+            holdingLast = false;
             if (awardBadgeObject) awardBadgeObject.SetActive(false);
             if (flyoverCamera)
             {
@@ -179,6 +189,15 @@ namespace ReefRescue.Reef
         {
             if (awardBadgeObject && awardBadgeObject.activeSelf)
                 awardBadgeObject.transform.Rotate(0f, 45f * Time.deltaTime, 0f, Space.World);
+            if (holdingLast && flyoverCamera)
+            {
+                holdElapsed += Time.deltaTime;
+                var last = waypoints[waypoints.Length - 1];
+                var position = ShotPosition(last.position, last.lookTarget, 1f, shotPushMetres) + (last.lookTarget - last.position).normalized * holdElapsed * 0.15f;
+                flyoverCamera.transform.SetPositionAndRotation(position, CinematicMotion.Frame(position, last.lookTarget, holdElapsed, 0.7f));
+                CinematicLens.Focus(flyoverCamera, last.lookTarget);
+                return;
+            }
             if (!showingBadge || !flyoverCamera) return;
             badgeElapsed += Time.deltaTime;
             PlaceBadgeCamera();

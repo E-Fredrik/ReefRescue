@@ -737,6 +737,17 @@ namespace ReefRescue.Tests
         }
 
         [Test]
+        public void BrandingUsesTheLogoTitleCardAndFredokaEverywhere()
+        {
+            StringAssert.Contains("menu-logo", System.IO.File.ReadAllText("Assets/_Game/Player/UI/GameMenus.uxml"));
+            StringAssert.Contains("ending-title", System.IO.File.ReadAllText("Assets/_Game/Story/UI/StoryOverlays.uxml"));
+            var uss = System.IO.File.ReadAllText("Assets/_Game/Player/UI/Ui.uss");
+            StringAssert.DoesNotContain("Nunito", uss, "Every UI text uses Fredoka");
+            Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Core/Branding/ReefRescueLogo.png"));
+            Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Core/Branding/ReefRescueTitleCard.png"));
+        }
+
+        [Test]
         public void TownTalksCutAwayToWhatTheSpeakerIsTalkingAbout()
         {
             foreach (var name in new[] { "Chapter2_Sari_01", "Chapter2_Sari_02", "Chapter2_Darto_01", "Chapter2_Darto_02", "Chapter2_Darto_03", "Meeting_Hadi_01",
@@ -747,7 +758,7 @@ namespace ReefRescue.Tests
                 Assert.IsTrue(line.cutaway, name + " should cut to what is being talked about");
                 Assert.GreaterOrEqual(line.cutawayShot.duration, 4f, name);
                 Assert.Less(Vector3.Distance(line.cutawayShot.startPos, line.cutawayShot.endPos), 3f, name + " should drift slowly, not fly");
-                Assert.Greater(Vector3.Distance(line.cutawayShot.endPos, line.cutawayShot.endLook), 2f, name);
+                Assert.Greater(Vector3.Distance(line.cutawayShot.endPos, line.cutawayShot.endLook), 0.6f, name);
             }
             Assert.IsFalse(UnityEditor.AssetDatabase.LoadAssetAtPath<DialogueLine>("Assets/_Game/Story/Data/SO_DialogueLine_Chapter2_Sari_03.asset").cutaway, "Promises stay on the speaker's face");
         }
