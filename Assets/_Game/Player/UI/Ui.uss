@@ -1562,7 +1562,7 @@
 
 .tour-card {
     position: absolute;
-    width: 460px;
+    width: 480px;
     padding: 18px 24px 18px 24px;
     border-width: 2px;
     border-color: rgb(255, 201, 60);
