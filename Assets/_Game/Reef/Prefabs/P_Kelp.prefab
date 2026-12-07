@@ -161,3 +161,4 @@ MonoBehaviour:
   growth: 1.5
   surfaceReachShare: 0.3
   tipGapBelowSurface: 0.4
+  maxSurfaceStretch: 2.2

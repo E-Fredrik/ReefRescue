@@ -634,10 +634,16 @@ namespace ReefRescue.Tests
             Assert.IsTrue(LightShafts.ShouldRenderShafts(-2.0f, 0f));
             Assert.AreEqual(14f, LightShafts.SurfaceToFloorHeight(0f, -14f, 9f), 0.0001f);
             Assert.AreEqual(9f, LightShafts.SurfaceToFloorHeight(0f, float.MaxValue, 9f), 0.0001f);
-            Assert.AreEqual(6f, KelpReach.TargetHeight(4f, 20f, false, 1.5f, 0.4f), 0.0001f);
-            Assert.AreEqual(19.6f, KelpReach.TargetHeight(4f, 20f, true, 1.5f, 0.4f), 0.0001f);
-            Assert.AreEqual(5.6f, KelpReach.TargetHeight(4f, 6f, false, 1.5f, 0.4f), 0.0001f);
-            Assert.AreEqual(4f, KelpReach.TargetHeight(4f, 4.2f, true, 1.5f, 0.4f), 0.0001f);
+            var sunAxis = LightShafts.SunAxis(new Vector2(-26f, -14f));
+            Assert.AreEqual(1f, sunAxis.magnitude, 0.0001f);
+            Assert.AreEqual(29f, Vector3.Angle(sunAxis, Vector3.up), 1f);
+            Assert.Greater(sunAxis.x, 0f);
+            Assert.Less(sunAxis.z, 0f);
+            Assert.AreEqual(6f, KelpReach.TargetHeight(4f, 20f, false, 1.5f, 0.4f, 2.2f), 0.0001f);
+            Assert.AreEqual(6f, KelpReach.TargetHeight(4f, 20f, true, 1.5f, 0.4f, 2.2f), 0.0001f);
+            Assert.AreEqual(7.6f, KelpReach.TargetHeight(4f, 8f, true, 1.5f, 0.4f, 2.2f), 0.0001f);
+            Assert.AreEqual(5.6f, KelpReach.TargetHeight(4f, 6f, false, 1.5f, 0.4f, 2.2f), 0.0001f);
+            Assert.AreEqual(4f, KelpReach.TargetHeight(4f, 4.2f, true, 1.5f, 0.4f, 2.2f), 0.0001f);
 
             var drainPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab");
             Assert.IsNotNull(drainPf);
