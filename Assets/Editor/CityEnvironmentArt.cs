@@ -198,7 +198,7 @@ namespace ReefRescue.Editor
             DropModel(headlandCanopy, "WestHeadlandForest", ridgeLandscape, west, -13f, Vector3.one, material);
             DropModel(headland, "EastHeadland", ridgeLandscape, east, 167f, eastScale, mountainMaterial);
             DropModel(headlandCanopy, "EastHeadlandForest", ridgeLandscape, east, 167f, eastScale, material);
-            RegisterAboveWaterRoots(scene, skyline, mountains, backdrop.transform.Find("Boats"),
+            RegisterAboveWaterRoots(scene, skyline, mountains,
                 backdrop.transform.Find("SkyClouds"), backdrop.transform.Find("BirdFlocks"));
 
             EditorSceneManager.MarkSceneDirty(scene);

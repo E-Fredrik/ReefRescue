@@ -162,3 +162,14 @@ MonoBehaviour:
   surfaceReachShare: 0.3
   tipGapBelowSurface: 0.4
   maxSurfaceStretch: 2.2
+  tallVariants:
+  - {fileID: 919132149155446097, guid: 2cdaf55b867d40e6baca8fbdb200ca53, type: 3}
+  - {fileID: 919132149155446097, guid: 6fb12290b3d646ee8c5a15b88deb35ee, type: 3}
+  - {fileID: 919132149155446097, guid: 00a2116b30cb4f12804e5c178c5da137, type: 3}
+  - {fileID: 919132149155446097, guid: 408b180a1de941a0b1322c9f3dc49452, type: 3}
+  tallVariantHeights:
+  - 5
+  - 8
+  - 12
+  - 17
+  tallVariantScaleRange: {x: 0.7, y: 1.4}
