@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Brightness: 0.35
-    - _NearFade: 3
+    - _NearFade: 9
     m_Colors:
     - _Color: {r: 0.74899995, g: 0.945, b: 0.933, a: 1}
   m_BuildTextureStacks: []

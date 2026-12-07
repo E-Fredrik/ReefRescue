@@ -108300,26 +108300,22 @@ PrefabInstance:
       objectReference: {fileID: 212238418}
     - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
       propertyPath: hideWhenUnderwater.Array.size
-      value: 5
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
       propertyPath: 'hideWhenUnderwater.Array.data[0]'
       value: 
-      objectReference: {fileID: 528439848}
+      objectReference: {fileID: 959422786}
     - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
       propertyPath: 'hideWhenUnderwater.Array.data[1]'
       value: 
-      objectReference: {fileID: 959422786}
+      objectReference: {fileID: 1505506635}
     - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
       propertyPath: 'hideWhenUnderwater.Array.data[2]'
       value: 
-      objectReference: {fileID: 1505506635}
-    - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
-      propertyPath: 'hideWhenUnderwater.Array.data[3]'
-      value: 
       objectReference: {fileID: 674733284}
     - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
-      propertyPath: 'hideWhenUnderwater.Array.data[4]'
+      propertyPath: 'hideWhenUnderwater.Array.data[3]'
       value: 
       objectReference: {fileID: 645490197}
     - target: {fileID: 6929510554994485178, guid: e36e0457695f45b4b8b6ed88edf6d7bc, type: 3}
