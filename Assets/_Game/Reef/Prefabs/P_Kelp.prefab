@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2728516337199943527}
+  - component: {fileID: 4417930266218801137}
   m_Layer: 0
   m_Name: P_Kelp
   m_TagString: Untagged
@@ -144,3 +145,19 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 731cf52006efb4c7d898f381d1cd5454, type: 3}
   m_PrefabInstance: {fileID: 7740329492581969920}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4417930266218801137
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5950882791781336771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23e1fc16d26042a2a9a5a8c83bdde74b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ReefRescue::ReefRescue.Reef.KelpReach
+  waterSurfaceY: 0
+  growth: 1.5
+  surfaceReachShare: 0.3
+  tipGapBelowSurface: 0.4

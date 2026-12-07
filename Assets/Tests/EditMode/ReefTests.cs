@@ -632,6 +632,12 @@ namespace ReefRescue.Tests
             Assert.IsTrue(StormDrain.ShouldRenderOutflow(-2.0f, 0f, 1f));
             Assert.IsFalse(LightShafts.ShouldRenderShafts(1.2f, 0f));
             Assert.IsTrue(LightShafts.ShouldRenderShafts(-2.0f, 0f));
+            Assert.AreEqual(14f, LightShafts.SurfaceToFloorHeight(0f, -14f, 9f), 0.0001f);
+            Assert.AreEqual(9f, LightShafts.SurfaceToFloorHeight(0f, float.MaxValue, 9f), 0.0001f);
+            Assert.AreEqual(6f, KelpReach.TargetHeight(4f, 20f, false, 1.5f, 0.4f), 0.0001f);
+            Assert.AreEqual(19.6f, KelpReach.TargetHeight(4f, 20f, true, 1.5f, 0.4f), 0.0001f);
+            Assert.AreEqual(5.6f, KelpReach.TargetHeight(4f, 6f, false, 1.5f, 0.4f), 0.0001f);
+            Assert.AreEqual(4f, KelpReach.TargetHeight(4f, 4.2f, true, 1.5f, 0.4f), 0.0001f);
 
             var drainPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Reef/Prefabs/P_StormDrain.prefab");
             Assert.IsNotNull(drainPf);

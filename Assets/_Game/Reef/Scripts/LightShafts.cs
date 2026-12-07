@@ -24,7 +24,11 @@ namespace ReefRescue.Reef
         {
             shafts = GetComponentsInChildren<Renderer>();
             homes = new Vector3[shafts.Length];
-            for (var i = 0; i < shafts.Length; i++) homes[i] = shafts[i].transform.localPosition;
+            for (var i = 0; i < shafts.Length; i++)
+            {
+                HangFromSurface(shafts[i].transform);
+                homes[i] = shafts[i].transform.localPosition;
+            }
             SetBrightness(brightness);
         }
 
@@ -46,6 +50,24 @@ namespace ReefRescue.Reef
                 toEye.y = 0f;
                 if (toEye.sqrMagnitude > 0.0001f) shaft.rotation = Quaternion.LookRotation(-toEye) * Quaternion.Euler(0f, 0f, Mathf.Sin(phase) * 4f);
             }
+        }
+
+        public static float SurfaceToFloorHeight(float surfaceY, float floorY, float fallbackHeight) =>
+            floorY < surfaceY ? surfaceY - floorY : fallbackHeight;
+
+        void HangFromSurface(Transform shaft)
+        {
+            var worldHeight = Mathf.Abs(shaft.lossyScale.y);
+            if (worldHeight < 0.0001f) return;
+            var floorY = float.MaxValue;
+            var origin = new Vector3(shaft.position.x, waterSurfaceY - 0.05f, shaft.position.z);
+            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 120f, ~0, QueryTriggerInteraction.Ignore))
+                floorY = Mathf.Min(floorY, hit.point.y);
+            var height = SurfaceToFloorHeight(waterSurfaceY, floorY, worldHeight);
+            var scale = shaft.localScale;
+            scale.y *= height / worldHeight;
+            shaft.localScale = scale;
+            shaft.position = new Vector3(shaft.position.x, waterSurfaceY - height * 0.5f, shaft.position.z);
         }
 
         public void SetBrightness(float value)
